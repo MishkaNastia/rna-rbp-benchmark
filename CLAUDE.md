@@ -1,0 +1,28 @@
+# rna-rbp-benchmark conventions
+
+- Package `src` (`from src.models import ...`), Python >=3.10, full type hints, NumPy docstrings.
+- Env: `conda env create -f environment.yml && conda activate rna-rbp-benchmark`.
+- Checks before every commit: `ruff check . && ruff format --check . && pytest`.
+- All settings live in Hydra configs under `conf/`. No hard-coded paths or hyperparameters in `src/`; functions take values from `cfg`, paths come from `cfg.paths`.
+- Entry points go in `scripts/` and use `@hydra.main(config_path="../conf", config_name="config")`. `src/` is importable without Hydra.
+- Extensions: one new YAML in `conf/<group>/` + one module in `src/<group>/` (datasets, models, metrics). Experiments are `conf/experiment/*.yaml` with `# @package _global_`.
+- `data/`, `checkpoints/`, `outputs/`, `results/`, `logs/` are not tracked. Never commit data, weights or run outputs.
+- Tests run on CPU without real data or checkpoints. Notebooks only explore; reusable code moves to `src/`.
+- One commit per milestone. Never push without asking.
+
+## SLURM jobs (UBELIX)
+
+- One script per task in `scripts/slurm/<name>.sbatch`, copied from `scripts/slurm/template.sbatch`. Submit from the repo root: `sbatch scripts/slurm/<name>.sbatch [EXPERIMENT] [overrides...]`.
+- Header: `#!/usr/bin/env bash`, a one-line description, a `Usage:` line with defaults, then the `#SBATCH` block. Job names start with `rrb-`. Logs go to `logs/%x-%j.out` and `logs/%x-%j.err`.
+- Body: `set -euo pipefail`; `module load Anaconda3 && eval "$(conda shell.bash hook)" && conda activate rna-rbp-benchmark` (never `conda init`); echo host, job id, git commit and `start=$(date)`; run the job; echo `done=$(date)`.
+- Jobs only call `python scripts/<entry>.py` with Hydra overrides. No logic in the sbatch file. Pass `"$@"` through, set worker counts from `${SLURM_CPUS_PER_TASK}` and `hydra.run.dir=outputs/slurm/${SLURM_JOB_NAME}-${SLURM_JOB_ID}`.
+- Before a long job, check the config with `python scripts/run.py <overrides> --cfg job`. After env or config changes, run `sbatch scripts/slurm/smoke_test.sbatch`.
+- Accounts and QoS, cheapest first. Check current limits with `sacctmgr show qos <name>`.
+  - `--account=gratis` (QoS `job_gratis`): default. CPU on `epyc2`; GPU on `--partition=gpu`, max 3 GPUs per user (h100:1, rtx4090:2; no a100/h200/rtx3090).
+  - `--qos=job_cpu_preemptable` / `--qos=job_gpu_preemptable` (`--partition=gpu-invest` for GPU): many short jobs, up to 31 GPUs. Jobs can be killed and requeued, so scripts must resume from `checkpoints/` and stay short.
+  - `--qos=job_debug`: at most 20 min, for quick tests.
+  - `--account=paygo --wckey=dbmr_luisierlab` costs the lab money. Use it only when the user says so.
+- GPUs: `--gres=gpu:<type>:<n>` (`rtx4090`, `h100`, `rtx3090`, `a100`, `h200`). Ask for the smallest card that fits. Request memory and time close to need: a short `--time` starts sooner.
+- Many RBPs or models: one job per item with `--array=0-N` and `${SLURM_ARRAY_TASK_ID}`, not one long loop.
+- Heavy temporary I/O goes to `$TMPDIR`. Large intermediate files go to `/storage/scratch/dbmr_luisierlab/` (deleted after 30 days). No progress bars in batch logs: only draw them when stdout is a TTY.
+- Write the script and give the `sbatch` command. Submit, cancel or resubmit only when the user asks. Check status with `squeue --me`, `sacct -j <id>` and the files in `logs/`.

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Environments
+.venv/
+.env
+
+# Large / generated artifacts (keep the folders via .gitkeep)
+data/**
+!data/**/
+!data/**/.gitkeep
+checkpoints/*
+!checkpoints/.gitkeep
+outputs/*
+!outputs/.gitkeep
+results/*
+!results/.gitkeep
+multirun/
+logs/*
+!logs/.gitkeep
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

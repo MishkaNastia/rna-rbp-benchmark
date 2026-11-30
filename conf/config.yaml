@@ -1,0 +1,25 @@
+# Main Hydra config. Override groups from the CLI, e.g.:
+#   python scripts/run.py data=default model=baseline
+#   python scripts/run.py +experiment=example
+defaults:
+  - data: default
+  - model: baseline
+  - evaluation: default
+  - _self_
+
+seed: 42
+device: cuda   # cuda | cpu
+
+paths:
+  root: ${hydra:runtime.cwd}
+  data_dir: ${paths.root}/data
+  checkpoint_dir: ${paths.root}/checkpoints
+  results_dir: ${paths.root}/results
+  output_dir: ${hydra:runtime.output_dir}
+
+hydra:
+  run:
+    dir: outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}
+  sweep:
+    dir: outputs/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S}
+    subdir: ${hydra.job.num}
