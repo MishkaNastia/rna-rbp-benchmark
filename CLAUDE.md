@@ -9,6 +9,8 @@
 - `data/`, `checkpoints/`, `outputs/`, `results/`, `logs/` are not tracked. Never commit data, weights or run outputs.
 - Tests run on CPU without real data or checkpoints. Notebooks only explore; reusable code moves to `src/`.
 - One commit per milestone. Never push without asking.
+- Log every question, decision, change, submitted job and issue in `docs/HANDOFF.md` (newest first, `YYYY-MM-DD HH:MM` timestamp, tag). Keep its "Open questions" list current.
+- Every time the user asks a question or makes a request, add a `docs/HANDOFF.md` entry at the end of the turn with the question (close to their words) and a short summary of the answer or what was done. Do this even for quick questions with no code changes.
 
 ## SLURM jobs (UBELIX)
 
