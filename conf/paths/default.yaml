@@ -1,0 +1,20 @@
+# @package paths
+# Storage layout. All data, embeddings, predictions and results live under `root`,
+# outside the repo. Off UBELIX, set RNA_BENCHMARK_ROOT to a folder with the same layout.
+root: ${oc.env:RNA_BENCHMARK_ROOT,/storage/research/dbmr_luisierlab/projects/rna_benchmark}
+
+# Inputs (shared with the lab, read only)
+clip_dir: ${paths.root}/clip_processed                  # <dataset>/<RBP>/rep<N>_{train,val,test}.parquet, gtfs/
+protein_embedding_dir: ${paths.root}/protein_embedding  # <model>/embeddings.npz + embedding_metadata.csv
+protein_data_dir: ${paths.protein_embedding_dir}/data   # RBP FASTA and metadata
+hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
+
+# Outputs of this repo (created on first write)
+sequences_dir: ${paths.root}/sequences                  # RNA sequences prepared from clip_dir
+sequence_set_dir: ${paths.sequences_dir}/L${data.length}/${data.split}  # one prepared set: sequences.parquet, summary.csv, ...
+prediction_dir: ${paths.root}/predictions
+results_dir: ${paths.root}/results
+checkpoint_dir: ${paths.root}/checkpoints
+
+# Hydra run directory of the current job (logs, resolved config)
+output_dir: ${hydra:runtime.output_dir}

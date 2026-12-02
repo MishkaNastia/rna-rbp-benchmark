@@ -12,13 +12,16 @@ dependencies = [
     "hydra-core>=1.3",
     "omegaconf>=2.3",
     "numpy",
-    "pandas",
+    "pandas>=2.1",
+    "pyarrow",
     "scikit-learn",
     "matplotlib",
     "seaborn",
 ]
 
+# The pixi envs (pixi.toml) provide all of these; extras are for installs without pixi.
 [project.optional-dependencies]
+models = ["torch>=2.5"]
 dev = ["pytest", "ruff", "ipykernel"]
 
 [tool.setuptools.packages.find]

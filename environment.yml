@@ -5,7 +5,8 @@ dependencies:
   - python=3.11
   - pip
   - numpy
-  - pandas
+  - pandas>=2.1
+  - pyarrow
   - scikit-learn
   - matplotlib
   - seaborn

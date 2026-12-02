@@ -1,0 +1,49 @@
+[workspace]
+name = "rna-rbp-benchmark"
+version = "0.1.0"
+description = "Benchmark of models for RNA–RBP binding prediction"
+channels = ["conda-forge"]
+# linux-64-cuda-12: GPU nodes (driver for CUDA 12, __cuda=12). Replaces the deprecated
+# [system-requirements] table.
+platforms = ["linux-64", { name = "linux-64-cuda-12", subdir = "linux-64", cuda = "12" }]
+
+[tasks]
+lint = "ruff check . && ruff format --check ."
+format = "ruff format ."
+test = "pytest"
+check = { depends-on = ["lint", "test"] }   # run before every commit
+kernel-install = "python -m ipykernel install --user --name rna-rbp-benchmark --display-name 'Python (rna-rbp-benchmark)'"
+
+[dependencies]
+python = "3.12.*"
+numpy = ">=2.5.5,<3"
+pandas = ">=3.1.2,<4"
+pyarrow = ">=26.0.0,<27"      # 26.0.1 needs a newer libabseil than the CUDA 12 PyTorch builds
+scikit-learn = ">=1.9.1,<2"
+matplotlib-base = ">=3.11.2,<4"   # no Qt: headless cluster, notebooks use the inline backend
+seaborn = ">=0.13.2,<0.14"
+hydra-core = ">=1.3.7,<2"
+omegaconf = ">=2.3.1,<3"
+pytest = ">=9.2.0,<10"
+ruff = ">=0.17.6,<0.18"
+ipykernel = ">=7.4.0,<8"
+
+[pypi-dependencies]
+rna-rbp-benchmark = { path = ".", editable = true }
+
+# Data, configs, evaluation, analysis, notebooks and tests: no PyTorch, no GPU.
+[feature.cpu]
+platforms = ["linux-64"]
+
+# Models (training, inference): PyTorch built for CUDA 12 (12.9), as in rbpkit's probes
+# env. Newer PyTorch releases on conda-forge need CUDA 13. Runs on GPU nodes, and on CPU
+# with CONDA_OVERRIDE_CUDA=12 (also needed to install it on the login node).
+[feature.gpu]
+platforms = ["linux-64-cuda-12"]
+
+[feature.gpu.dependencies]
+pytorch-gpu = ">=2.5"
+
+[environments]
+default = ["cpu"]
+gpu = ["gpu"]

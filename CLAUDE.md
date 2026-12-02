@@ -4,24 +4,26 @@
 - Env: `conda env create -f environment.yml && conda activate rna-rbp-benchmark`.
 - Checks before every commit: `ruff check . && ruff format --check . && pytest`.
 - All settings live in Hydra configs under `conf/`. No hard-coded paths or hyperparameters in `src/`; functions take values from `cfg`, paths come from `cfg.paths`.
-- Entry points go in `scripts/` and use `@hydra.main(config_path="../conf", config_name="config")`. `src/` is importable without Hydra.
+- Storage paths live only in `conf/paths/default.yaml`: everything is under `paths.root` (`RNA_BENCHMARK_ROOT`, default `/storage/research/dbmr_luisierlab/projects/rna_benchmark`), inputs (`clip_dir`, `protein_embedding_dir`) and outputs (`sequences_dir`, `sequence_set_dir`, `prediction_dir`, `results_dir`, `checkpoint_dir`). The dataset definition shared by all stages (protocol, cell lines, replicates, splits, `split`, sequence `length`) and the example file go in `conf/data/`; stage-specific settings get their own group (`conf/preprocessing/`, later `embedding/`, `inference/`, `evaluation/`). Notebooks get the config with `from src.config import load_config`; no absolute paths in scripts or notebooks.
+- Entry points go in `scripts/` or, for a pipeline stage, in a `src/<group>/<task>.py` module run with `python -m` (e.g. `python -m src.data.prepare_sequences`); both use `@hydra.main(..., config_name="config")` on `conf/`. The work itself is a Hydra-free function in `src/` (e.g. `prepare_sequences(cfg)`), so `src/` stays importable without a Hydra run and notebooks call the same code.
 - Extensions: one new YAML in `conf/<group>/` + one module in `src/<group>/` (datasets, models, metrics). Experiments are `conf/experiment/*.yaml` with `# @package _global_`.
-- `data/`, `checkpoints/`, `outputs/`, `results/`, `logs/` are not tracked. Never commit data, weights or run outputs.
+- `data/`, `checkpoints/`, `outputs/`, `results/`, `logs/`, `notebooks/` are not tracked. Never commit data, weights or run outputs.
 - Tests run on CPU without real data or checkpoints. Notebooks only explore; reusable code moves to `src/`.
 - One commit per milestone. Never push without asking.
 - Log every question, decision, change, submitted job and issue in `docs/HANDOFF.md` (newest first, `YYYY-MM-DD HH:MM` timestamp, tag). Keep its "Open questions" list current.
 - Every time the user asks a question or makes a request, add a `docs/HANDOFF.md` entry at the end of the turn with the question (close to their words) and a short summary of the answer or what was done. Do this even for quick questions with no code changes.
+- Each `docs/HANDOFF.md` entry also records what Claude did and why: every file created, changed or deleted, with what changed and the reason; every choice the user did not specify (a default value, a name, a dtype, a method), with the reason and the option not taken; tests, notebook runs, jobs and other checks run, with the result; anything tried and dropped or undone, and why; anything left out on purpose. Use the entry template in `docs/HANDOFF.md`.
 
 ## SLURM jobs (UBELIX)
 
 - One script per task in `scripts/slurm/<name>.sbatch`, copied from `scripts/slurm/template.sbatch`. Submit from the repo root: `sbatch scripts/slurm/<name>.sbatch [EXPERIMENT] [overrides...]`.
 - Header: `#!/usr/bin/env bash`, a one-line description, a `Usage:` line with defaults, then the `#SBATCH` block. Job names start with `rrb-`. Logs go to `logs/%x-%j.out` and `logs/%x-%j.err`.
 - Body: `set -euo pipefail`; `module load Anaconda3 && eval "$(conda shell.bash hook)" && conda activate rna-rbp-benchmark` (never `conda init`); echo host, job id, git commit and `start=$(date)`; run the job; echo `done=$(date)`.
-- Jobs only call `python scripts/<entry>.py` with Hydra overrides. No logic in the sbatch file. Pass `"$@"` through, set worker counts from `${SLURM_CPUS_PER_TASK}` and `hydra.run.dir=outputs/slurm/${SLURM_JOB_NAME}-${SLURM_JOB_ID}`.
+- Jobs only call `python scripts/<entry>.py` or `python -m src.<group>.<task>` with Hydra overrides. No logic in the sbatch file. Pass `"$@"` through, set worker counts from `${SLURM_CPUS_PER_TASK}` and `hydra.run.dir=outputs/slurm/${SLURM_JOB_NAME}-${SLURM_JOB_ID}`.
 - Before a long job, check the config with `python scripts/run.py <overrides> --cfg job`. After env or config changes, run `sbatch scripts/slurm/smoke_test.sbatch`.
 - Accounts and QoS, cheapest first. Check current limits with `sacctmgr show qos <name>`.
   - `--account=gratis` (QoS `job_gratis`): default. CPU on `epyc2`; GPU on `--partition=gpu`, max 3 GPUs per user (h100:1, rtx4090:2; no a100/h200/rtx3090).
-  - `--qos=job_cpu_preemptable` / `--qos=job_gpu_preemptable` (`--partition=gpu-invest` for GPU): many short jobs, up to 31 GPUs. Jobs can be killed and requeued, so scripts must resume from `checkpoints/` and stay short.
+  - `--qos=job_cpu_preemptable` / `--qos=job_gpu_preemptable` (`--partition=gpu-invest` for GPU): many short jobs, up to 31 GPUs. Jobs can be killed and requeued, so scripts must resume from `cfg.paths.checkpoint_dir` and stay short.
   - `--qos=job_debug`: at most 20 min, for quick tests.
   - `--account=paygo --wckey=dbmr_luisierlab` costs the lab money. Use it only when the user says so.
 - GPUs: `--gres=gpu:<type>:<n>` (`rtx4090`, `h100`, `rtx3090`, `a100`, `h200`). Ask for the smallest card that fits. Request memory and time close to need: a short `--time` starts sooner.

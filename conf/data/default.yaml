@@ -1,0 +1,15 @@
+# Dataset definition, shared by every stage (preprocessing now; embeddings, inference,
+# probing and evaluation later).
+# rbpkit split files: ${paths.clip_dir}/<protocol>_<cell_line>/<RBP>/rep<N>_<split>.parquet
+protocol: eCLIP
+cell_lines: [HepG2, K562]   # dataset folders ${data.protocol}_<cell_line>
+replicates: [1, 2]         # expected per RBP; a missing one is reported
+splits: [train, val, test]  # splits written by rbpkit
+split: train               # split used by the current run
+length: 101                 # sequence length L = 2W + 1 (odd): W nt on each side of the site
+
+# One file for notebooks and quick checks, e.g. data.rbp=QKI data.replicate=2
+cell_line: HepG2
+rbp: AUH
+replicate: 1
+dir: ${paths.clip_dir}/${data.protocol}_${data.cell_line}

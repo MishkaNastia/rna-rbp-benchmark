@@ -1,0 +1,25 @@
+# Sequence preparation (python -m src.data.prepare_sequences, notebooks/sequence_pipeline.ipynb):
+# rbpkit split files of data.split -> paths.sequence_set_dir (one folder per data.length).
+# Dataset, split and length are in data/, input and output paths in paths/.
+
+# Gene-level columns not needed for sequences, dropped after loading (step 2)
+drop_columns:
+  - utr3_coordinates
+  - utr5_coordinates
+  - exon_coordinates
+  - intron_coordinates
+  - full_coordinates
+
+validate: true      # run every step's checks on every file; the dataset is always validated
+overwrite: false    # refuse to replace an existing sequence set
+files: null         # null = all discovered files of data.split, or a list of selectors
+max_files: null     # process only the first N selected files (quick tests)
+
+# Integration test subset: several proteins, both cell lines, replicates 1 and 2.
+# Use it with: preprocessing.files='${preprocessing.integration_files}'
+integration_files:
+  - {cell_line: HepG2, rbp: AUH, replicate: 1}
+  - {cell_line: HepG2, rbp: AUH, replicate: 2}
+  - {cell_line: HepG2, rbp: QKI, replicate: 1}
+  - {cell_line: K562, rbp: AUH, replicate: 2}
+  - {cell_line: K562, rbp: HNRNPU, replicate: 1}

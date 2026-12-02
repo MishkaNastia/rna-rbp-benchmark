@@ -28,3 +28,7 @@ logs/*
 .DS_Store
 .vscode/
 .idea/
+
+# Notebooks (local only; keep the folder via .gitkeep)
+notebooks/*
+!notebooks/.gitkeep
