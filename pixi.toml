@@ -43,6 +43,9 @@ platforms = ["linux-64-cuda-12"]
 
 [feature.gpu.dependencies]
 pytorch-gpu = ">=2.5"
+transformers = ">=4.39"       # ProtT5 encoder and tokenizer (src/embedding/prott5.py)
+sentencepiece = ">=0.2"       # T5Tokenizer is a SentencePiece model
+protobuf = ">=4"              # sentencepiece needs it to read spiece.model
 
 [environments]
 default = ["cpu"]
