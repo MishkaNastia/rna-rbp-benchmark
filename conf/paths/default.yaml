@@ -11,7 +11,7 @@ hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
 coral_dir: ${paths.root}/CORAL                          # CORAL-finetuned ESM-2 protein states
 
 # Outputs of this repo (created on first write)
-protein_prott5_dir: ${paths.root}/protein_embedding_prott5  # per-residue ProtT5 embeddings (MuSIC format)
+protein_prott5_dir: ${paths.root}/protein_embedding_prott5  # <model>/embeddings/<p_id>_protein_features.npz, per-residue, MuSIC format
 sequences_dir: ${paths.root}/sequences                  # RNA sequences prepared from clip_dir
 sequence_set_dir: ${paths.sequences_dir}/L${data.length}/${data.split}  # one prepared set: sequences.parquet, summary.csv, ...
 prediction_dir: ${paths.root}/predictions
