@@ -1,0 +1,126 @@
+rbp_label,gene_symbol,manifest_alias,uniprot_accession,uniprot_review_status,protein_name,sequence_length,source_manifests,genome_builds,clip_protocols,cell_lines
+AARS,AARS1,yes,P49588,reviewed,"Alanine--tRNA ligase, cytoplasmic",968,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+AGGF1,AGGF1,no,Q8N302,reviewed,Angiogenic factor with G patch and FHA domains 1,714,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+AKAP8L,AKAP8L,no,Q9ULX6,reviewed,A-kinase anchor protein 8-like,646,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+AUH,AUH,no,Q13825,reviewed,"Methylglutaconyl-CoA hydratase, mitochondrial",339,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+BCCIP,BCCIP,no,Q9P287,reviewed,BRCA2 and CDKN1A-interacting protein,314,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+BUD13,BUD13,no,Q9BRD0,reviewed,BUD13 homolog,619,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+CDC40,CDC40,no,O60508,reviewed,Pre-mRNA-processing factor 17,579,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+CELF2,CELF2,no,O95319,reviewed,CUGBP Elav-like family member 2,508,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,293 Flp-In
+CELF4,CELF4,no,Q9BZC1,reviewed,CUGBP Elav-like family member 4,486,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,Flp-In 293
+CGI99,NUDT21,yes,O43809,reviewed,Cleavage and polyadenylation specificity factor subunit 5,227,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,Flp-In 293
+CPSF160,CPSF1,yes,Q10570,reviewed,Cleavage and polyadenylation specificity factor subunit 1,1443,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa
+CPSF6,CPSF6,no,Q16630,reviewed,Cleavage and polyadenylation specificity factor subunit 6,551,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+CSTF2,CSTF2,no,P33240,reviewed,Cleavage stimulation factor subunit 2,577,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+CSTF2T,CSTF2T,no,Q9H0L4,reviewed,Cleavage stimulation factor subunit 2 tau variant,616,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+DDX24,DDX24,no,Q9GZR7,reviewed,ATP-dependent RNA helicase DDX24,859,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+DDX3X,DDX3X,no,O00571,reviewed,ATP-dependent RNA helicase DDX3X,662,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+DDX42,DDX42,no,Q86XP3,reviewed,ATP-dependent RNA helicase DDX42,938,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+DDX55,DDX55,no,Q8NHQ9,reviewed,ATP-dependent RNA helicase DDX55,600,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+DDX59,DDX59,no,Q5T1V6,reviewed,Probable ATP-dependent RNA helicase DDX59,619,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+DDX6,DDX6,no,P26196,reviewed,Probable ATP-dependent RNA helicase DDX6,483,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+DGCR8,DGCR8,no,Q8WYQ5,reviewed,Microprocessor complex subunit DGCR8,773,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+DHX30,DHX30,no,Q7L2E3,reviewed,ATP-dependent RNA helicase DHX30,1194,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+DKC1,DKC1,no,O60832,reviewed,H/ACA ribonucleoprotein complex subunit DKC1,514,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+DROSHA,DROSHA,no,Q9NRR4,reviewed,Ribonuclease 3,1374,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+EFTUD2,EFTUD2,no,Q15029,reviewed,116 kDa U5 small nuclear ribonucleoprotein component,972,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+EIF3D,EIF3D,no,O15371,reviewed,Eukaryotic translation initiation factor 3 subunit D,548,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+EIF4E,EIF4E,no,P06730,reviewed,Eukaryotic translation initiation factor 4E,217,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,Flp-In 293
+EIF4G2,EIF4G2,no,P78344,reviewed,Eukaryotic translation initiation factor 4 gamma 2,907,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+EWSR1,EWSR1,no,Q01844,reviewed,RNA-binding protein EWS,656,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+FAM120A,FAM120A,no,Q9NZB2,reviewed,Constitutive coactivator of PPAR-gamma-like protein 1,1118,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+FASTKD2,FASTKD2,no,Q9NYY8,reviewed,"FAST kinase domain-containing protein 2, mitochondrial",710,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+FKBP4,FKBP4,no,Q02790,reviewed,Peptidyl-prolyl cis-trans isomerase FKBP4,459,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+FMR1,FMR1,no,Q06787,reviewed,Fragile X messenger ribonucleoprotein 1,632,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+FTO,FTO,no,Q9C0B1,reviewed,Alpha-ketoglutarate-dependent dioxygenase FTO,505,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+FUBP3,FUBP3,no,Q96I24,reviewed,Far upstream element-binding protein 3,572,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+FUS,FUS,no,P35637,reviewed,RNA-binding protein FUS,526,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa
+FXR1,FXR1,no,P51114,reviewed,RNA-binding protein FXR1,621,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+FXR2,FXR2,no,P51116,reviewed,RNA-binding protein FXR2,673,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+GEMIN5,GEMIN5,no,Q8TEQ6,reviewed,Gem-associated protein 5,1508,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+GNL3,GNL3,no,Q9BVP2,reviewed,Guanine nucleotide-binding protein-like 3,549,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+GPKOW,GPKOW,no,Q92917,reviewed,G-patch domain and KOW motifs-containing protein,476,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+GRSF1,GRSF1,no,Q12849,reviewed,G-rich sequence factor 1,480,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+GRWD1,GRWD1,no,Q9BQ67,reviewed,Glutamate-rich WD repeat-containing protein 1,446,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+GTF2F1,GTF2F1,no,P35269,reviewed,General transcription factor IIF subunit 1,517,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+HLTF,HLTF,no,Q14527,reviewed,DNA-dependent ATPase/E3 ubiquitin-protein ligase HLTF,1009,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+HNRNPA1,HNRNPA1,no,P09651,reviewed,Heterogeneous nuclear ribonucleoprotein A1,372,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg19_iCLIP.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HeLa; HepG2; K562
+HNRNPC,HNRNPC,no,P07910,reviewed,Heterogeneous nuclear ribonucleoproteins C1/C2,306,hg19_eCLIP_HepG2.yaml; hg19_iCLIP.yaml; hg38_eCLIP_HepG2.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HepG2; Not recorded
+HNRNPK,HNRNPK,no,P61978,reviewed,Heterogeneous nuclear ribonucleoprotein K,463,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+HNRNPL,HNRNPL,no,P14866,reviewed,Heterogeneous nuclear ribonucleoprotein L,589,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa
+HNRNPM,HNRNPM,no,P52272,reviewed,Heterogeneous nuclear ribonucleoprotein M,730,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+HNRNPU,HNRNPU,no,Q00839,reviewed,Heterogeneous nuclear ribonucleoprotein U,825,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+HNRNPUL1,HNRNPUL1,no,Q9BUJ2,reviewed,Heterogeneous nuclear ribonucleoprotein U-like protein 1,856,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+HUR,ELAVL1,yes,Q15717,reviewed,ELAV-like protein 1,326,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,Flp-In 293
+IGF2BP1,IGF2BP1,no,Q9NZI8,reviewed,Insulin-like growth factor 2 mRNA-binding protein 1,577,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg19_iCLIP.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HeLa; HepG2; K562
+IGF2BP2,IGF2BP2,no,Q9Y6M1,reviewed,Insulin-like growth factor 2 mRNA-binding protein 2,599,hg19_eCLIP_K562.yaml; hg19_iCLIP.yaml; hg38_eCLIP_K562.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HeLa; K562
+IGF2BP3,IGF2BP3,no,O00425,reviewed,Insulin-like growth factor 2 mRNA-binding protein 3,579,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+ILF3,ILF3,no,Q12906,reviewed,Interleukin enhancer-binding factor 3,894,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+KHDRBS1,KHDRBS1,no,Q07666,reviewed,"KH domain-containing, RNA-binding, signal transduction-associated protein 1",443,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+KHSRP,KHSRP,no,Q92945,reviewed,Far upstream element-binding protein 2,711,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+LARP4,LARP4,no,Q71RC2,reviewed,La-related protein 4,724,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+LARP7,LARP7,no,Q4G0J3,reviewed,La-related protein 7,582,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+LIN28B,LIN28B,no,Q6ZN17,reviewed,Protein lin-28 homolog B,250,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+LSM11,LSM11,no,P83369,reviewed,U7 snRNA-associated Sm-like protein LSm11,360,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+MATR3,MATR3,no,P43243,reviewed,Matrin-3,847,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa
+METAP2,METAP2,no,P50579,reviewed,Methionine aminopeptidase 2,478,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+MTPAP,MTPAP,no,Q9NVV4,reviewed,"Poly(A) RNA polymerase, mitochondrial",582,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+NCBP2,NCBP2,no,P52298,reviewed,Nuclear cap-binding protein subunit 2,156,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+NKRF,NKRF,no,O15226,reviewed,NF-kappa-B-repressing factor,690,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+NOL12,NOL12,no,Q9UGY1,reviewed,Nucleolar protein 12,213,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+NONO,NONO,no,Q15233,reviewed,Non-POU domain-containing octamer-binding protein,471,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+NPM1,NPM1,no,P06748,reviewed,Nucleophosmin,294,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+NSUN2,NSUN2,no,Q08J23,reviewed,RNA cytosine C(5)-methyltransferase NSUN2,767,hg19_eCLIP_K562.yaml; hg19_iCLIP.yaml; hg38_eCLIP_K562.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HEK293; K562
+PCBP2,PCBP2,no,Q15366,reviewed,Poly(rC)-binding protein 2,365,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+PPIG,PPIG,no,Q13427,reviewed,Peptidyl-prolyl cis-trans isomerase G,754,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+PPIL4,PPIL4,no,Q8WUA2,reviewed,Peptidyl-prolyl cis-trans isomerase-like 4,492,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+PRPF8,PRPF8,no,Q6P2Q9,reviewed,Pre-mRNA-processing-splicing factor 8,2335,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+PTBP1,PTBP1,no,P26599,reviewed,Polypyrimidine tract-binding protein 1,557,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg19_iCLIP.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HepG2; K562; Not recorded
+PUM2,PUM2,no,Q8TB72,reviewed,Pumilio homolog 2,1066,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+PUS1,PUS1,no,Q9Y606,reviewed,Pseudouridylate synthase 1 homolog,427,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+QKI,QKI,no,Q96PU8,reviewed,KH domain-containing RNA-binding protein QKI,341,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+RBFOX2,RBFOX2,no,O43251,reviewed,RNA binding protein fox-1 homolog 2,390,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+RBM15,RBM15,no,Q96T37,reviewed,RNA-binding protein 15,977,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+RBM22,RBM22,no,Q9NW64,reviewed,Pre-mRNA-splicing factor RBM22,420,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+RBM27,RBM27,no,Q9P2N5,reviewed,RNA-binding protein 27,1060,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+RPS11,RPS11,no,P62280,reviewed,Small ribosomal subunit protein uS17,158,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+RPS5,RPS5,no,P46782,reviewed,Small ribosomal subunit protein uS7,204,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SAFB2,SAFB2,no,Q14151,reviewed,Scaffold attachment factor B2,953,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+SBDS,SBDS,no,Q9Y3A5,reviewed,Ribosome maturation protein SBDS,250,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+SERBP1,SERBP1,no,Q8NC51,reviewed,SERPINE1 mRNA-binding protein 1,408,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+SF3A3,SF3A3,no,Q12874,reviewed,Splicing factor 3A subunit 3,501,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+SF3B1,SF3B1,no,O75533,reviewed,Splicing factor 3B subunit 1,1304,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+SF3B4,SF3B4,no,Q15427,reviewed,Splicing factor 3B subunit 4,424,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SFPQ,SFPQ,no,P23246,reviewed,"Splicing factor, proline- and glutamine-rich",707,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+SLBP,SLBP,no,Q14493,reviewed,Histone RNA hairpin-binding protein,270,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+SLTM,SLTM,no,Q9NWH9,reviewed,SAFB-like transcription modulator,1034,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SMB,SNRPB,yes,P14678,reviewed,Small nuclear ribonucleoprotein-associated proteins B and B',240,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,CAL-51
+SMNDC1,SMNDC1,no,O75940,reviewed,Survival of motor neuron-related-splicing factor 30,238,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SND1,SND1,no,Q7KZF4,reviewed,Staphylococcal nuclease domain-containing protein 1,910,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SRSF1,SRSF1,no,Q07955,reviewed,Serine/arginine-rich splicing factor 1,248,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SRSF7,SRSF7,no,Q16629,reviewed,Serine/arginine-rich splicing factor 7,238,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+SRSF9,SRSF9,no,Q13242,reviewed,Serine/arginine-rich splicing factor 9,221,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+STAU1,STAU1,no,O95793,reviewed,Double-stranded RNA-binding protein Staufen homolog 1,577,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,Flp-In 293
+SUB1,SUB1,no,P53999,reviewed,Activated RNA polymerase II transcriptional coactivator p15,127,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+SUGP2,SUGP2,no,Q8IX01,reviewed,SURP and G-patch domain-containing protein 2,1082,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+SUPV3L1,SUPV3L1,no,Q8IYB8,reviewed,"ATP-dependent RNA helicase SUPV3L1, mitochondrial",786,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+TAF15,TAF15,no,Q92804,reviewed,TATA-binding protein-associated factor 2N,592,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+TARDBP,TARDBP,no,Q13148,reviewed,TAR DNA-binding protein 43,414,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+TDP43,TARDBP,yes,Q13148,reviewed,TAR DNA-binding protein 43,414,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,Not recorded
+TIA1,TIA1,no,P31483,reviewed,Cytotoxic granule associated RNA binding protein TIA1,386,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg19_iCLIP.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml; hg38_iCLIP.yaml,hg19; hg38,eCLIP; iCLIP,HeLa; HepG2; K562
+TIAL1,TIAL1,no,Q01085,reviewed,Nucleolysin TIAR,375,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa
+TNRC6A,TNRC6A,no,Q8NDV7,reviewed,Trinucleotide repeat-containing gene 6A protein,1962,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+TRA2A,TRA2A,no,Q13595,reviewed,Transformer-2 protein homolog alpha,282,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+TROVE2,RO60,yes,P10155,reviewed,RNA-binding protein RO60,538,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+U2AF1,U2AF1,no,Q01081,reviewed,Splicing factor U2AF 35 kDa subunit,240,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+U2AF2,U2AF2,no,P26368,reviewed,Splicing factor U2AF 65 kDa subunit,475,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+U2AF65,U2AF2,yes,P26368,reviewed,Splicing factor U2AF 65 kDa subunit,475,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa
+UCHL5,UCHL5,no,Q9Y5K5,reviewed,Ubiquitin carboxyl-terminal hydrolase isozyme L5,329,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+UPF1,UPF1,no,Q92900,reviewed,Regulator of nonsense transcripts 1,1129,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+XPO5,XPO5,no,Q9HAV4,reviewed,Exportin-5,1204,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2
+XRCC6,XRCC6,no,P12956,reviewed,DNA repair protein Ku70,609,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+XRN2,XRN2,no,Q9H0D6,reviewed,5'-3' exoribonuclease 2,950,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562
+YBX3,YBX3,no,P16989,reviewed,Y-box-binding protein 3,372,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+YWHAG,YWHAG,no,P61981,reviewed,14-3-3 protein gamma,247,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+ZNF622,ZNF622,no,Q969S3,reviewed,Cytoplasmic 60S subunit biogenesis factor ZNF622,477,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
+ZRANB2,ZRANB2,no,O95218,reviewed,Zinc finger Ran-binding domain-containing protein 2,330,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562
