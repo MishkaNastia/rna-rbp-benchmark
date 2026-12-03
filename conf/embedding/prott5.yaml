@@ -1,0 +1,34 @@
+# @package embedding
+# Per-residue ProtT5-XL-UniRef50 embeddings of the RBP proteins, in the format MuSIC expects.
+#
+# Not in the `defaults` list of conf/config.yaml yet: add it on the command line with
+# `+embedding=prott5`, so no other stage pays for this group until MuSIC is wired in.
+#
+# Method: MuSIC's RBP_embedding.py (github.com/GALE1228/MuSIC_pretrain). The paper
+# (He et al., Nat Commun 17, 5764, 2026, Methods "Pre-processing MuSIC input data") encodes
+# each RBP as an (L_P, 1024) matrix:
+#   - Rostlab/prot_t5_xl_uniref50, encoder only, float32 (not the half-precision encoder)
+#   - rare amino acids U, Z, O, B -> X; residues separated by spaces
+#   - the trailing </s> token is dropped, so row i is residue i of the protein
+# A mean-pooled vector per protein (what UniProt distributes ready-made) does NOT fit:
+# MuSIC's cross-attention reads the RNA against every residue.
+name: prott5
+model: prot_t5_xl_uniref50
+
+# Inputs: the 111 RBPs resolved to reviewed human UniProtKB entries (same list as the ESM-2 run)
+fasta: ${paths.protein_data_dir}/rbp_proteins_esm2_input.fasta
+metadata: ${paths.protein_data_dir}/rbp_proteins_esm2_input_metadata.csv
+
+# Model checkpoint (11.3 GB), from huggingface.co/Rostlab/prot_t5_xl_uniref50.
+# Not under paths.root: it is a model, not a result, and it is re-downloadable.
+model_dir: ${oc.env:PROTT5_MODEL_DIR,/storage/research/dbmr_luisierlab/temp/vhohenesche/models/prot_t5_xl_uniref50}
+
+# Output: one .npz per protein, the MuSIC input table and a run record. Defaults to a
+# personal work folder; set PROTT5_OUTPUT_DIR=${paths.protein_prott5_dir} (or override
+# embedding.output_dir) to write the shared copy once the run is final.
+output_dir: ${oc.env:PROTT5_OUTPUT_DIR,/storage/research/dbmr_luisierlab/temp/vhohenesche/results/prott5_music}
+
+device: ${device}
+dim: 1024                # ProtT5-XL hidden size; a protein whose matrix disagrees stops the run
+species_prefix: HUMAN    # p_id = <species_prefix>_<rbp_label>, the MuSIC convention
+resume: true             # skip a protein whose .npz is already there
