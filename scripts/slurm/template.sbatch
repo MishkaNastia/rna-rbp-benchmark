@@ -24,7 +24,7 @@ conda activate rna-rbp-benchmark
 
 cd "$W"
 echo "host=$(hostname) job=${SLURM_JOB_ID} experiment=$EXPERIMENT commit=$(git rev-parse --short HEAD 2>/dev/null || echo none) start=$(date)"
-python scripts/run.py \
+python scripts/<entry>.py \
   "+experiment=$EXPERIMENT" \
   "data.num_workers=${SLURM_CPUS_PER_TASK:-4}" \
   "hydra.run.dir=$W/outputs/slurm/${SLURM_JOB_NAME}-${SLURM_JOB_ID}" \

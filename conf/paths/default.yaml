@@ -11,7 +11,8 @@ hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
 
 # Outputs of this repo (created on first write)
 sequences_dir: ${paths.root}/sequences                  # RNA sequences prepared from clip_dir
-sequence_set_dir: ${paths.sequences_dir}/L${data.length}/${data.split}  # one prepared set: sequences.parquet, summary.csv, ...
+rbp_sequences_dir: ${paths.sequences_dir}/L${data.length}  # <RBP>/<split>.parquet: sites of one RBP and split
+sequence_report_dir: ${paths.sequences_dir}/reports/L${data.length}/${data.split}  # records of one run: summary.csv, ...
 prediction_dir: ${paths.root}/predictions
 results_dir: ${paths.root}/results
 checkpoint_dir: ${paths.root}/checkpoints

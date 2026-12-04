@@ -2,9 +2,9 @@
 
 - :func:`check_source_files`: every source file exists and is an rbpkit split file
   (Parquet footers only, fast), run before processing starts.
-- :func:`check_sequence_set`: a written set covers every expected file and is internally
-  consistent (schema, lengths, labels, identifiers, metadata, summary and exclusion counts,
-  unchanged source files).
+- :func:`check_sequence_set`: a written set (RBP files and report) covers every expected
+  file and is internally consistent (schema, lengths, labels, identifiers, metadata,
+  summary and exclusion counts, no stray RBP file, unchanged source files).
 - :func:`check_across_lengths`: sets of the same files at different lengths agree
   (site_id, seq_id, labels, metadata, nested windows, retention).
 
@@ -21,7 +21,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 from omegaconf import OmegaConf
 
-from src.data.checks import check_files_unchanged, check_sequences_file
+from src.data.checks import check_files_unchanged, check_sequence_files
 from src.data.clip import RBPKIT_COLUMNS
 from src.data.discover import parse_split_path
 from src.data.identifiers import SITE_ID_FIELDS
@@ -29,9 +29,11 @@ from src.data.pipeline import file_fingerprints
 from src.data.sequence_set import (
     CONFIG_FILE,
     EXCLUDED_FILE,
-    SEQUENCES_FILE,
     SOURCES_FILE,
     SUMMARY_FILE,
+    rbp_file,
+    rbp_files,
+    read_report_csv,
 )
 
 _FILE_KEYS = ["cell_line", "RBP", "replicate", "split"]
@@ -77,7 +79,8 @@ def check_source_files(paths: Iterable[str | Path]) -> dict[str, bool]:
 
 
 def check_sequence_set(
-    out_dir: str | Path,
+    rbp_dir: str | Path,
+    report_dir: str | Path,
     expected_paths: Iterable[str | Path],
     length: int,
     check_sources: bool = True,
@@ -87,8 +90,11 @@ def check_sequence_set(
 
     Parameters
     ----------
-    out_dir : str or Path
-        The set's folder (``cfg.paths.sequence_set_dir``).
+    rbp_dir : str or Path
+        Folder with one subfolder per RBP (``cfg.paths.rbp_sequences_dir``).
+    report_dir : str or Path
+        The set's records (``cfg.paths.sequence_report_dir``); its ``config.yaml`` gives
+        the split, its ``summary.csv`` the RBPs.
     expected_paths : iterable of str or Path
         Every source file the set should contain (e.g. all discovered training files).
     length : int
@@ -97,22 +103,27 @@ def check_sequence_set(
         Recompute the SHA-256 of every source file and compare with ``sources.csv``
         (reads all source files once).
     batch_size : int, default 250000
-        Rows read at a time from ``sequences.parquet``.
+        Rows read at a time from the RBP files.
 
     Returns
     -------
     dict of str to bool
-        Coverage, the dataset checks of :func:`src.data.checks.check_sequences_file`
-        (prefixed ``dataset:``), step checks run in every file, summary and exclusion
-        counts, label balance, metadata of every file, source files, and the saved
-        configuration.
+        Coverage, no stray RBP file of the split, the dataset checks of
+        :func:`src.data.checks.check_sequence_files` on the set's RBP files (prefixed
+        ``dataset:``), step checks run in every file, summary and exclusion counts, label
+        balance, metadata of every file, source files, and the saved configuration.
     """
-    out_dir = Path(out_dir)
-    summary = pd.read_csv(out_dir / SUMMARY_FILE)
-    excluded = pd.read_parquet(out_dir / EXCLUDED_FILE)
-    sources = pd.read_csv(out_dir / SOURCES_FILE)
+    report_dir = Path(report_dir)
+    config = OmegaConf.load(report_dir / CONFIG_FILE)
+    split = str(config.data.split)
+    summary = read_report_csv(report_dir / SUMMARY_FILE)
+    excluded = pd.read_parquet(report_dir / EXCLUDED_FILE)
+    sources = read_report_csv(report_dir / SOURCES_FILE)
     expected = sorted(str(p) for p in expected_paths)
     paths = summary["path"].astype(str)
+    rbps = sorted(set(summary["rbp"]))
+    files = {rbp: rbp_file(rbp_dir, rbp, split) for rbp in rbps}
+    present = {rbp: path for rbp, path in files.items() if path.exists()}
 
     infos = [parse_split_path(path) for path in paths]
     metadata_ok = all(
@@ -141,13 +152,15 @@ def check_sequence_set(
         "every expected source file processed": sorted(paths) == expected,
         "no source file processed twice": bool(paths.is_unique),
         "summary metadata = metadata of the source path": metadata_ok,
+        "summary: every file of the split in config.yaml": bool(
+            (summary["split"].astype(str) == split).all()
+        ),
+        "no RBP file of this split outside the set": sorted(rbp_files(rbp_dir, split)) == rbps,
     }
     checks.update(
         {
             f"dataset: {name}": passed
-            for name, passed in check_sequences_file(
-                out_dir / SEQUENCES_FILE, summary, length, batch_size
-            ).items()
+            for name, passed in check_sequence_files(present, summary, length, batch_size).items()
         }
     )
     checks.update(
@@ -193,7 +206,6 @@ def check_sequence_set(
                 for name, passed in check_files_unchanged(sources, current).items()
             }
         )
-    config = OmegaConf.load(out_dir / CONFIG_FILE)
     checks["config.yaml: data.length = length"] = config.data.length == length
     return checks
 
@@ -210,9 +222,12 @@ def check_across_lengths(
     Parameters
     ----------
     sites_by_length : mapping of int to pandas.DataFrame
-        Site tables (``sequences.parquet``) by sequence length, at least two.
+        Site tables (e.g. :func:`src.data.sequence_set.load_sequence_set` ``.sites``) by
+        sequence length, at least two.
     excluded_by_length : mapping of int to pandas.DataFrame, optional
-        ``excluded.parquet`` by length, to check that every lost site is accounted for.
+        ``excluded.parquet`` by length, to check that every lost site is accounted for. It
+        must cover the same RBPs as the site tables, as ``load_sequence_set`` returns them
+        (also with ``rbps``).
     fields : sequence of str, default SITE_ID_FIELDS
         Identity fields of an observation.
 

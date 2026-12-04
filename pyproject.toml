@@ -29,6 +29,11 @@ include = ["src*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Real-data tests are opt-in: `pytest -m realdata` (the last -m wins over this one).
+addopts = "-m 'not realdata'"
+markers = [
+    "realdata: runs the pipeline on real rbpkit files and checks against the genome (UBELIX, 1-2 min, 3 GB)",
+]
 
 [tool.ruff]
 line-length = 100

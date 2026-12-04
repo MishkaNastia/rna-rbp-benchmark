@@ -1,4 +1,4 @@
-"""Descriptive tables of a prepared sequence set (``sequences.parquet`` and ``summary.csv``).
+"""Descriptive tables of a prepared sequence set (its RBP site tables and ``summary.csv``).
 
 Used by ``notebooks/sequence_analysis.ipynb``. Every function takes a site table with the
 columns it needs (load only those with :func:`src.data.sequence_set.load_sequence_set`)

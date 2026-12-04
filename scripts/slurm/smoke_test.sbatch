@@ -21,8 +21,7 @@ echo "host=$(hostname) cpus=${SLURM_CPUS_PER_TASK:-?} start=$(date)"
 step "conda env" bash -c 'module load Anaconda3 && eval "$(conda shell.bash hook)" && conda activate rna-rbp-benchmark'
 module load Anaconda3; eval "$(conda shell.bash hook)"; conda activate rna-rbp-benchmark
 step "imports" python -c "import src, src.data, src.models, src.evaluation, hydra; print('imports ok')"
-step "default config resolves" python scripts/run.py --cfg job
-step "experiment config resolves" python scripts/run.py +experiment=example --cfg job
+step "prepare config resolves" python scripts/prepare_sequences.py --cfg job --resolve
 step "unit tests (CPU-only)" python -m pytest -q -x
 
 echo; echo "end=$(date)"; [ $fail -eq 0 ] && echo "SMOKE TEST: ALL PASSED" || echo "SMOKE TEST: SOMETHING FAILED"

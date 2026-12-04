@@ -6,6 +6,10 @@ import pandas as pd
 
 from src.data import WINDOW_LIST_COLS
 
+#: Dataset settings the synthetic split files are written for. Tests that run the pipeline
+#: pass them, so the defaults in conf/data/default.yaml can change without breaking tests.
+DATA_OVERRIDES = ["data.split=train", "data.replicates=[1,2]"]
+
 W = 3
 L = 2 * W + 1
 SEQS = {

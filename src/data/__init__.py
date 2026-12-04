@@ -9,8 +9,10 @@
 - ``identifiers``: stable ``site_id``/``seq_id`` and duplicate reports.
 - ``schema``: columns and dtypes of the final site table.
 - ``pipeline``: steps 1-7 on whole files, one file at a time, and incremental Parquet writing.
-- ``prepare_sequences``: entry point ``python -m src.data.prepare_sequences`` (not imported here).
-- ``sequence_set``: files of a prepared sequence set and their loader.
+- ``prepare``: build, validate and save one sequence set (``prepare_sequences(cfg)``); run it
+  with ``python scripts/prepare_sequences.py``.
+- ``sequence_set``: layout of a prepared sequence set (``<RBP>/<split>.parquet`` per RBP and
+  a report folder) and its loader.
 - ``validation``: source files, a complete sequence set, consistency across lengths.
 - ``checks``: validation of each step on real data.
 - ``profiling``: time and memory of a step.
@@ -26,7 +28,7 @@ from src.data.checks import (
     check_labels,
     check_processed_files,
     check_same_sites,
-    check_sequences_file,
+    check_sequence_files,
     check_window_sites,
     check_windows,
     require_checks,
@@ -69,9 +71,22 @@ from src.data.pipeline import (
     summary_row,
     write_site_tables,
 )
+from src.data.prepare import (
+    PreparedSequences,
+    existing_outputs,
+    prepare_sequences,
+    select_source_files,
+)
 from src.data.profiling import StepStats, memory_gb, profile, reset_peak_memory
 from src.data.schema import FINAL_DTYPES, arrow_schema, empty_site_table, schema_matches
-from src.data.sequence_set import OUTPUT_FILES, SequenceSet, load_sequence_set
+from src.data.sequence_set import (
+    REPORT_FILES,
+    SequenceSet,
+    load_sequence_set,
+    rbp_file,
+    rbp_files,
+    read_report_csv,
+)
 from src.data.sites import (
     SITE_LIST_COLS,
     check_sites_aligned,
@@ -97,12 +112,13 @@ __all__ = [
     "FINAL_DTYPES",
     "GENOMIC_SITE_FIELDS",
     "METADATA_DTYPES",
-    "OUTPUT_FILES",
     "RBPKIT_COLUMNS",
+    "REPORT_FILES",
     "SITE_ID_FIELDS",
     "SITE_ID_SCHEME",
     "SITE_LIST_COLS",
     "WINDOW_LIST_COLS",
+    "PreparedSequences",
     "ProcessedFile",
     "ProcessedFiles",
     "SequenceSet",
@@ -126,8 +142,8 @@ __all__ = [
     "check_labels",
     "check_processed_files",
     "check_same_sites",
+    "check_sequence_files",
     "check_sequence_set",
-    "check_sequences_file",
     "check_sites_aligned",
     "check_source_files",
     "check_window_sites",
@@ -138,6 +154,7 @@ __all__ = [
     "drop_rows_without_sites",
     "duplicate_summary",
     "empty_site_table",
+    "existing_outputs",
     "explode_sites",
     "explode_windows",
     "extract_window",
@@ -153,14 +170,19 @@ __all__ = [
     "mark_site",
     "memory_gb",
     "parse_split_path",
+    "prepare_sequences",
     "process_file",
     "process_files",
     "profile",
+    "rbp_file",
+    "rbp_files",
     "rbp_overlap",
+    "read_report_csv",
     "require_checks",
     "reset_peak_memory",
     "schema_matches",
     "select_files",
+    "select_source_files",
     "shifted_window_rows",
     "site_id_payload",
     "split_path",

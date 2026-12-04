@@ -27,26 +27,821 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Open questions
 
+- (found 2026-12-03 18:09) `<root>/sequences/` is empty, last modified 17:53; at 17:35 it still held `L101/train` (18,740,250 sites, job 24227220). Was it removed on purpose? If not, it has to be rebuilt (about 1.5 h): the old set was the training split of replicates 1 and 2, so `sbatch scripts/slurm/prepare_sequences.sbatch data.length=101 data.split=train 'data.replicates=[1,2]'` (the defaults now give the rep-1 test split). A rebuild now writes the per-RBP layout (`L101/<RBP>/train.parquet` + `reports/L101/train/`, see 19:28).
 - Notebooks are now untracked (2026-12-02), but `README.md` (lines 75, 136) and `docs/DATA.md` (line 68) still name `notebooks/sequence_pipeline.ipynb`, `sequence_analysis.ipynb` and `train_file_exploration.ipynb`, which a fresh clone will not have. Leave as is, reword them as local notebooks, or force-add selected notebooks (`git add -f`)?
 - Step 8 asked for "all 21 agreed columns"; steps 4-7 define 19 (`src/data/schema.py`: 13 after exploding + `label` + `cell_line`, `replicate`, `split` + `site_id`, `seq_id`). Which 2 columns are missing, if any?
-- SLURM environment: the conda env `rna-rbp-benchmark` does not exist (only `base`); everything was tested with the pixi env. `scripts/slurm/prepare_sequences.sbatch` activates pixi (`pixi shell-hook`, with `set +u`). `template.sbatch`, `smoke_test.sbatch` and CLAUDE.md still say conda: switch them to pixi, or create the conda env?
+- SLURM environment: the conda env `rna-rbp-benchmark` does not exist (only `base`); everything was tested with the pixi env. `scripts/slurm/prepare_sequences.sbatch` activates pixi (`pixi shell-hook`, with `set +u`). `template.sbatch`, `smoke_test.sbatch`, CLAUDE.md and the README setup (`conda activate rna-rbp-benchmark`, line 73; `pixi run` is only a side note at line 200) still say conda: switch them to pixi, or create the conda env? (2026-12-04 19:13: the user ran a bare `python ...` on submit01 and got `python: command not found`; the login node has no `python`, only the system `python3` 3.9 without the project's packages.)
 - Windows keep the DNA letters of `seq_col` (`T`). Convert to RNA (`U`) at some step (e.g. for RNA language models)?
-- Shifted windows (site within W nt of a gene end, `clip_index != W`) are 5.6x more frequent in negatives: L=101 training set 5,613 positives vs 31,289 negatives (0.06% vs 0.33% of 9,370,125 each). Keep them, drop them, or hide `clip_index` from models?
+- Shifted windows (site within W nt of a gene end, `clip_index != W`) are 5.6x more frequent in negatives: L=101 training set 5,613 positives vs 31,289 negatives (0.06% vs 0.33% of 9,370,125 each). Keep them, drop them, or hide `clip_index` from models? (`docs/DATA.md`, "Things to handle in preprocessing", suggests taking flanks from the genome at gene ends instead; the pipeline shifts windows inward, the user's choice of 2026-12-01.)
 - Identical windows with opposite labels (L=101 training set, `notebooks/sequence_analysis.ipynb`): 22 sequences within a source file (44 sites), 46 within an RBP and cell line (93), 337 within an RBP (680); over the whole table 77,639 (166,709 sites), mostly across RBPs, where the labels belong to different RBPs. Repeats within a file are mostly overlapping genes: 82,361 rows are genomic sites shared by 2+ genes (0 with conflicting labels). Across the two replicates of an RBP and cell line 95,072 sequences repeat (195,032 sites), which matters if replicates are pooled or used as train and test. Reported, not removed: keep, deduplicate, or drop for training/evaluation?
 - Exact duplicate observations (same identity fields, same site_id): none in any of the 279 training files. Step 7 keeps and reports them; the uniqueness checks of steps 8-10 are strict (as requested), so a file with one would stop the run before anything is written. If such files appear: deduplicate them, or allow reported duplicates in the checks?
-- `scripts/slurm/smoke_test.sbatch` runs `+experiment=example`, but `conf/experiment/` does not exist, so that step fails. Add `conf/experiment/example.yaml` or drop the step?
+- `scripts/slurm/template.sbatch` passes `+experiment=$EXPERIMENT` (default `example`) and `data.num_workers=...`, but `conf/experiment/` does not exist and no config defines `data.num_workers`, so a job copied from it fails until those lines are edited. (The smoke test's experiment step went away with `scripts/inference.py` on 2026-12-03.) Add `conf/experiment/example.yaml` and a worker setting, or drop both lines from the template?
 - Data pipeline scope still open: iCLIP (not included: `clip_processed/iCLIP` has 20 training files, 20 RBPs, 5.1 GB, skipped because `data.protocol=eCLIP`), replicates separate (current) or pooled, homology-aware splits (rbpkit split by gene; homologs cross splits). K562 HNRNPU has no rep2 at the source. See `docs/DATA.md`.
-- Tests depend on the defaults in `conf/data/default.yaml`: setting `split: test`, `length: 201`, `replicates: [1]` there makes 31 tests fail and 7 error (`test_config.py`, `test_prepare_sequences.py`, `test_validation.py`). Make the tests pin their own `data.*` overrides, so the defaults can change without breaking them?
 - `src/data/profiling.py` `memory_gb` divides the `/proc` value in kB (KiB) by 10^6, so logged peaks are 2.3% low (L=101 maximum: 12.8 logged = 13.1 GB). Fix it before the other lengths? The L=101 `summary.csv` `peak_gb` would stay in the old unit.
 - SLURM sizing for the other lengths: job 24227220 used 1 of its 4 CPUs (CPU time 1 h 20 min in 1 h 25 min) and peaked at 13.1 GB of 32 GiB. Lower to `--cpus-per-task=1` (and `--mem=24G`)?
 - GC content differs between the classes (L=101): positives 46.4% GC, negatives 42.5% (G 24.9% vs 21.5%), so composition alone carries signal. Add a GC or k-mer baseline to the evaluation, or match negatives on GC?
-- `check_sequence_set` cannot detect a change to site-level columns (gene_id, coordinates, region) made after the file was written: metadata preservation rests on the in-run step checks (56/56 in every file) and, for L=101, on the independent reconciliation with the sources. Add a post-hoc check against the sources (re-hash every site_id, compare the site lists)?
-- Five checks raise an exception on malformed input instead of returning a failed check (found while closing the test gaps; src not changed): `check_windows` "seq and clip_index aligned with pos_col" (the per-site `zip(..., strict=True)` raises first, so this check can never be False; it is the one mutant no test can catch); `check_input_rows` with a missing `seq_col` (TypeError); `check_window_sites` "seq[clip_index] = seq_col[pos_col]" with `clip_index >= length` (IndexError); `check_sequences_file` on a file with `large_string` columns, e.g. written by pandas (ArrowNotImplementedError); `check_sequence_set` with a summary path outside the `<dataset>/<RBP>/rep<N>_<split>.parquet` layout (ValueError). Each stops the run loudly and none passes silently; the pipeline never produces these inputs. Make them return a failed check instead?
+- (found 2026-12-03 20:01, red team) A protocol with an underscore gives a wrong cell line: `DATASET_RE` (`src/data/discover.py:21`, `[A-Za-z]+_\w+`) splits `PAR_CLIP_K562` into protocol `PAR` and cell line `CLIP_K562`, which then goes into `cell_line`, `site_id` and `summary.csv`. Today's protocols (eCLIP, iCLIP) are not affected. Parse the cell line as the folder name minus `<data.protocol>_`?
+- (found 2026-12-03 20:01, red team) `check_sequence_set` does not compare `excluded.parquet`'s `window`/`length` with the set's W and L, or its columns, so an `excluded.parquet` from a run of another length passes; nor does it recompute the duplicate counts of `summary.csv`. The independent check does all three (since 2026-12-04 20:11 in the repo: `src/verify/rebuild.py`, run by `scripts/verify_sequences.py`). Add the first two to `check_sequence_set` (cheap)?
+- `check_sequence_set` cannot detect a change to site-level columns (gene_id, coordinates, region) made after the file was written: metadata preservation rests on the in-run step checks (56/56 in every file) and, for L=101, on the independent reconciliation with the sources. Add a post-hoc check against the sources (re-hash every site_id, compare the site lists)? (2026-12-04 20:11: the `rebuild` group of `scripts/verify_sequences.py` now does this outside the pipeline, all 19 columns; still open whether `check_sequence_set` should too.)
+- Five checks raise an exception on malformed input instead of returning a failed check (found while closing the test gaps; src not changed): `check_windows` "seq and clip_index aligned with pos_col" (the per-site `zip(..., strict=True)` raises first, so this check can never be False; it is the one mutant no test can catch); `check_input_rows` with a missing `seq_col` (TypeError); `check_window_sites` "seq[clip_index] = seq_col[pos_col]" with `clip_index >= length` (IndexError); `check_sequence_files` (was `check_sequences_file`) on a file with `large_string` columns, e.g. written by pandas (ArrowNotImplementedError); `check_sequence_set` with a summary path outside the `<dataset>/<RBP>/rep<N>_<split>.parquet` layout (ValueError). Each stops the run loudly and none passes silently; the pipeline never produces these inputs. Make them return a failed check instead?
 - `CGI99` (iCLIP) is mapped to NUDT21 (CFIm25, O43809) in the protein metadata via the iCLIP manifest alias. CGI-99 is usually an alias of RTRAF (C14orf166). Check which protein the CLIPZ sample is.
-- `prepare_sequences` with `preprocessing.overwrite=true` and no `log_file` (notebook call) moves the five new files into place but leaves an older `prepare_sequences.log` from a previous CLI run, which then describes a different run. Delete the old log on overwrite?
+- `src/data/prepare.py` (found 2026-12-03 15:18, updated 19:28): (a) outputs are moved one at a time with `os.replace`. Since 19:28 the old report goes first (`config.yaml` first of all) and the new `config.yaml` moves in last, so a crash while publishing leaves a report without `config.yaml`, which `load_sequence_set` and `check_sequence_set` refuse. But the RBP files of such a crash can be a mix of old and new, and `pd.read_parquet("<root>/sequences/L201/AUH")` does not look at the report. (Since 2026-12-03 21:23, `load_sequence_set` also refuses RBP files whose footers do not match the report, and a set replaced while it loads; since 2026-12-04 19:10 also a single RBP file replaced while it loads.) (b) the staging folders (now `<rbp_sequences_dir>/.<split>.staging-<pid>` and `reports/L<length>/.<split>.staging-<pid>`; readers skip both) stay behind after a SLURM timeout or kill (SIGTERM/SIGKILL skips the `finally`), and the next run (different pid) does not clean it. (After an ordinary exception both are removed, since 2026-12-03 21:23.) Clean up old `.staging-*` folders at start? Make readers check the report first?
 - Outputs now go to the storage root (`paths.*_dir`). Remove the unused repo folders `data/`, `results/`, `checkpoints/` (and their `.gitkeep`/`.gitignore` lines)?
+- (found 2026-12-03 15:59) With `data.replicates: [1]` (current `conf/data/default.yaml`), `preprocessing.files='${preprocessing.integration_files}'` fails (`No file matches {'cell_line': 'HepG2', 'rbp': 'AUH', 'replicate': 2}`): 2 of its 5 selectors are rep2 (HepG2 AUH, K562 AUH), and rep2 files are discovered as "unexpected" and not selectable. The same failure hits the Step 9 cell of `notebooks/sequence_pipeline.ipynb` and the quick-run example in `README.md`, which use that subset (both work with `data.replicates=[1,2]`). Make the integration subset rep1-only, or keep `replicates: [1, 2]` and select rep1 with `preprocessing.files`? (The `prepare_sequences.sbatch` header part of this question was fixed at 19:28.)
+- (found 2026-12-04 19:06) `conf/paths/default.yaml` sets `protein_embedding_dir: ${paths.root}/protein_embedding`, but the root has no such folder: it has `protein_embedding_esm2raw/` and `protein_embedding_prott5/` (one per protein model). Nothing reads it yet. Point it at `${paths.root}/protein_embedding_${<model>}`, or have the folders merged into `protein_embedding/<model>/` as the comment says?
+- (found 2026-12-04 19:18) With `data.replicates: [1]`, every `prepare` run prints 418 discovery warnings before any progress line (417 "unexpected rep2_<split>.parquet ...: replicate or split not configured", 1 "unexpected iCLIP"), even with `max_files=4`; they bury the useful lines (456-line log, 38 useful). Collapse them into one summary line per kind (e.g. "417 rep2 files ignored: replicate not configured")?
+- (found 2026-12-04 20:11; sbatch added 21:21) `scripts/slurm/verify_sequences.sbatch` exists now (16G, 30 min). Its `genome` group holds every row of the set in memory (`seq` alone is about L bytes per row: a training split at L=1001, ~18.7 M rows, needs over 20 GB). Make `check_genome` read the rows of one chromosome at a time, so a training split fits in a normal job, or ask for more memory (e.g. `--mem=64G`)?
+- (found 2026-12-04 20:11) The coordinate and value rules (`src/verify/values.py`) run only in the separate `verify` task, not inside every `prepare` run (the third proposal of 19:27). Copy them into the pipeline's checks as well (they would then be pipeline code, no longer independent), or keep them separate?
 
 ## Log
+
+### 2026-12-04 21:21 · Job
+- **Q:** "yes" (to running the independent check on the set of job 24529919 when it finishes).
+- **A:** Wrote `scripts/slurm/verify_sequences.sbatch` and submitted job **24529943**, which waits for job 24529919 to succeed (`afterok`) and then checks the set:
+  - command: `sbatch --dependency=afterok:24529919 scripts/slurm/verify_sequences.sbatch data.length=201 data.split=test`;
+  - account `gratis`, 1 CPU, 16G, 30 min;
+  - log: `logs/rrb-verify-sequences-24529943.{out,err}`; Hydra folder `outputs/slurm/rrb-verify-sequences-24529943/`.
+  - At submission, 24529919 was running on bnode016: 27 of 140 files after 2 min, 56/56 checks per file, peak 1.6 GB per file.
+- **Changes:** `scripts/slurm/verify_sequences.sbatch` (new): CLAUDE.md layout (header, `Usage:` line, `rrb-` job name, `logs/%x-%j.*`, `set -euo pipefail`, host/job/commit/start echo, `"$@"`, `hydra.run.dir=outputs/slurm/...`, `done=` echo). It only calls `python scripts/verify_sequences.py`. Why: CLAUDE.md wants one sbatch per task, and the open question of 20:11 asked for one.
+- **Choices:**
+  - The pixi activation of `prepare_sequences.sbatch` instead of the template's `conda activate`. Why: the conda env does not exist (open question).
+  - 1 CPU: the checks are single-threaded.
+  - 16G and 30 min: an estimate for 1.17 M rows at L=201. The genome group holds all rows (about 250 MB of `seq`) plus one chromosome (up to 250 MB); `try2` (30 k rows) took 1.2 GB and 28 s. Not measured on a set this size; the sizing comment says "estimated".
+  - `--dependency=afterok` instead of waiting to submit by hand: the check starts as soon as the set exists, and never runs on a failed one.
+- **Ran:** `bash -n` on the new sbatch: ok. `verify_sequences.py data.length=201 data.split=test --cfg job --resolve`: `<root>/sequences/L201`, `reports/L201/test`, all three groups.
+- **Not done:** no test of the sbatch file (none exists for the other sbatch files either).
+
+### 2026-12-04 21:18 · Job
+- **Q:** "ok lets run the good thing"
+- **A:** Read as the real run sized at 21:08: the rep1 test split at L=201, all files, into the lab storage. Submitted job **24529919**:
+  - command: `sbatch --time=01:00:00 scripts/slurm/prepare_sequences.sbatch data.length=201 data.split=test`;
+  - account `gratis`, QoS `job_gratis`, partition `epyc2`, 4 CPUs, 32G;
+  - output: `<root>/sequences/L201/<RBP>/test.parquet` and `<root>/sequences/reports/L201/test/`;
+  - logs: `logs/rrb-prepare-sequences-24529919.{out,err}`.
+- **Choices:**
+  - Length 201, test split, replicate 1: the defaults of `conf/data/default.yaml`, and what the user asked about at 21:08 ("rep1 test").
+  - `--time=01:00:00` instead of the sbatch's 4 h: the test split holds about 10% of the sites of train (279 training files ~1.5 h), and a short limit starts sooner. Memory kept at 32G (one training file peaked at 13.1 GB).
+  - Not the full dataset (every length and split) and not replicates 1+2: not asked for.
+- **Ran (before submitting):**
+  - `prepare_sequences.py data.length=201 data.split=test --cfg job --resolve`: resolves to `/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201` and `.../reports/L201/test`, replicates [1], `files: null` (all), `overwrite: false`.
+  - `<root>/sequences/` is empty, so nothing gets overwritten.
+  - `squeue --me` was empty; the peer sessions `rna-rbp-benchmark-55` and `-b6` are idle, so no duplicate job.
+- **Not done:**
+  - `scripts/slurm/smoke_test.sbatch` was not run, although CLAUDE.md asks for it after env or config changes: it activates the conda env `rna-rbp-benchmark`, which does not exist (open question). `prepare_sequences.sbatch` uses pixi.
+  - The job runs the working tree, which is uncommitted (all changes since 9b1d2d8, tested: 348 passed), so the `commit=` its log prints is not the code that ran.
+
+### 2026-12-04 21:16 · Question
+- **Q:** "i would like to see the parquet" (the RBP files saved by the real-data test).
+- **A:** Showed the L=21 set of the last real-data run (`/tmp/pytest-of-ag26j014/pytest-201/sequences_L210/L21/`):
+  - Per RBP file, rows and positives (half of the rows): AUH 26,802 (HepG2 15,470, K562 11,332); HNRNPU 10,104 (K562); QKI 10,630 (HepG2).
+  - The 19 columns and their types, and the first 8 rows of `QKI/test.parquet`.
+  - QKI's regions (intron 10,354, three_prime_UTR 154, CDS 100, five_prime_UTR 22) and strands (+ 5,390, − 5,240).
+  - One L=1001 sequence (1001 letters).
+- **Changes:** CSV copies of the three L=21 files for the editor, in the session scratchpad (not the repo): `/tmp/claude-150305/s/740697451313/scratchpad/parquet_view/L21_{AUH,HNRNPU,QKI}_test.csv` (2.5 to 6.6 MB). Why: the editor cannot open Parquet without an extension. L=1001 was not exported: its 1001-letter `seq` makes the rows too wide to read. `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-04 21:13 · Question
+- **Q:** "where can I see the output" (of the real-data test).
+- **A:** Three places:
+  - The saved data: `/tmp/pytest-of-ag26j014/pytest-201/sequences_L210/` (L=21) and `sequences_L10010/` (L=1001), on submit01's local `/tmp`. pytest keeps only its last 3 runs, so any 2 more pytest runs (e.g. `pixi run check`) delete them; copy them to scratch to keep them.
+  - The PASS/FAIL line of every check: pytest hides the logs of passing tests. Either run `pixi run pytest -m realdata -o log_cli=true --log-cli-level=INFO`, or run `scripts/verify_sequences.py` on the saved folder, which prints and saves them.
+  - The log of such a run: `outputs/verify_sequences/<date>/<time>/verify_sequences.log`.
+- **Ran:** `pixi run python scripts/verify_sequences.py paths.sequences_dir=/tmp/pytest-of-ag26j014/pytest-201/sequences_L210 data.length=21 data.split=test`: ALL OK, 76 checks passed (rebuild 44, rbpkit 3, genome 4, values 25), 47,536 rows, 3,505 genes, 14 s. Log: `outputs/verify_sequences/2026-12-04/21-12-44/verify_sequences.log` (91 lines).
+- **Changes:** `docs/HANDOFF.md` (changed): this entry. `outputs/verify_sequences/2026-12-04/21-12-44/` (new, untracked): Hydra folder of that run.
+
+### 2026-12-04 21:08 · Question
+- **Q:** "how much data space will it take to run on rep1 test"
+- **A:** About 0.29 GB, same as the 19:24 estimate.
+  - Data: 1,170,024 sites × 246.5 B ≈ 288 MB in `<root>/sequences/L201/<RBP>/test.parquet`, 140 files.
+  - Report folder: under 1 MB.
+  - Hydra run folder in `outputs/`: a few kB.
+  - The inputs are only read.
+  - Staging sits on the same file system and is moved into place, not copied, so the peak is not doubled. The exception is `overwrite=true` over an existing set.
+  - `<root>/sequences/` is empty now, and `/storage` has 22 TB free.
+  - At other lengths, use the 19:24 table, e.g. L1001 rep1 test 0.66 GB.
+- **Ran:**
+  - `find src/data conf -newermt '2026-12-04 19:24'`: only `conf/verify.yaml` and `conf/paths/default.yaml` (`genome_fasta` added and removed again at 20:11). Output format unchanged.
+  - `du -sb` of `try2`: `L201` 7,451,733 B for 30,228 sites = 246.5 B per site, as at 19:24. `reports` 90,398 B for 4 files.
+  - `df -h /storage`: 22 TB free.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-04 21:00 · Question
+- **Q:** "what is the test you implemented"
+- **A:** Explained `tests/test_realdata.py` and `tests/test_verify.py`.
+  - `tests/test_realdata.py` (opt-in, `pixi run pytest -m realdata`) runs the real pipeline on 5 real rbpkit files (HepG2 AUH rep1+2, HepG2 QKI rep1, K562 AUH rep2, K562 HNRNPU rep1; test split) at L=21 and L=1001, into pytest's temp folder.
+  - Then 6 tests per length: the files were prepared; the pipeline's checks pass; 19 columns with types and no missing values; `rebuild`, `genome` and `values` of `src/verify` each pass.
+  - `tests/test_verify.py` (45 tests, synthetic data, in plain `pytest`) shows each check fails on broken data.
+- **Ran:** listed the saved output of the last real-data run (`/tmp/pytest-of-ag26j014/pytest-201/sequences_L210/`: `L21/{AUH,HNRNPU,QKI}/test.parquet` and `reports/L21/test/`). Its summary has 5 source files with 7,572 to 11,332 final sites each, half positives. Read one QKI row to show the value rules.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-04 20:56 · Question
+- **Q:** "did it work"
+- **A:** Yes, the build works:
+  - `pytest -m realdata`: 12 of 12 passed (54 s, 2.6 GB), after the L=1001 fix of 20:11.
+  - `pixi run check`: lint clean; 348 passed, 12 deselected.
+  - 8 of 8 deliberate breaks were caught by a failing test.
+  - `verify` on `try2`: ALL OK, 76 checks.
+  - Not yet run: `verify` on a whole split (no sbatch, open question).
+  - Still not committed.
+- **Ran:** checked that no file in `src/`, `conf/`, `scripts/`, `tests/`, `pyproject.toml` or `README.md` changed after the 20:11 entry (`find -newer`: none), so those results still hold; nothing rerun.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-04 20:11 · Change
+- **Q:** "yes build it" and "contunue": the opt-in real-data test and the independent checks proposed at 19:27. The user chose this session (`rna-rbp-benchmark-1e`) to finish, and the genome and regions from rbpkit's reports instead of a `paths.genome_fasta` setting (see 19:49).
+- **A:** Built, not committed.
+  - `scripts/verify_sequences.py` (task `verify`) checks a finished set without the pipeline code, in three groups: `rebuild` (every row redone from its source file), `genome` (every window against the reference), `values` (every value of every column, coordinates included).
+  - `pytest -m realdata` runs the pipeline on the five integration files at L=21 and L=1001 into pytest's temp folder. It then runs the pipeline's checks, a column check and each `verify` group: 12 passed.
+  - The real-data test found a bug in the new `values` check at L=1001; it is fixed (see Dropped).
+  - Plain `pytest` stays data-free: 348 passed, 12 deselected.
+- **Changes:**
+  - `conf/verify.yaml` (new): task `verify`, with `verify.checks` (groups to run, default all three) and `verify.gene_id_pattern` (`ENSG\d{11}\.\d+(_PAR_Y)?`). Why: one config per task (CLAUDE.md). The `verify.regions` setting of 19:47 is gone: the regions come from the reports.
+  - `conf/paths/default.yaml` (changed back): `genome_fasta` (added at 19:47) removed. Why: the user's choice. Every path stays under `paths.root`, and `test_root_from_env` is unchanged.
+  - `src/verify/__init__.py` (new): package docstring with the rule that `src/verify` never imports `src.data` or `src.analysis`.
+  - `src/verify/common.py`, `src/verify/rebuild.py` (cb's versions, kept). One fix in `rebuild.py`: an implicit string concatenation flagged by ruff (ISC004), now in parentheses.
+  - `src/verify/genome.py` (new): `genome_check.py` as `check_genome(files, fasta)`, with `Genome`, which reads one whole chromosome through the `.fai`.
+    - Uses `CheckList("genome")`, as cb's `common.py` requires.
+    - A chromosome missing from the genome, a window outside its chromosome, or a `clip_index` or `seq` of the wrong size is a failed check, not a crash.
+    - The FASTA is opened once per chromosome, without a context-manager class (ruff PYI034; nothing stays open between reads).
+  - `src/verify/rbpkit.py` (new): `read_references(sources)` reads each source file's `rep<N>_report.json` into `Reference(fasta, regions, chromosomes)`. Chromosome sizes come from `<fasta>.fai`, read once per FASTA.
+  - `src/verify/values.py` (new): `check_values` checks every value of every column (rules in the module docstring). Each rule gives one check over all rows, with the count of rows that break it and 3 examples.
+    - Three rules use the row's own source report: chromosome in its genome, 0 <= start_col < chromosome length, region in its `active_regions`.
+    - Per gene across the set: one chromosome, strand and gene start (`start - pos` on +, `start + pos` on −). This holds for all 23.4 M source sites (19:47).
+    - `site_id` uniqueness compares 64-bit hashes, 8 bytes per row instead of 64-character strings; the check's detail gives the collision bound rows²/2^65.
+  - `src/verify/run.py` (new): `verify_sequences(cfg)`.
+    - Refuses unknown groups and a missing or unfinished set.
+    - Runs the `rbpkit` checks first: every source has a report, the set has one genome, the FASTA exists.
+    - Runs the groups asked for, logs `PASS`/`FAIL` per check, and ends with `ALL OK: n checks passed` or raises `VerificationError`, which lists the failed checks.
+  - `scripts/verify_sequences.py` (new): `@hydra.main(config_name="verify")` around `verify_sequences(cfg)`.
+  - `tests/test_verify.py` (new, 45 tests, synthetic data). Setup: a FASTA with `.fai` written 7 bases per line (so windows cross line breaks), one report JSON per source file, and the L=7 train set of `tests/helpers.py`. Tests:
+    - a correct set passes every group; only the groups asked for run; shifted coordinates are found by every group;
+    - one broken value per rule (21 cases); genes on the − strand pass, and a moved site on them fails;
+    - a file without the 19 columns; a source without a report;
+    - `rebuild` names the column that differs, finds a wrong summary count, and finds an RBP file outside the set;
+    - `genome` on both strands at line widths 4, 6 and 60, and 6 broken rows without a crash;
+    - an unfinished set, a missing set and unknown groups are refused;
+    - `src/verify` imports no pipeline code (AST);
+    - the CLI exits 0 with "ALL OK", and non-zero naming the failed check;
+    - sequences of L=1001.
+  - `tests/test_realdata.py` (new, marker `realdata`, 12 tests).
+    - A module fixture per length (21, 1001) runs `prepare_sequences` with `preprocessing.files=${preprocessing.integration_files}`, `data.split=test`, `data.replicates=[1,2]` and `paths.sequences_dir=<pytest temp>`. It is skipped if `paths.clip_dir` is missing.
+    - Tests: the five files are prepared; the pipeline's checks pass (`result.checks`, and `check_sequence_set` once more); every RBP file has the 19 columns in order, with their types, no missing value and rows > 0; each `verify` group passes.
+  - `tests/test_config.py` (changed): `test_verify_holds_only_its_settings` (`paths`, `data`, `verify`; default checks = all groups).
+  - `pyproject.toml` (changed): marker `realdata`, and `addopts = "-m 'not realdata'"`. Why: `pixi run check` stays data-free (CLAUDE.md). With `pytest -m realdata` the last `-m` wins.
+  - `README.md` (changed): `verify` added to the layout and the task table; new sections "Independent checks of a sequence set" and "Real-data test"; usage lines.
+  - `docs/HANDOFF.md` (changed): this entry and the open questions.
+    - The 19:27 question is answered: the scripts are now in the repo, and the real-data test is built.
+    - Two new questions: sbatch and memory for `verify`; value rules in `prepare`.
+    - Two older items updated (`check_sequence_set` gaps).
+- **Choices:**
+  - Test lengths 21 and 1001, the shortest and longest planned lengths, where gene edges and shifted windows matter most. 201 is already covered by the `try2` set. The 1001 run is what found the regex bug.
+  - Test split, replicates 1 and 2: the smallest split, and the integration subset has rep2 selectors (open question of 2026-12-03 15:59).
+  - Output in pytest's temp folder, not a fixed cache folder in scratch: it is cleaned automatically (the last 3 runs stay in `/tmp/pytest-of-<user>/`), and no path is written in the code.
+  - `gene_id_pattern` allows `_PAR_Y` although no current file has it: GENCODE adds it to the PAR genes on chrY.
+  - `rebuild` check names kept as cb wrote them (prefixed by RBP or source label).
+- **Ran:**
+  - `pytest tests/test_verify.py`: 45 passed (56 s).
+  - Mutation checks: one change at a time, each file restored byte for byte (checked with `cmp`). All 8 changes were caught by a failing test:
+    - strand rule accepting `*`;
+    - genome without the complement;
+    - − strand gene start with the wrong sign;
+    - another `site_id` definition;
+    - hash uniqueness switched off;
+    - regions ignored;
+    - the old `[ACGTN]{1001}` pattern;
+    - letters checked without the length.
+  - `pytest -m realdata`, first run: 11 passed, 1 failed (L1001 `values`: `ArrowInvalid: invalid repetition size: {1001}`). After the fix: 12 passed in 54 s, peak 2.6 GB (`/usr/bin/time -v`, pipeline runs included).
+  - `verify_sequences.py` on `try2` (L201 test, 4 source files, 30,228 rows; run earlier in this build): ALL OK, 76 checks (rebuild 44, rbpkit 3, genome 4, values 25), 28 s, 1.2 GB.
+  - `pixi run check`: ruff check and format clean; 348 passed, 12 deselected (78 s).
+- **Dropped:**
+  - `paths.genome_fasta` and `verify.regions` (19:47): replaced by the reports, the user's choice.
+  - The `seq` rule as one regex `[ACGTN]{L}`. pyarrow's regex engine (RE2, behind pandas' Arrow strings) refuses a repeat count above 1000, so the rule crashed at L=1001. Letters (`[ACGTN]+`) and length (`str.len() == L`) are now checked separately. The pipeline's own checks use no such pattern (grep of `src/`).
+  - A README claim that a whole L=201 test split verifies in 30 s and 1.2 GB: that figure was measured on the 4-file `try2` set, so it was corrected before saving.
+- **Not done:**
+  - No `scripts/slurm/verify_sequences.sbatch`, and no streaming genome check: open question.
+  - The value rules are not in the `prepare` run itself: open question.
+  - The old scripts in `/tmp/claude-150305/s/552466682656/scratchpad/` were left in place; `src/verify/` replaces them.
+  - Nothing committed or pushed, no job submitted.
+
+### 2026-12-04 19:49 · Issue
+- **Q:** "yes build it" (the opt-in real-data test and the independent checks proposed at 19:27), as received by session `rna-rbp-benchmark-cb`.
+- **A:** Paused, not finished. Session `rna-rbp-benchmark-cb` (the earlier process of this conversation) and session `rna-rbp-benchmark-1e` (the conversation restarted at 19:38, see 19:47) built `src/verify/` at the same time. Before it knew, cb wrote `src/verify/common.py` (19:45:20) and `src/verify/rebuild.py` (19:47:41), replacing 1e's versions. When 1e messaged, cb stopped writing, replied with what it had written and what was left, and recommended that 1e finish, since the user talks to it. The mixed state fails at runtime: 1e's `genome.py` calls `CheckList()` without the group name that cb's `common.py` requires (imports work).
+- **Changes:**
+  - `src/verify/common.py` (new, replaced 1e's): `Check`, `CheckList(group)`, `VerificationError`, output columns and types, a report CSV reader that keeps text as written.
+  - `src/verify/rebuild.py` (new, replaced 1e's): `check_by_hand.py` as functions (`check_rebuild`, `set_problem`, `selected_files`, `path_meta`, `rebuild_file`, `site_id`). Same rules; checks are returned instead of printed, and the set is located from the config instead of command-line arguments.
+  - `docs/HANDOFF.md` (changed): this entry.
+- **Choices (proposed to 1e, not applied):** read the reference FASTA and the allowed regions from rbpkit's `rep<N>_report.json` (`run.reference.fasta`, `active_regions`) instead of `paths.genome_fasta` and `verify.regions`. Why: no path outside `paths.root`, so `test_root_from_env` stays as it is, and each file is checked against the reference it was built from.
+- **Ran:** the same read-only source scans as 1e's 19:47 entry, same results. `import src.verify.genome, src.verify.rebuild`: ok.
+- **Not done:** everything else (`values.py`, `run.py`, the entry point, tests, the pytest marker, README); nothing run on the new code. cb writes no more repo files unless the user tells it to continue.
+- **Decision (user, relayed by 1e):** 1e finishes `src/verify/` and the real-data test. The reference FASTA and the regions come from rbpkit's `rep<N>_report.json`, so `paths.genome_fasta` goes away. 1e keeps cb's `common.py` and `rebuild.py` and fixes the `CheckList()` call in `genome.py`. cb sent 1e its implementation notes (synthetic genome for tests, unshifted fixture files, report JSONs, value rules, genome-check guards, hashing site_ids, real-data fixture) and stays out of the repo.
+
+### 2026-12-04 19:47 · Issue
+- **Q:** "yes build it" (the opt-in real-data test of 19:27, with the rebuild, genome and value checks moved into the repo), then "contunue" after this session restarted at 19:38.
+- **A:** Not finished: paused. Another session, `rna-rbp-benchmark-cb` (busy since 19:05, probably the earlier process of this conversation), writes the same new `src/verify/` at the same time. It replaced this session's `src/verify/common.py` at 19:45:20 and `src/verify/rebuild.py` at 19:47:41. This session stopped writing and messaged it (what is written, what is left). The user chose to wait for its reply before deciding who continues.
+- **Ran:**
+  - Source scans (read-only, scratchpad `scan_sources.py`; `full_coordinates` gives each gene's chrom:start:end:strand):
+    - 279/279 rbpkit reports: `active_regions` = CDS, five_prime_UTR, three_prime_UTR, intron; reference `GRCh38.p14.genome.fa`; annotation GENCODE v44.
+    - 837/837 split files: every gene_id matches `ENSG\d{11}\.\d+` (no `_PAR_Y`).
+    - All 837 files, 23,379,326 sites (test 2,333,038 in 10 s; val+train 21,046,288 in 61 s): `end_col = start_col + 1` everywhere; `pos_col >= 0`; site chrom and strand = the gene's; `+`: start_col = gene start + pos_col; `-`: start_col = gene end - 1 - pos_col; strand only + or -; 24 chromosomes (chr1-22, X, Y); regions only the 4 above. No gene has two different chrom, strand or gene start across files (test 16,226 genes, val+train 20,384).
+- **Changes (this session, before the pause; the other session may have changed them since):**
+  - `conf/paths/default.yaml` (changed): `genome_fasta`, the GRCh38.p14 FASTA rbpkit used. Why: the genome check needs it, and storage paths live only in this file. It is the one path outside `paths.root` (the lab's shared genomics folder); `tests/test_config.py::test_root_from_env` asserts every path is under the root and will fail until it allows this one.
+  - `conf/verify.yaml` (new): task `verify` (`verify.checks`, `verify.regions`, `verify.gene_id_pattern`).
+  - `src/verify/__init__.py`, `common.py`, `rebuild.py`, `genome.py` (new; `common.py` and `rebuild.py` since replaced by the other session). Ports of `check_by_hand.py` and `genome_check.py` that return checks instead of printing. Changes: the record CSVs are read with text kept as written; an unknown chromosome or a broken row is a failed check, not a crash; the FASTA is closed after use.
+- **Not done:** `src/verify/values.py`, `src/verify/run.py`, `scripts/verify_sequences.py`, `tests/test_verify.py`, `tests/test_realdata.py`, the pytest marker in `pyproject.toml`, README. Nothing run on the new code.
+
+### 2026-12-04 19:27 · Question
+- **Q:** "is there a test that takes part of the data runs it and saves it in cache and makes sure all the columns exist and all the values make sense"
+- **A:** Not as one test in the repo. Three parts exist:
+  - (1) pytest, on made-up data only: `tests/test_prepare_sequences.py` writes small synthetic rbpkit files (AUH: HepG2 rep1+2, K562 rep1; QKI: K562; three splits; an iCLIP folder that must be ignored) into `tmp_path`, runs the real pipeline at L=7 and checks the saved files, e.g. `test_writes_validated_outputs`, `test_one_file_per_rbp_with_all_its_experiments`, `test_output_equals_the_notebook_functions`, `test_summary_and_excluded_sites_are_saved`. pytest keeps the last 3 runs' folders under `/tmp/pytest-of-ag26j014/` (`pytest-current` links to the latest).
+  - (2) Built into every real run: 56 step checks per file, 20 on the written set, and `check_sequence_set` (35) on demand. These cover the columns (19, in order, types, no missing values) and the values of `seq`, `clip_index`, `window`, `length`, `label`/`is_crosslinked`, `RBP`, `cell_line`, `replicate`, `split`, `site_id`, `seq_id`, and the counts against the sources.
+  - (3) Two independent real-data checks from 2026-12-03, kept only in an old session scratchpad (`check_by_hand.py`, `genome_check.py`). Run now on the user's `try2` set, both pass.
+  - Gap: the values of `chrom_col`, `start_col`, `end_col`, `strand_col` and `region_col` (and the `gene_id` format) are only checked to be copied unchanged; only `genome_check.py` tests the coordinates. Offered: move the scripts into the repo, add an opt-in real-data test, add plausibility checks (open question).
+- **Ran:**
+  - Read `tests/test_prepare_sequences.py` (fixture `root`, core tests) and `tests/helpers.py`. No real-data test or marker exists; the only skip is Linux-only profiling.
+  - Listed the 56 step checks by running `process_file` on `eCLIP_HepG2/AUH/rep1_test.parquet`: 56/56 PASS. Listed the 35 `check_sequence_set` checks on `try2`: 35/35 PASS.
+  - Coordinate columns on `try2` (30,228 rows): strand `+` 15,340, `-` 14,888; 24 chromosomes (chr1-22, X, Y); region intron 28,420, CDS 1,056, three_prime_UTR 416, five_prime_UTR 336; `end_col = start_col + 1` on every row; Ensembl `gene_id`s with version.
+  - `genome_check.py try2/L201 --split test`: all 30,228 windows and site bases match GRCh38.p14, none outside a chromosome, 7 windows contain N (12 s).
+  - `check_by_hand.py try2/reports/L201/test`: ALL OK, all 19 columns of 30,228 rows rebuilt from the sources and identical (8 s).
+  - Found `/tmp/pytest-of-ag26j014/pytest-current/test_writes_validated_outputs0/` with the synthetic `clip_processed/` and the saved `sequences/L7/{AUH,QKI}/train.parquet`.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry and the open question above.
+- **Not done:** no test or check written; which of the three proposals to build is the user's choice. The scripts were not copied anywhere.
+
+### 2026-12-04 19:24 · Question
+- **Q:** "how much storage will it take"
+- **A:** Very little. The default run (L201, test, rep1, 140 files) writes about 0.29 GB, and the report folder adds under 1 MB. Every set the pipeline can make (7 lengths x 3 splits x rep1+2) totals about 48 GB, or 24 GB with rep1 only. The largest single set is L1001 train rep1+2 at about 10.6 GB. `/storage` has 22 TB free. Size per site is about 155 B that does not depend on length (`site_id` and `seq_id` are 64-character hex hashes that Snappy barely compresses, 54% of an L201 file) plus about 0.4 B per nt of `seq`. Table (GB, rep1 / rep1+2):
+
+  | L | test | val | train | all splits |
+  |---|---|---|---|---|
+  | 21 | 0.20 / 0.39 | 0.19 / 0.39 | 1.58 / 3.15 | 2.0 / 3.9 |
+  | 51 | 0.21 / 0.42 | 0.21 / 0.42 | 1.70 / 3.39 | 2.1 / 4.2 |
+  | 101 | 0.24 / 0.47 | 0.24 / 0.47 | 1.91 / 3.80 | 2.4 / 4.7 |
+  | 201 | 0.29 / 0.58 | 0.29 / 0.57 | 2.32 / 4.62 | 2.9 / 5.8 |
+  | 301 | 0.34 / 0.67 | 0.33 / 0.66 | 2.70 / 5.37 | 3.4 / 6.7 |
+  | 601 | 0.48 / 0.95 | 0.47 / 0.94 | 3.83 / 7.63 | 4.8 / 9.5 |
+  | 1001 | 0.66 / 1.33 | 0.66 / 1.31 | 5.35 / 10.64 | 6.7 / 13.3 |
+  | all 7 | | | | 24.2 / 48.2 |
+
+  With `preprocessing.overwrite=true`, the old and new files of that split exist side by side until publishing (the new ones are written to a staging folder first), so the run briefly needs twice that split's size.
+- **Ran:**
+  - Site counts (sum of `pos_col` list lengths) of all 837 eCLIP source files, reading only that column (53 s, scratchpad `count_sites.py`). test 1,170,024 (rep1) / 1,163,014 (rep2); val 1,159,252 / 1,146,786; train 9,414,540 / 9,325,710. Train rep1+2 = 18,740,250, exactly the deleted L101 train set.
+  - Bytes per site, measured on the same 4 files (HepG2 AGGF1, AUH, BCCIP, BUD13, 30,228 sites): L201 246.5 B (the user's `try2` run), L21 168.0 B, L1001 568.0 B. The L21 and L1001 sets were built by Claude: `prepare_sequences.py -m data.length=21,1001 preprocessing.max_files=4`, outputs and Hydra folder in the session scratchpad, 19 s, max RSS 1.6 GB. Per-column sizes of the L201 files: `seq` 90.7 B per site, `site_id` 67.8, `seq_id` 64.8, start/end/pos 20.
+  - Check: the same model predicts 3.80 GB for the L101 train set; the real one was 3.73 GB (2% off).
+  - `df -h /storage`: 22 TB free of 80 TB.
+- **Choices:**
+  - Lengths 51, 101, 301 and 601 were interpolated linearly between the three measured lengths, not measured. Why: the three points already fit L101 within 2%.
+  - Sizes in GB = 10^9 B, the unit used elsewhere in this log.
+  - Did not subtract sites excluded at long lengths (gene shorter than L). Why: 4 of 386,554 sites in the 5-file test at L1001, negligible.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+- **Not done:** sizes of later stages (embeddings, predictions) not estimated: not asked, and no code for them exists yet.
+
+### 2026-12-04 19:21 · Question
+- **Q:** "can you run all test to see everything passes"
+- **A:** Everything passes: `ruff check .` clean, `ruff format --check .` 43 files formatted, `pytest` 302 passed in 48 s (0 failed, 0 skipped). The tests use synthetic data only; the real-data check is the user's 4-file run of 19:17 (passed). The SLURM smoke test was not submitted: it activates the missing conda env and would fail (open question).
+- **Ran:**
+  - `pixi run ruff check .`, `pixi run ruff format --check .`, `pixi run pytest -q -ra --durations=5` (whole suite).
+  - `pytest --collect-only -q` for the per-file counts: identifiers 57, validation 50, prepare_sequences 48, windows 33, pipeline 22, discover 20, checks 20, metadata 10, explode_windows 10, data 10, analysis 9, config 6, labels 4, profiling 3. Slowest test 3.5 s (`test_a_run_leaves_the_console_logging_alone[none]`).
+  - No file in `src/`, `tests/`, `conf/` or `scripts/` changed in the hour before, so this is the same code as the 19:12 run (302 passed then too).
+  - `pixi run check` (the pixi task given to the user: `lint` then `test`), to confirm the command works: ruff clean, 43 files formatted, 302 passed in 51 s, exit 0.
+- **Choices:** ran without `-x` so every failure would show (the 19:12 run used `-x`), and with `-ra` to list skipped tests (none).
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+- **Not done:** `sbatch scripts/slurm/smoke_test.sbatch` not submitted (needs the user's go, and would fail on `conda activate rna-rbp-benchmark`).
+
+### 2026-12-04 19:18 · Question
+- **Q:** "what am I supposed to see if it works" (about the 4-file scratch test run).
+- **A:** The user had already run it (19:17:40, `paths.sequences_dir=/storage/scratch/dbmr_luisierlab/ag26j014/try2 preprocessing.max_files=4`), and it worked: HepG2 AGGF1, AUH, BCCIP, BUD13, 30,228 sites (15,114 positive, 15,114 negative), 56/56 step checks per file, 5/5 source and 20/20 validation checks, 10 s, peak 1.7 GB per file. Explained how to read the output: 418 discovery warnings first (417 "unexpected rep2..." because `data.replicates: [1]`, 1 "unexpected iCLIP" because `data.protocol: eCLIP`), all harmless; then one `[i/N]` + `wrote` line pair per file, the PASS lines, and the last line `publishing ... sites of ... RBPs`. Success = that last line, no "Error executing job", no FAIL, `config.yaml` in the report folder. Failure = "Error executing job with overrides" and an exception; a failed check stops the run before anything is moved into the output folder. Rerunning into `try2` now gives FileExistsError by design.
+- **Ran:** found `try2` and the Hydra folder `outputs/prepare_sequences/2026-12-04/19-17-40/`. In the report's `prepare_sequences.log`: 456 lines, 418 WARNING, 25 PASS, 0 FAIL, 0 ERROR/Traceback. `check_sequence_set` on `try2`: 35/35. `load_sequence_set`: (30228, 19). Tested the quick-look one-liner given to the user (`pd.read_parquet(.../try2/L201/AUH/test.parquet)`): (7898, 19).
+- **Changes:** `docs/HANDOFF.md` (changed): this entry; open question on the discovery warnings.
+- **Not done:** discovery warnings not changed; offered to collapse them (open question).
+
+### 2026-12-04 19:13 · Issue
+- **Q:** pasted terminal output, no words of the user's own: `python scripts/prepare_sequences.py paths.root=/storage/scratch/dbmr_luisierlab/ag26j014/try preprocessing.max_files=4` on submit01 gave `bash: python: command not found`. It was the scratch test command from Claude's 19:06 answer.
+- **A:** That command had two errors, both Claude's. (1) The project environment is pixi and was not active in the user's shell, and the login node has no `python` (only the system `python3` 3.9, without hydra or pandas). Fix: prefix `pixi run`, or run `pixi shell` once per terminal. (2) `paths.root` also moves the inputs (`clip_dir: ${paths.root}/clip_processed`), so with Python found the run still stops: `FileNotFoundError: CLIP folder not found: /storage/scratch/dbmr_luisierlab/ag26j014/try/clip_processed` (reproduced). The 19:06 answer was wrong to say `paths.root` sends the outputs elsewhere; to move only the outputs, override `paths.sequences_dir` (as README line 128 already does). Corrected command: `pixi run python scripts/prepare_sequences.py paths.sequences_dir=/storage/scratch/dbmr_luisierlab/ag26j014/try2 preprocessing.max_files=4`.
+- **Ran:**
+  - Listed `try`: an old one-file-layout set (`L201/test/` with `sequences.parquet`, `summary.csv`, `excluded.parquet`, `sources.csv`, `config.yaml`, `prepare_sequences.log`) and a Hydra folder `run/`.
+  - The user's command with `pixi run`: `--cfg job --resolve` puts `clip_dir` at `try/clip_processed`; the real run stops with the FileNotFoundError above before writing anything (Hydra folder in the session scratchpad, not `outputs/`).
+  - The corrected command with `--cfg job --resolve`: `clip_dir` on the shared input, outputs `try2/L201` and `try2/reports/L201/test`, `max_files: 4`. `try2` does not exist yet.
+- **Choices:** a new folder `try2` rather than `try`. Why: `try` holds the old layout; a new run would put `L201/<RBP>/test.parquet` next to the old `L201/test/` folder. That works (the old folder has no `test.parquet`, so the run neither refuses nor deletes it) but mixes two layouts. `pixi run` for a single command and `pixi shell` for a session. Not taken: `eval "$(pixi shell-hook)"` (what the sbatch uses), which is less obvious at the prompt.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry; the SLURM environment open question now names the README setup and this failure; the previous entry's timestamp corrected from 19:14 to 19:12 (the file's modification time; 19:14 was written without checking the clock).
+- **Not done:** did not run the 4-file test (it would make the user's own run stop with FileExistsError). README and CLAUDE.md not switched to pixi: that is the open question.
+
+### 2026-12-04 19:12 · Question
+- **Q:** "Is everything ready to run"
+- **A:** Yes for `prepare` (the only runnable task; no embedding, training or evaluation entry point exists yet). Lint, format and 302 tests pass, the default config resolves, all inputs are present, a real 2-file run on scratch wrote and validated correctly, and `sbatch --test-only` accepts `prepare_sequences.sbatch`. Before a full run: (1) choose length / split / replicates (defaults: L201, test, rep1 = 140 files; the deleted L101 set was train, reps 1+2); (2) 31 files are uncommitted since 9b1d2d8 (2026-12-02), so a job would log a commit that is not the code it runs: commit first?; (3) the sbatch asks for 4 CPU / 32G / 4 h, scheduler start estimate 2026-12-05 04:17; a test split needs far less (2-file run: 1.4 GB, 5 s), so `sbatch --time=00:30:00 --mem=8G --cpus-per-task=1 ...` should start sooner. `smoke_test.sbatch` and `template.sbatch` still activate the missing conda env and would fail (already an open question). Each full run logs 417 "unexpected rep2" discovery warnings with `replicates: [1]`; harmless.
+- **Ran:**
+  - `pixi run ruff check .`: all checks passed; `ruff format --check .`: 43 files formatted; `pytest -q -x`: 302 passed in 44 s.
+  - `python scripts/prepare_sequences.py --cfg job --resolve`: paths under `/storage/research/dbmr_luisierlab/projects/rna_benchmark`, `L201`, `reports/L201/test`, overwrite false.
+  - Inputs: `eCLIP_HepG2` 63 RBPs (63 rep1_test, 63 rep2_test), `eCLIP_K562` 77 RBPs (77 rep1_test, 76 rep2_test). `/storage` 22 TB free, scratch 20 TB free (94% used).
+  - Real run on the login node (`submit01`, kept small on purpose): `paths.sequences_dir=/storage/scratch/dbmr_luisierlab/ag26j014/ready-check-2026-12-04 preprocessing.max_files=2` → HepG2 AGGF1 + AUH, 14,566 sites (7,283 pos / 7,283 neg), 56/56 step checks per file, 20/20 validation checks, 5 s wall, max RSS 1.4 GB. `load_sequence_set` loaded (14566, 19); `check_sequence_set` 35/35. A second identical run stopped with FileExistsError (overwrite refusal works).
+  - `bash -n` on `prepare_sequences.sbatch`: ok; `sbatch --test-only` (not submitted): would start 2026-12-05 04:17 on bnode010, epyc2.
+- **Choices:** overrode `paths.sequences_dir` rather than `paths.root` for the test run. Why: `clip_dir` is derived from `paths.root`, so moving the root would also move the inputs. Hydra run folders went to the session scratchpad, not `outputs/`, so the repo stays clean.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+- **Not done:** no job submitted, nothing committed (both need the user's go). The scratch test output was left in place for inspection (scratch is cleared after 30 days).
+
+### 2026-12-04 19:11 · Change
+- **Q:** "ok next": continue with the check of the 21:23 fixes (workflow `wf_64680e60-c0b`, stopped when the previous session ran out of context).
+- **A:**
+  - The verification workflow finished 3 of its lenses before it stopped. Of the 32 round-1 findings, 30 are closed and 2 partly. It also found 7 new defects, 2 of them caused by the 21:23 in-memory log capture. All 9 are fixed below.
+  - The rest was done inline, without a new workflow (ultracode is off): 14 targeted mutants of the new guards are all killed. A real run is identical to the previous one.
+  - 302 tests pass (295 before).
+- **Findings and fixes:**
+  - The in-memory report log of 21:23 is reverted to a slice of Hydra's log. Two reasons:
+    - (a) Its handler on the `src` logger stopped Python's `lastResort` output. In a fresh notebook kernel the run's warnings, e.g. the discovery warning 'missing rep2 in eCLIP_K562/HNRNPU', no longer reached the console. With `logging.basicConfig()`, lowering `src` to INFO printed every INFO line (36 for 4 files).
+    - (b) The log was written into staging after the RBP files had been moved in. A failed write (quota, I/O error) therefore left new RBP files with an empty report, and the next run needed a full rebuild.
+    - Now `prepare_sequences(cfg, log_file)` again copies the part of `log_file` written since the run started. The CLI passes Hydra's log, so a reused run folder still gives one run per report. A run from a notebook has no report log, as before 21:23.
+    - The log copy, the list of stale RBP files and their 'deleting ...' log lines are all done before publishing starts. Publishing is again only deletions and renames, in one function `_publish`.
+  - `load_sequence_set`:
+    - It now also stamps each RBP file it loads (inode, mtime) and compares the stamps at the end. An overwrite that wrote only the RBP files (report sent elsewhere) during a load gave the old summary with the new rows, without an error. It now raises RuntimeError.
+    - An OSError or ValueError raised while loading becomes that RuntimeError ('load it again') when `config.yaml` or an RBP file changed meanwhile. Before, a publish during the footer check gave "files of another run" or a pyarrow FileNotFoundError.
+  - `read_report_csv`: `na_values=[""]`. With `keep_default_na=False` alone, an empty `peak_gb` (memory not measured, e.g. off Linux) was read as text, so `.max()` formatting and `.mean()` failed. RBPs named `NA` or `None` still stay names.
+  - Docs:
+    - README validation snippet: the expected source files now come from the run's own `config.yaml` (`select_source_files(OmegaConf.load(.../config.yaml))`). With `cfg`, a set built with `'data.replicates=[1,2]'` (as the README advises) failed 'every expected source file processed'.
+    - `load_sequence_set` docstring, column sizes: `seq` is the largest column only from L = 101 on. At L = 21 and 51, `seq_id` (about 70 characters) and `site_id` (64) are larger, about 40% of the memory together.
+    - "no, off or 'false' are refused" holds only on the command line. In YAML files yes/no/on/off are booleans. Reworded in `conf/prepare.yaml`, the README and the `_flag` docstring.
+- **Changes:**
+  - `src/data/prepare.py` (changed):
+    - removed `_run_log` and its handler; restored the `log_file` parameter with `_log_size` and `_copy_log` (byte offset; reads from the start if the file shrank);
+    - `stale` files are computed and logged before publishing, and the final log line is now "publishing ... after N s";
+    - `_publish(staging, written, stale, ...)` pre-creates the folders, then only unlinks and renames. It moves the log only if there is one, and `config.yaml` last;
+    - module docstring updated.
+    - Why: findings (a) and (b) above.
+  - `scripts/prepare_sequences.py` (changed): passes `Path(HydraConfig.get().runtime.output_dir) / f"{job.name}.log"` again. Why: the report log comes from Hydra's log.
+  - `src/data/sequence_set.py` (changed):
+    - `load_sequence_set`: column checks moved before any disk access. Everything that reads the disk is inside a `try` that turns OSError/ValueError into RuntimeError when a stamp changed. RBP files are stamped before the footer check and compared at the end. The RuntimeError message now starts "The sequence set ...". Docstring updated (race, column sizes);
+    - `read_report_csv`: `na_values=[""]`, docstring updated.
+    - Why: findings above.
+  - `tests/test_prepare_sequences.py` (changed):
+    - new `log_file` fixture: a pre-filled log file with a FileHandler on `src` at INFO, like Hydra's;
+    - `run_cli` now uses a new `run_python` helper;
+    - `test_writes_validated_outputs` expects `REQUIRED_REPORT_FILES` (no log without a log file);
+    - `test_overwrite_replaces_the_whole_split`: the old log is gone, and the 'deleting ...' line is checked with `caplog`;
+    - `test_a_report_alone_blocks_a_run`: 4 outputs;
+    - the crash and staging tests pass `log_file`, so the log move is covered;
+    - `test_report_log_holds_this_run_only` rewritten for the slice (no earlier line, no L5 lines);
+    - new: `test_a_failed_log_copy_keeps_the_previous_set` (snapshot equal) and `test_a_run_leaves_the_console_logging_alone[none, basicConfig]` (subprocess: the warning reaches stderr, no INFO line).
+  - `tests/test_validation.py` (changed), new tests:
+    - `test_load_sequence_set_turns_a_publish_during_the_footer_check_into_runtime_error`: a real overwrite run publishes inside `_check_rbp_files`;
+    - `test_load_sequence_set_detects_an_rbp_file_replaced_while_loading[while the sites are read, after the footer check]`;
+    - `test_read_report_csv_keeps_names_and_numbers`.
+  - `README.md` (changed): log row ("command-line runs only"), settings paragraph (command line vs YAML), the validation snippet uses the run's `config.yaml`, and the race sentence names the RuntimeError.
+  - `conf/prepare.yaml` (changed): comment on booleans (command line vs YAML); the header says the log is for command-line runs.
+  - `notebooks/sequence_analysis.ipynb` (untracked, changed; outputs kept):
+    - cell 3 prints the log's last line only if the log exists;
+    - cells 4 and 5 take the expected files from the run's `config.yaml` (`config`) instead of `cfg`.
+    - Why: same as the README snippet; a set made from a notebook has no log.
+  - `docs/HANDOFF.md` (changed): this entry; the prepare.py open question now mentions the RBP-file stamps.
+- **Choices:**
+  - Revert to Hydra's log instead of fixing the in-memory capture: the review suggested a forwarding handler with `propagate=False`, which would still rewire logging. Why: copying a file has no side effects, and notebook runs never had a log before 21:23. Not taken: keeping a report log for notebook runs.
+  - RBP file stamps, not only a row-count compare of the loaded tables. Why: stamps also cover `load_sites=False` and replacements with equal row counts.
+  - Column checks of `load_sequence_set` now come before the disk checks. Why: they depend only on the arguments. As a result, a bad column on a missing set now gives the column ValueError first.
+  - The notebook uses the run's `config.yaml` rather than adding the job's overrides to `load_config`. Why: it cannot drift from the job.
+  - This entry sits below the 19:14 entry of a parallel session (newest first by timestamp).
+- **Ran:**
+  - `ruff check . && ruff format --check . && pytest`: all clean, 302 passed.
+  - Mutation check, inline (scratchpad `mut3/mutate.py`, one copy of the tree per mutant, targeted tests): 14/14 killed. Mutants:
+    - no `na_values`; no RBP file stamps; no error conversion; no final stamp check;
+    - log copied after publishing; log copied from byte 0; log moved even when missing; a handler or an INFO level set on `src`;
+    - `_flag` accepting text; `max_files` accepting negatives; stale files kept; `config.yaml` removed last; `config.yaml` moved in first.
+    - An unmutated control passes (27 passed).
+  - Real CLI run into the scratchpad (`rbp-run3`: AGGF1 + AUH, test, L201, 4 files): exit 0. The report log equals Hydra's log (fresh run folder). Both RBP files are identical to the 21:23 run (14,074 + 19,296 rows). `check_by_hand.py` ALL OK. The new README snippet passes 35/35 checks; `load_sequence_set` reads `peak_gb` as float64.
+- **Dropped:** the 21:23 in-memory log capture (`_run_log`), see above.
+- **Not done:** the remaining lens of `wf_64680e60-c0b` (mutation testing by agents) was not resumed, because ultracode is off; the inline mutation check above replaces it. No commit: none was requested.
+
+### 2026-12-04 19:06 · Question
+- **Q:** "how are things saved exactly guide me"
+- **A:** Walked through the save path of the `prepare` task (the only task that writes data so far). Where: `conf/paths/default.yaml`, all under `paths.root` = `/storage/research/dbmr_luisierlab/projects/rna_benchmark` (`RNA_BENCHMARK_ROOT`). What: one run = one `data.length` and one `data.split`; it writes `sequences/L<length>/<RBP>/<split>.parquet` (19 columns of `src/data/schema.py`, no nulls, one row group per source file) and the records in `sequences/reports/L<length>/<split>/` (`summary.csv`, `excluded.parquet`, `sources.csv`, `prepare_sequences.log`, `config.yaml` last). How: build in hidden `.staging-<pid>` folders, validate, then publish by renames; refuses to overwrite unless `preprocessing.overwrite=true`. Plus Hydra's run folder (`outputs/...`) and SLURM logs (`logs/%x-%j.*`) in the repo, not tracked. Read back with `src.data.sequence_set.load_sequence_set`. Pointed out that nothing is saved at the moment: `<root>/sequences/` is empty (the L101 train set of job 24227220 is gone, see Open questions).
+- **Ran:** read `conf/paths/default.yaml`, `conf/prepare.yaml`, `conf/data/default.yaml`, `src/data/prepare.py`, `src/data/sequence_set.py`, `src/data/schema.py`, `src/data/pipeline.py` (`write_site_tables`, `file_fingerprints`), `scripts/prepare_sequences.py`; listed `<root>` and `<root>/sequences/` (empty); `sacct` for 24227204 (FAILED after 6 s) and 24227220 (COMPLETED, 1 h 25 min; its log shows the old single-file layout `L101/train/sequences.parquet`).
+- **Changes:** `docs/HANDOFF.md` (changed): this entry, and an open question on `protein_embedding_dir` not matching the folders on disk. Why: found while listing the root.
+- **Not done:** no code or config changed; the embedding path is left for the user to decide.
+
+### 2026-12-03 21:23 · Change
+- **Q:** (no new question) Results of the review workflow `wf_aeb1a490-810` on the per-RBP layout change (promised in the 19:28 entry), and the fixes.
+- **A:** The review ran 4 lenses (publishing, readers, docs, tests by mutation testing on a copy of the tree), each followed by a skeptical verifier: 8 agents, 400 tool calls, 76 min. The verifiers confirmed all 32 findings (8 publishing, 4 readers, 5 docs, 15 tests; a few overlap). No finding showed wrong data from a normal run. Each needs one of: an unusual setting value, a caller mistake, a reused Hydra run folder, a path override, or a reader running while an overwrite publishes. 18 were behaviours no test covered (mutants that passed all 255 tests). All are fixed. 295 test cases pass (255 before). A fresh real run (AGGF1 + AUH, test, L201) gives the same rows, excluded sites and summary as before the fixes; the independent rebuild and the genome check pass. A second workflow (`wf_64680e60-c0b`) checks the fixes: it re-runs the 32 reproductions, mutation-tests the new guards and looks for new defects. Results in the next entry.
+- **Findings and fixes:**
+  - Settings:
+    - `preprocessing.overwrite=no`, `off` or `'false'` arrive as text, which Python counts as true. The run went ahead as an overwrite and deleted the split files of RBPs not in the run. Now `overwrite` and `validate` must be true or false (TypeError).
+    - `preprocessing.max_files=-1` (meant as "all") kept all files but the last (pandas `head`). With an overwrite, the RBP of the dropped file was deleted (ZRANB2 on the real test split). Now `max_files` must be null or a whole number >= 1 (ValueError).
+  - RBP folders whose names start with `.` or `_`: readers skip such folders, so a full run processed them and then failed validation with messages that did not name the cause. Now they are refused before processing, by name.
+  - The report staging folder stayed behind when the RBP staging folder could not be created (an ordinary exception, not a kill). Both are now created inside the `try`.
+  - Report log: `prepare_sequences.log` was a copy of Hydra's log file. Hydra appends to that file when a run folder is reused, so the report of a second run held the lines of the first, e.g. of a failed attempt. The copy also landed after `config.yaml`. Now the run collects its own log lines (a handler on the `src` logger, in memory) and writes them into the report just before `config.yaml` moves in. Runs from a notebook now get a log too. `prepare_sequences` no longer takes `log_file`.
+  - `load_sequence_set`:
+    - `rbps` with a repeated name loaded that RBP twice and silently duplicated its rows. `summary["rbp"]`, with one row per source file, repeats names. Now `rbps` is deduplicated and sorted by name.
+    - With `rbps`, `summary`, `excluded` and `sources` stayed whole-run, so `check_across_lengths` failed on correct subsets. Now all of them cover the chosen RBPs.
+    - It never compared the RBP files with the report. Files of another length (e.g. a `paths.rbp_sequences_dir` override without `L<length>`), or files replaced by an overwrite that used another report folder, loaded silently. Now, before any site is read, the footer of each RBP file is checked against the report: the row count, and the RBP, split and length of the rows.
+    - A load that overlapped a publish of the same length and split returned the old summary with the new RBP files. Now `config.yaml`'s inode and modification time are compared at the start and at the end: RuntimeError, load again.
+    - Arguments:
+      - a str `columns` or `rbps` was split into letters; now TypeError;
+      - repeated columns were kept; now deduplicated;
+      - unknown columns raised ArrowInvalid or KeyError; now a ValueError up front;
+      - unknown `rbps` went unchecked with `load_sites=False`; now always checked.
+  - RBP names that pandas reads as missing (`NA`, `None`, `nan`, `NULL`) broke `load_sequence_set` and `check_sequence_set` after a successful run. The report CSVs are now read as written (`read_report_csv`).
+  - Docs:
+    - README "Full dataset on UBELIX" said "one job per length", but with the current defaults each job builds only the rep-1 test split. It now gives one job per length and split and names the replicates used. The file size estimate is now ~13 GB (job 24227220 peaked at 13.1 GB), not ~10 GB.
+    - `--cfg job` without `--resolve` lets a broken `${...}` pass with exit 0. The smoke test step, the CLAUDE.md pre-flight check and the script docstring now use `--cfg job --resolve`.
+    - README said a task's script is `scripts/<task>.py`, but the only task's script is `scripts/prepare_sequences.py` (for `conf/prepare.yaml`). Reworded; the `template.sbatch` placeholder is now `scripts/<entry>.py`.
+    - The `load_sequence_set` docstring said leaving out `site_id` and `seq_id` saves "most of the memory". It saves 11-36%, and from L=201 on `seq` is the largest column. Reworded.
+  - Tests: every one of the 18 surviving mutants now has a test that fails on it. Covered:
+    - `prepare_sequences`:
+      - a failed overwrite keeps the old set byte for byte;
+      - a crash at each step of publishing (removing the old report, moving an RBP file, the report, the log) leaves no `config.yaml`;
+      - the order of the moves: RBP files first, `config.yaml` last;
+      - a report alone blocks a run;
+      - an overwrite keeps other lengths;
+      - a source changed during the run stops it;
+      - a bad source stops the run before any processing;
+      - a source file without final sites gives an empty RBP file.
+    - `write_site_tables`: two splits of one RBP interleaved; one log line per RBP file.
+    - The readers:
+      - `rbp_files` skips `.`/`_` folders;
+      - `load_sequence_set` refuses a report without `config.yaml`, with two splits, or with a missing RBP file (also with `load_sites=False`).
+    - `check_sequence_set` passes on a test set and on sets without excluded sites.
+    - Plus tests for each new guard above.
+  - `run_cli` (CLI tests) imported the main checkout's `src` through the editable install, so in a copy or a worktree the CLI tests ran other code. Now the tree under test goes first on `PYTHONPATH`.
+- **Changes:**
+  - `src/data/prepare.py` (changed):
+    - `_flag` checks `overwrite` and `validate`; `select_source_files` checks `max_files`; `prepare_sequences` refuses RBP names with `SKIPPED_PREFIXES`. Why: settings that silently do something else, and runs that cannot be published.
+    - `_run_log` (context manager) collects the run's log lines. Why: the report log should hold only this run, also from a notebook.
+    - `_publish` is split into `_publish_rbp_files` and `_publish_report`, so the log is written between them and `config.yaml` stays last.
+    - Staging folders are created inside the `try`.
+    - The `log_file` parameter is removed.
+    - New constant `LOG_FORMAT` (Hydra's format).
+  - `src/data/sequence_set.py` (changed):
+    - `REPORT_FILES` is now in publishing order (`config.yaml` last), and `_publish` uses it in both directions.
+    - New `SKIPPED_PREFIXES` and `read_report_csv`.
+    - `load_sequence_set`: the footer checks (`_check_rbp_files`, `_column_values`), the `config.yaml` stamp (`_stamp`), the split agreement with `config.yaml`, and the `rbps`/`columns` handling above.
+    - New docstrings for `SequenceSet` and `load_sequence_set`.
+  - `src/data/validation.py` (changed): `check_sequence_set` reads the CSVs with `read_report_csv`. The `check_across_lengths` docstring says `excluded` must cover the same RBPs as the sites.
+  - `src/data/__init__.py` (changed): exports `read_report_csv`.
+  - `scripts/prepare_sequences.py` (changed): calls `prepare_sequences(cfg)` without the Hydra log path. Its docstring uses `--cfg job --resolve`.
+  - `conf/prepare.yaml` (changed, comments only): `validate`/`overwrite` take true or false only; `max_files` is null or N >= 1.
+  - `README.md` (changed): the report table (log and `config.yaml` rows, tree order), what `load_sequence_set` refuses, the settings checks, the UBELIX section, and the rule for a task's script.
+  - `CLAUDE.md` (changed): the pre-flight check is `--cfg job --resolve`. Why: without `--resolve` the check it describes does not catch a broken interpolation.
+  - `scripts/slurm/smoke_test.sbatch` (changed): its "prepare config resolves" step now resolves. `scripts/slurm/template.sbatch` (changed): `scripts/<entry>.py`.
+  - `tests/test_prepare_sequences.py`, `tests/test_validation.py`, `tests/test_pipeline.py` (changed):
+    - 3 tests updated: the report now always has the log, the overwrite test checks the new log, and the moves test checks the order;
+    - new tests for the 18 mutants and the new guards (295 test cases, 255 before);
+    - `run_cli` uses `PYTHONPATH`.
+  - `docs/HANDOFF.md` (changed): this entry. Open questions: exact rebuild command for the deleted L101 set; the prepare.py (a)/(b) question notes what changed.
+- **Choices:**
+  - Exceptions:
+    - TypeError for a non-boolean `overwrite`/`validate` (wrong type; ruff TRY004 asks for it). ValueError for `max_files` (wrong value). Not taken: one ValueError for both.
+    - Strict booleans: 0 and 1 are refused too. Hydra already reads true/false of any case as booleans, so nothing legitimate is lost. Not taken: accepting 0/1.
+  - `rbps`:
+    - Sorted by name, the order of a full load, whatever order or container the caller uses. Not taken: keeping the caller's order without repeats.
+    - It restricts every part of the result (files, sites, summary, excluded, sources). Not taken: whole-run records plus a docstring warning.
+  - Loader footer checks:
+    - Total rows per RBP, not per row group, so a file re-saved with other row groups still loads. Not taken: per row group (stricter).
+    - RBP, split and length from footer statistics (no data read), falling back to reading the column if a row group has none.
+  - Race check: `config.yaml` is removed first and a new file moves in last, so any overlap changes its inode. The check raises RuntimeError. Not taken: a run id in every file (changes the file format).
+  - Run log:
+    - Kept in memory, not in a staging file: lines from before the staging folders exist are kept, and an early failure creates no folders.
+    - The `src` logger is set to INFO for the run only if it is quieter, then restored.
+    - `REQUIRED_REPORT_FILES` stays without the log. The log is for people, and older notebook runs have none.
+  - `.`/`_` RBP names are refused in `prepare_sequences`, not in `select_source_files`: the limit comes from the output layout.
+  - CLAUDE.md is changed only in the line that names the check.
+- **Ran:**
+  - `ruff check .` and `ruff format --check .`: pass.
+  - `pytest`: 295 passed (255 before).
+  - `python scripts/prepare_sequences.py --cfg job --resolve`: exit 0, resolved paths.
+  - Real run into the scratchpad (`'preprocessing.files=[{rbp: AGGF1}, {rbp: AUH}]'`, test, L201): 10 s, 33,370 sites.
+    - Rows, `excluded.parquet` and `summary.csv` (without time and memory) are identical to the 19:28 run.
+    - The report log is byte-identical to Hydra's log of the same (new) run folder.
+    - Scratchpad `check_by_hand.py`: ALL OK. `genome_check.py`: all windows match GRCh38.
+  - Scratchpad battery (`battery.py`, synthetic sets now built by the new code): 154 of 154 results as expected, line for line the same as before the fixes (timings and the check's file name aside).
+- **Dropped:** a ValueError for the boolean settings (ruff asked for TypeError).
+- **Not done:**
+  - `pd.read_parquet` of an RBP folder still does not look at the report (open question).
+  - The FileExistsError message still says "of length L" when a custom `paths.rbp_sequences_dir` holds files of another length; it lists the paths, which show it.
+  - `check_sequence_set` still does not compare `excluded.parquet` window/length (open question).
+  - Notebooks not re-executed; they call `prepare_sequences(cfg)` and `load_sequence_set` without the changed arguments.
+  - Nothing committed.
+
+### 2026-12-03 20:01 · Issue
+- **Q:** (no new question) Results of the red-team workflow `wf_f6169d9a-253` on the independent check (promised in the 18:33 entry), and the port of the check to the per-RBP layout of 19:28.
+- **A:** The red team tested the old-layout check (`check_by_hand.py` v2) through 4 lenses (rows, files, false alarms, independence) with 8 agents, 369 tool calls and 78 min. Each probe was followed by a verifier. 14 findings were confirmed, 9 distinct after merging duplicates, and 1 more was judged real without being in the confirmed list. None of them means a wrong set passed in practice: every missed error needs a hand edit, a re-save or a future pipeline change. All 9 that apply are fixed in the new-layout check, which now replaces the old one (`check_by_hand.py`, `genome_check.py` and `battery.py` in the scratchpad; the old versions are in `old_layout/`). Two findings are about the pipeline itself and are now open questions: a protocol with an underscore gives a wrong cell line, and the validator never compares `window`/`length` in `excluded.parquet`.
+- **Findings and what was done** (scratchpad check only; no repo change in this entry):
+  - Column types were never compared: `1 == 1.0 == True`, so float or bool versions of int columns passed. Now the Arrow type of each of the 19 columns must be the pipeline's (string or large_string, int64, bool), and the same for the compared columns of `excluded.parquet`.
+  - `excluded.parquet`: `window` and `length` were never compared, and extra or missing columns went unnoticed. A stale `excluded.parquet` from an L9 run passed in an L7 set, and the pipeline's own `check_sequence_set` passes it too. Now both columns are part of every compared excluded row, and the file must have exactly the pipeline's 16 columns.
+  - `summary.csv` metadata, step checks and duplicate counts, and the SHA-256 and duplicate rows of `sources.csv`, were never checked. Now:
+    - cell line, RBP, replicate and split of each row must equal those of its path, and `checks passed` must equal `checks` (with a note when a file ran no step checks);
+    - the 6 duplicate counts are recomputed from the rebuilt rows: duplicate observations (rows, site_ids), shared genomic sites (rows, conflicting labels) and identical windows (rows, conflicting labels). They follow the definitions in `src/data/identifiers.py`, written again, and match on the real set (e.g. AUH K562: 28 shared-site rows, 64 identical-window rows);
+    - each source must appear once in `sources.csv`, with the size and SHA-256 it has now.
+  - File order for `max_files` sorted replicates by file name (`rep10` < `rep2`), unlike the pipeline. Fixed before the results came: sorted by cell line, RBP and replicate number.
+  - False alarms for correct sets in other folders (custom `paths.*`, a symlink). The folder check now passes for the default names, or for the folders `config.yaml` says the run wrote to. Anything else is a note, unless the names look like a set of another length or split.
+  - A folder argument containing `=` was read as a Hydra override and crashed. Now any existing folder is taken as a folder.
+  - A cell line listed twice, together with `max_files`, gave a false alarm (the check counted its files twice; the pipeline does not). Now cell lines are deduplicated.
+  - The override form crashed against the 19:00 config (`paths.sequence_set_dir` removed). The new check uses `paths.rbp_sequences_dir` and `paths.sequence_report_dir`.
+  - A protocol with an underscore gives a wrong cell line, in the pipeline and in the check: `DATASET_RE` (`src/data/discover.py:21`) splits `PAR_CLIP_K562` into protocol `PAR` and cell line `CLIP_K562`. Today's data (eCLIP, iCLIP) is not affected. The check now takes the cell line from the folder minus `<data.protocol>_` of `config.yaml`, so it flags such a set (probe: the pipeline wrote `CLIP_K562`, the check exits 1). The pipeline is not changed: added to Open questions.
+  - Hardening, from findings the verifiers judged not to be real problems:
+    - rows are counted from the data, not from the Parquet footer, and read without pandas metadata (a crafted footer or metadata could hide or rename rows);
+    - a source whose modification time changed but whose bytes did not is a note, not a FAIL;
+    - a missing source file is a FAIL, not a traceback, and an unreadable RBP file is a FAIL;
+    - a non-boolean `is_crosslinked` in a source fails explicitly;
+    - any crash exits with 3, so it can never look like "differences found" (1).
+  - Not changed (verifier: not a problem):
+    - Overrides given to the check only locate the set; its settings come from `config.yaml` (by design, 18:33).
+    - A set fails once new source files appear in `clip_dir` (it is then out of date).
+    - `docs/DATA.md` ("Things to handle in preprocessing") suggests genome flanks at gene ends, while the pipeline shifts windows inward, as the user chose on 2026-12-01. This was added to the shifted-windows open question.
+- **Ran:**
+  - New check on the real 2-RBP set: ALL OK, 3 s.
+  - Battery (`battery.py`, 154 results, all as expected):
+    - 12 controls pass;
+    - 70 of 70 mutations caught on synthetic L7, and 63 of 63 applicable on the real set (7 do not apply). 18 mutations are new: 7 type changes, a corrupt RBP file, 3 `excluded.parquet` changes, 5 `summary.csv` changes and 2 `sources.csv` changes;
+    - 7 new controls pass: a folder path with `=`, custom output folders (3 ways of calling), a report folder reached through a symlink, a cell line listed twice with `max_files=2`, and a source with only a new modification time;
+    - 2 probes exit 1 as expected: the `PAR_CLIP` cell line, and a source deleted after the run.
+  - Exit paths: an old-layout folder exits 2 with a message; a corrupt `summary.csv` exits 3 ("THE CHECK CRASHED ... not a verdict on the set").
+- **Not done:** the pipeline's own validator (`check_sequence_set`) still does not compare `excluded.parquet`'s `window`/`length` or columns, or the duplicate counts of `summary.csv`. Added to Open questions; no repo code changed for the red team's findings.
+
+### 2026-12-03 19:28 · Change
+- **Q:** "ok now instead of ourputting all I want it to output sequences/L_201/{RBP}/" (one folder per RBP instead of one `sequences.parquet` for all RBPs).
+- **A:** Done. One run (one length, one split) now writes one file per RBP, `<root>/sequences/L201/<RBP>/<split>.parquet`. It holds that RBP's sites from every selected cell line and replicate, one row group per source file. The other splits of the same length sit next to it (`AUH/train.parquet`, `AUH/test.parquet`). The run's records moved out of the data folder to `<root>/sequences/reports/L201/<split>/`: `summary.csv`, `excluded.parquet`, `sources.csv`, `config.yaml` and `prepare_sequences.log`. Asked the user two questions: they chose `<split>.parquet` per RBP (over one file per RBP with all splits, or a folder per split) and the folder name `L201` (current style, over `L_201`). Verified on a real run (2 RBPs, 4 files) with the pipeline's own checks, the independent rebuild and the genome check. Old-layout sets (`L201/test/sequences.parquet`, e.g. the user's `/storage/scratch/dbmr_luisierlab/ag26j014/try/`) are not read by the new code. Nothing committed.
+- **Changes:**
+  - `conf/paths/default.yaml` (changed): `sequence_set_dir` (`<sequences_dir>/L<length>/<split>`) is replaced by `rbp_sequences_dir: ${paths.sequences_dir}/L${data.length}` and `sequence_report_dir: ${paths.sequences_dir}/reports/L${data.length}/${data.split}`. Why: the data and the records of a run now live in different folders.
+  - `src/data/sequence_set.py` (rewritten). Why: it names the files of a set and loads one.
+    - Adds the file-name constants (`REPORT_FILES`, `REQUIRED_REPORT_FILES`), `rbp_file(rbp_dir, rbp, split)` and `rbp_files(rbp_dir, split)` (the `<RBP>/<split>.parquet` that exist, skipping folders starting with `.` or `_`, as pyarrow does).
+    - `load_sequence_set(rbp_dir, report_dir, columns, load_sites, rbps=None)` takes the RBPs and the split from `summary.csv`, so files of other runs are never read. It raises if a record or an RBP file is missing. `rbps=` loads a subset.
+    - `SequenceSet` gains `split` and `files` (RBP -> path).
+  - `src/data/pipeline.py` (changed): `write_site_tables` writes one Parquet file per RBP and split. Files are processed in a stable sort by RBP, so only one writer is open at a time. It logs "wrote AUH/test.parquet: N sites from K files".
+  - `src/data/checks.py` (changed): `check_sequences_file` became `check_sequence_files(files, summary, length)`, which takes RBP -> path. New checks: "one file per RBP of the summary" and "RBP of every row = the RBP of its file". The other checks run over all files; `site_id` must be unique across them.
+  - `src/data/prepare.py` (changed):
+    - `select_source_files` takes the first `max_files` in discovery order, then groups the files by RBP (stable sort).
+    - New `existing_outputs`: without `overwrite`, any `<RBP>/<split>.parquet` of the length or any record blocks a run.
+    - Two staging folders, each next to its destination: `<rbp_sequences_dir>/.<split>.staging-<pid>` for the RBP files and `reports/L<length>/.<split>.staging-<pid>` for the report. Readers skip both: the names start with `.`. Why two (a fix made during this request): the first version staged everything next to the report. With `paths.rbp_sequences_dir` and `paths.sequence_report_dir` on different file systems (tried: `/tmp` and `/storage/scratch`), publishing then failed after validation with `OSError: [Errno 18] Invalid cross-device link`, and on an overwrite only after the old report had been deleted. The new test `test_outputs_are_staged_next_to_their_destination` fails on that first version and passes now.
+    - Publishing: the old report is removed first (`config.yaml` first of all), then the RBP files move in, then the `<split>.parquet` of RBPs not in this run are deleted. The new report moves in last, with `config.yaml` last of all.
+    - `PreparedSequences` now has `rbp_dir`, `report_dir` and `files`.
+  - `src/data/validation.py` (changed): `check_sequence_set(rbp_dir, report_dir, expected_paths, length, ...)` takes the split from `config.yaml`. New checks: "summary: every file of the split in config.yaml" and "no RBP file of this split outside the set". The dataset checks are now prefixed `dataset:`.
+  - `src/data/__init__.py` (changed): exports `check_sequence_files`, `existing_outputs`, `REPORT_FILES`, `rbp_file` and `rbp_files`; `OUTPUT_FILES` and `check_sequences_file` are gone.
+  - Docs to match the new layout:
+    - `README.md`: layout tree, file table, overwrite rule, validation example.
+    - `CLAUDE.md` (path keys), `conf/prepare.yaml` (header; `overwrite` comment: replaces the whole split).
+    - `scripts/prepare_sequences.py` docstring; `scripts/slurm/prepare_sequences.sbatch` header (also fixes "all training files" and "default 101").
+    - `src/analysis/sequences.py` docstring.
+  - Tests:
+    - `tests/test_config.py`: the new keys.
+    - `tests/test_prepare_sequences.py` (rewritten), new tests:
+      - one file per RBP with all its experiments;
+      - RBP files without a report still block a run;
+      - splits sit next to each other;
+      - an overwrite replaces the whole split;
+      - files are grouped by RBP after `max_files`;
+      - every move stays next to its destination (the fix above).
+    - `tests/test_validation.py`, new tests: a stray RBP file, a missing RBP file, rows in the wrong RBP file, a summary of another split; the loader's `rbps=`.
+    - `tests/test_checks.py`: renamed tests, an RBP mapping and an empty mapping.
+    - `tests/test_pipeline.py`: one file per RBP, and splits kept apart.
+  - `notebooks/sequence_analysis.ipynb` (untracked; cells 0, 1, 3, 4, 5, 7) and `notebooks/sequence_pipeline.ipynb` (untracked; cells 49-51) now use `rbp_dir`/`report_dir`, the new `load_sequence_set`/`check_sequence_set` calls and `prepared.files`/`report_dir`; the old module name `src/data/prepare_sequences.py` in the text is now `prepare.py`. Outputs of the edited code cells are cleared.
+  - Scratchpad (`/tmp/claude-150305/s/552466682656/scratchpad/`, not the repo): `check_by_hand_new.py`, `genome_check_new.py` and `battery_new.py` are the new-layout versions of the three checks. They will replace the old files once the red-team run on the old check has finished (done at 20:01: now `check_by_hand.py`, `genome_check.py` and `battery.py`; the old ones are in `old_layout/`). `check_by_hand_new.py` takes the report folder, optionally followed by the RBP folder, or the prepare overrides. Without an RBP folder it uses `<sequences_dir>/L<length>` next to `reports/`, or else the `paths.rbp_sequences_dir` saved in `config.yaml`.
+- **Choices:**
+  - Key names `rbp_sequences_dir` and `sequence_report_dir`. Why: each says what the folder holds. Not taken: keeping `sequence_set_dir` with a new meaning, which would have silently changed old code and notebooks.
+  - An overwrite replaces the whole split: it also deletes the `<split>.parquet` of RBPs that the new run does not include. RBP folders are never removed, since they hold other splits. Why: otherwise a quick rerun with fewer RBPs leaves `L201/*/test.parquet` mixing two runs, with no report that describes them all. Not taken: replacing only the RBPs of the new run, which would allow building a split piece by piece.
+  - `config.yaml` is moved in last and the old report is removed first. Why: a report without `config.yaml` marks an unfinished publish, and the loaders refuse it. This also resolves the open question about an old `prepare_sequences.log` surviving an overwrite (removed from Open questions) and narrows the question about one-at-a-time moves (updated there).
+  - `max_files` is applied before grouping by RBP. Why: it keeps meaning "the first N discovered files". Not taken: grouping first, which would change which files a quick run takes.
+  - Each staging folder sits next to its destination, and starts with `.`. Why: moves never cross file systems, and readers of `L201/` see only RBP data. Not taken: refusing to run when the two folders are on different file systems.
+  - `rbps=` in `load_sequence_set`, not asked for. Why: with one file per RBP, loading a few RBPs is cheap.
+  - Cleared the outputs of the edited notebook cells, since they came from the old code and the old set. Not taken: keeping outputs that no longer match their code.
+- **Ran:**
+  - `ruff check .`, `ruff format --check .`: pass. `pytest`: 255 passed (244 before, 11 new). `python scripts/prepare_sequences.py --cfg job` shows the new keys.
+  - Across file systems (RBP folder on `/storage/scratch/dbmr_luisierlab/ag26j014/claude-xdev-test`, report in the scratchpad, synthetic inputs): the first version failed with EXDEV as described above. After the fix, a run and then an overwrite with QKI only both publish; the overwrite deletes `AUH/train.parquet`. The test folder was removed afterwards.
+  - Real run on the login node: `pixi run python scripts/prepare_sequences.py 'preprocessing.files=[{rbp: AGGF1},{rbp: AUH}]' paths.sequences_dir=<scratchpad>/rbp-run/sequences hydra.run.dir=<scratchpad>/rbp-run/hydra` (defaults: test, L=201, rep1). Result: 4 files (HepG2 + K562); `AGGF1/test.parquet` has 14,074 sites from 2 files and `AUH/test.parquet` 19,296 from 2. All validation checks PASS; 9 s.
+  - Independent rebuild (`check_by_hand_new.py`, no `src.data` code): ALL OK. All 19 columns of the 33,370 rows were rebuilt from the sources and are identical; 3 s. With an old-layout folder, a folder that is not a report and a missing set, it exits 2 with a message instead.
+  - Genome check (`genome_check_new.py`): 33,370 of 33,370 windows equal GRCh38.p14 (16,832 on +, 16,538 on −). The site base and `end_col = start_col + 1` match everywhere; 5 windows contain N. 13.6 s, 1.05 GB peak. A base flipped in a copy was caught (exit 1).
+  - Battery (`battery_new.py`):
+    - 11 of 11 controls pass. Two are new: L7 train and val side by side, and L13 val overwritten with K562 QKI only, which deletes the stale `AUH/val.parquet`.
+    - Mutations: 52 of 52 caught on synthetic L7, and 46 of 46 applicable on the real set (6 do not apply: no excluded sites, no other split).
+    - The 10 new layout mutations: a stray RBP file (2 kinds), a missing RBP file, an RBP file in a hidden folder, an empty file, rows moved or copied into another RBP's file, a file of another split, and a whole RBP gone.
+    - Rerun after the staging fix: the same result, 110 of 110.
+  - Notebooks, run outside Jupyter (scratchpad `run_cells.py`, `run_step9.py`):
+    - All code cells of `sequence_analysis.ipynb` ran against the real 2-RBP set, with `load_config` overrides in place of the defaults: no failures, 35 of 35 `check_sequence_set` checks pass.
+    - Cells 50-51 of `sequence_pipeline.ipynb` ran with a stand-in for the Step 8 `batch` (the same two files, test split). `data.replicates=[1,2]` was needed (open question 15:59). Result: one RBP file, 20 of 20 checks, written rows = Step 8 result.
+- **Not done:**
+  - No commit (not asked).
+  - Notebooks not re-executed in Jupyter: there is no full set on disk, and Step 8 peaks at ~10 GB.
+  - Old-layout sets are not converted. Rerun step 2 into an empty `paths.sequences_dir`. An old `L201/test/` folder left next to the RBP folders makes `pd.read_parquet("<root>/sequences/L201")` fail (`ArrowInvalid` on its `config.yaml`; tried on a copy). Without it, that call reads all 33,370 rows of the run.
+  - The checks are not added to `src/` or `scripts/`.
+  - The red-team results on the old check are still pending.
+  - Review workflow `wf_aeb1a490-810` was still running at the time of writing; results in the next entry. It has 4 independent reviewers of the uncommitted diff (publishing and writing; readers and validators; docs; test gaps by mutation testing on a copy), each followed by a skeptical verifier.
+
+### 2026-12-03 18:33 · Issue
+- **Q:** (pasted terminal output) `pixi run python .../scratchpad/check_by_hand.py paths.sequences_dir=/storage/scratch/dbmr_luisierlab/$USER/try` failed with `FileNotFoundError: /storage/scratch/dbmr_luisierlab/ag26j014/try/L201/test/sequences.parquet`.
+- **A:** The commands ran in the wrong order: the check (step 3) ran before the prepare run (step 2) had written the set. The user's prepare run (`preprocessing.max_files=2 paths.sequences_dir=/storage/scratch/dbmr_luisierlab/ag26j014/try`, run folder `try/run`) started 18:11:55 and finished 18:12:01 with all checks PASS (5 source, 56/56 step checks per file, 18 dataset checks; HepG2 AGGF1 + AUH rep1 test, 14,566 sites). The same check command afterwards: ALL OK. The check now explains a missing set or a run still in progress instead of printing a traceback.
+- **Changes** (scratchpad `/tmp/claude-150305/s/552466682656/scratchpad/` only, nothing in the repo):
+  - `check_by_hand.py` (rewritten). Why: rereading it while debugging showed five holes that would let a wrong set pass. (1) It filtered output rows using the pipeline's own `summary.csv` metadata, so a consistently wrong cell line would pass. (2) It compared 6 of the 19 columns. (3) It never checked that every output row belongs to a processed file. (4) It compared excluded sites by count only. (5) It took the file list from `summary.csv`. New version:
+    - Rebuilds all 19 columns; `site_id` and `seq_id` are rebuilt from the formula documented in `src/data/identifiers.py`.
+    - Takes cell line, RBP, replicate and split from the source path.
+    - Requires every row of `sequences.parquet` and `excluded.parquet` to come from a processed file.
+    - Re-derives the expected file list from the set's `config.yaml` (protocol, cell lines, replicates, `preprocessing.files`, `max_files`, sorted like discovery).
+    - Checks the `summary.csv` counts, `sources.csv` (paths, size, mtime), the folder name and the column order.
+    - Exit codes: 0 OK, 1 differences, 2 no finished set. It prints "a prepare run is still writing this set" when a `.<split>.staging-*` folder exists.
+    - Accepts the set folder or the prepare overrides. Settings come from the set's `config.yaml`, so `max_files` need not be repeated.
+    - Still imports no `src.data` code.
+  - `battery.py` (new): controls and mutations for the check.
+  - `genome_check.py` (new): compares every output window with GRCh38.p14, the FASTA rbpkit used (from `rep1_report.json`), through its `.fai` index.
+- **Choices:**
+  - The check reads its settings from the set's `config.yaml`, not from the command line. Why: the user ran it without `preprocessing.max_files=2`, which would have made the file-list check fail.
+  - The genome check uses its own `.fai` reader. Why: pyfaidx, pysam and Biopython are not in the env, and adding a dependency for a scratch check was not worth it.
+  - It reads each chromosome once instead of seeking once per window. Why: the first version took 50 s for 14,566 windows and its time grows with the number of rows (about 1M in a full test set).
+- **Ran:**
+  - The user's exact command after 18:12:01: old version ALL OK; new version ALL OK (2 files, 14,566 rows, 0 excluded sites, 4 s).
+  - Missing folder: exit 2 with the "run step 2 first" message.
+  - Battery controls, made with the real pipeline from synthetic sources: 8 of 8 sets pass (L7 with excluded sites and shifted windows, L5, L3 test, L9 with a selector, L11 with `max_files=3`, L13 with one cell line and rep1, L21 with every site excluded, L1).
+  - Battery mutations: 43 of 43 damaged copies caught on synthetic L7, and 38 of 38 on the real 2-file set (the 5 excluded-site mutations do not apply: no excluded sites there).
+  - Genome check on the user's set: 14,566 of 14,566 windows equal the genome (7,702 on +, 6,864 on −), the site base matches everywhere, `end_col = start_col + 1` everywhere, 5 windows contain N. 37 s, 0.96 GB peak. 3 negative controls caught.
+  - Red-team workflow `wf_f6169d9a-253` (4 independent probes, each followed by a verifier) was still running at the time of writing; results in the next entry.
+- **Not done:** the checks were not added to `src/` or `scripts/` (not asked; offered again). The full 140-file test set was not built or checked.
+
+### 2026-12-03 18:09 · Question
+- **Q:** "how do i test if prepare_sequences.py gives the correct thing".
+- **A:** Three levels, all run now on the current defaults (test split, L=201, rep1). (1) `pixi run pytest`: synthetic split files with known answers (`tests/helpers.py`); proves the code matches its spec. (2) A small real run, `preprocessing.max_files=2` with `paths.sequences_dir` and `hydra.run.dir` pointed at a scratch folder: the run checks itself (5 source checks, 56 step checks per file, 18 dataset checks) and writes nothing unless all pass; read `prepare_sequences.log` for `FAIL`. (3) An independent rebuild: for every source site, cut the window by hand from `seq_col` (start = `min(max(pos - W, 0), len(seq) - L)`, `clip_index = pos - start`, genes shorter than L excluded) with plain pandas and no pipeline code, then compare the multiset of (gene_id, pos_col, start_col, is_crosslinked, seq, clip_index) with `sequences.parquet`, plus `label = is_crosslinked` and the excluded count per file. Level 3 is the one that tests "what I want" and not "what the code says". Afterwards, for a full set: `check_sequence_set` and, across lengths, `check_across_lengths` (`src/data/validation.py`).
+- **Ran:**
+  - `pixi run pytest`: 244 passed (84 s).
+  - `python scripts/prepare_sequences.py preprocessing.max_files=2` into the scratchpad: HepG2 AGGF1 + AUH rep1 test, 14,566 sites, 56/56 step checks per file, 5/5 source and 18/18 dataset checks PASS, 6 s, peak 1.5 GB.
+  - Independent rebuild (scratchpad `check_by_hand.py`): AGGF1 6,668/6,668 and AUH 7,898/7,898 sites identical, labels OK, 0 excluded = 0 too-short genes. ALL OK.
+  - Negative control: changed one base next to the site in one output row of a copy; the rebuild reported DIFFERENT for that file and showed the two windows. So the check can fail.
+- **Choices:** ran on the login node (two ~28 MB test files, 1.5 GB peak). Outputs in the session scratchpad (`/tmp/claude-150305/s/552466682656/scratchpad/`, temporary), not in the shared `sequences/` or repo `outputs/`. The rebuild compares every row, not a sample. Why: test files are small, so a full comparison is cheap. It uses `load_config` only to resolve paths.
+- **Issue:** `<root>/sequences/` is empty (folder modified 17:53). At 17:35 it held the L=101 training set (made 2026-12-01, job 24227220). Not removed by Claude in this session; added to open questions.
+- **Not done:** the rebuild script was not added to `src/` (not asked); offered as a post-hoc source check (see the open question on `check_sequence_set`).
+
+### 2026-12-03 18:02 · Question
+- **Q:** "so where are the new columns added for RBP and label and rep and such .."
+- **A:** All in `process_file` (`src/data/pipeline.py`), one function per step, each with `DataFrame.assign`: step 3 `add_windows` (`pipeline.py:130`, `src/data/windows.py:148-153`) adds `seq`, `clip_index` (lists per gene row), `window`, `length`; step 4 `explode_windows` (`pipeline.py:134`) adds no column, turns the lists into one row per site (this is where each site gets its own `RBP`, `pos_col`, `is_crosslinked`, `seq`, ...); step 5 `add_binary_label` (`pipeline.py:139`, `src/data/labels.py:36`) adds `label` = `is_crosslinked` as int64 0/1; step 6 `add_experiment_metadata` (`pipeline.py:142`, `src/data/metadata.py:61-67`) adds `cell_line`, `replicate`, `split` from the path (`parse_split_path`) and checks `RBP` against the folder name; step 7 `add_identifiers` (`pipeline.py:145`, `src/data/identifiers.py:178-186`) adds `site_id` (SHA-256 of `gene_id`, `pos_col`, `chrom_col`, `start_col`, `end_col`, `strand_col`, `RBP`, `cell_line`, `replicate`, `split`) and `seq_id` = `site_id` + `_L<length>`. `RBP` itself is not added: it is an rbpkit column (see 17:56). Net: 10 columns after step 2 -> 19 at the end (`seq_col` dropped in step 4).
+- **Ran:** grep and read of the `assign` lines in `windows.py`, `labels.py`, `metadata.py`, `identifiers.py`. No code changed.
+
+### 2026-12-03 18:00 · Question
+- **Q:** "where is this function called: clean_gene_rows".
+- **A:** Pipeline: one place, `process_file` (`src/data/pipeline.py:120`, step 2, with `drop_columns` = `cfg.preprocessing.drop_columns` passed down from `prepare_sequences` -> `write_site_tables` -> `iter_process_files`). Otherwise: exported in `src/data/__init__.py`; called in `notebooks/sequence_pipeline.ipynb` (untracked); tests `tests/test_data.py` (3 tests of the function itself), `tests/test_checks.py:58` (builds input for `check_clean_rows`), `tests/test_pipeline.py:122`. It calls `drop_rows_without_sites` (which calls `check_sites_aligned`) and then drops the columns.
+- **Ran:** grep for `clean_gene_rows` in `src/`, `scripts/`, `tests/`, `notebooks/`. No code changed.
+
+### 2026-12-03 17:58 · Question
+- **Q:** "do you first remove the unnecessary columns and then explode?"
+- **A:** Yes, in two drops, both before the explode. Order in `process_file`: load (15 columns) -> step 2 `clean_gene_rows` (`src/data/pipeline.py:120`) drops empty rows and the 5 `preprocessing.drop_columns` (`full_`, `utr3_`, `utr5_`, `exon_`, `intron_coordinates`) -> 10 columns -> step 3 `add_windows` (`pipeline.py:130`) cuts `seq` and `clip_index` per site from `seq_col` and adds `window`, `length` -> 14 columns -> step 4 `explode_windows` (`pipeline.py:134`) drops `seq_col` (`src/data/windows.py:207`) and only then explodes (`windows.py:208`) -> 13 columns. `seq_col` has to stay until step 3 (the windows are cut from it) and must go before the explode, or the whole gene sequence would be copied onto every site (~15 GB for one train file, per the `explode_sites` docstring). On `eCLIP_HepG2/AUH/rep1_test.parquet`: 2,386 rows x 15 -> 1,724 x 10 -> 1,724 x 14 -> 7,898 sites x 13; mean `seq_col` 97,698 nt per gene row vs 201 nt per window.
+- **Ran:** `pixi run python` running `load_split`, `clean_gene_rows`, `add_windows`, `explode_windows` on that file and printing shapes and columns. No code changed.
+
+### 2026-12-03 17:57 · Question
+- **Q:** "when you explode did you check to remove if when you explode you get no values".
+- **A:** Yes, twice, and it is checked. pandas `explode` turns an empty list into one row of NaN; the pipeline removes empty rows before that can happen. (1) Step 2 `clean_gene_rows` -> `drop_rows_without_sites` (`src/data/sites.py:66-89`): checks that all 8 site lists of a row have the same length (`ValueError` otherwise; a missing value counts as an empty list) and drops rows with 0 sites; reported as `rows without sites (removed)` in `summary.csv` (HepG2 AGGF1 rep1 train: 7,756 of 20,056). Checked by `check_clean_rows`: "no row with empty pos_col", "removed rows = rows with empty pos_col", "site lists aligned in every row". (2) `explode_sites` (`sites.py:158`) calls `drop_rows_without_sites` again right before `rows.explode(...)`, so it is safe on its own. After exploding, `check_window_sites` checks "sites + invalid = sum of pos_col lengths" (no extra NaN rows) and "every site equals its list entries"; sites with no window (gene shorter than `length`, `seq` None) are split off into `excluded.parquet`, not kept as NaN. Last guards: the Parquet schema is non-null (writing fails on a missing value) and `check_sequences_file` "no missing values". Tests: `tests/test_data.py` `test_drop_rows_without_sites`, `test_explode_sites_missing_lists_count_as_empty`.
+- **Ran:** read `src/data/sites.py`, `explode_windows` in `src/data/windows.py`, check names in `src/data/checks.py`; `pixi run python` demo on a 2-row table (one empty list): plain `df.explode` gives a NaN row, `explode_sites` does not. No code changed.
+
+### 2026-12-03 17:56 · Question
+- **Q:** "where does it add a column of rbp and add the name of the rbp".
+- **A:** Nowhere: the `RBP` column comes from rbpkit. In each source file it is a list column, one entry per site, aligned with `pos_col`, `is_crosslinked`, etc. (e.g. `eCLIP_HepG2/AUH/rep1_test.parquet`: `['AUH', 'AUH', ...]`, only value `AUH`). Step 4 (`explode_windows` -> `explode_sites`, `src/data/sites.py:159`, `RBP` in `SITE_LIST_COLS` at line 23) turns each list entry into one site row, so each row gets its `RBP` string there. Step 6 `add_experiment_metadata` (`src/data/metadata.py:50-60`) only checks it: every site's `RBP` must equal the protein folder name of the path (from `parse_split_path`), else `ValueError`; it is not overwritten. The same check is repeated as "RBP = protein folder of the path" in `check_experiment_metadata` (`src/data/checks.py:325`). Step 6 does add `cell_line`, `replicate`, `split` from the path (`metadata.py:61-67`). The lowercase `rbp` in the discovery table and `summary.csv` is the folder name.
+- **Ran:** `pixi run python` reading `gene_id`, `pos_col`, `RBP`, `is_crosslinked` of `eCLIP_HepG2/AUH/rep1_test.parquet`: `RBP` is `large_list<large_string>`, distinct values `['AUH']`. First attempt with `pc.unique` on the list column failed (no kernel for lists); flattened first. Read `metadata.py`, `sites.py`. No code changed.
+
+### 2026-12-03 17:47 · Question
+- **Q:** "ok with our current config show where it iterates through each protein, show which proteins and what function does this".
+- **A:** The loop is over files, not proteins: one file = one protein x cell line x replicate x split. Chain: `prepare_sequences` (`src/data/prepare.py:220`) -> `write_site_tables` (`src/data/pipeline.py:318`, loop at 360: write each file's sites as one row group) -> `iter_process_files` (`pipeline.py:187`, the actual `for path in paths:` at 217, wraps each call in `profile` for time and memory) -> `process_file` (`pipeline.py:77`, steps 1-7 on one file: parse the path, load, clean, windows, explode, label, metadata, IDs, checks). With the current config (eCLIP, HepG2 + K562, rep1, test): 140 iterations, HepG2 63 then K562 77, alphabetical within each; 98 distinct proteins, 42 in both cell lines (processed once per cell line), 21 HepG2-only, 35 K562-only. Listed all proteins per cell line.
+- **Ran:** `pixi run python` with `select_source_files(load_config('prepare'))`: 140 files, 98 proteins, lists as above. Read `process_file` and `iter_process_files`. No code changed.
+
+### 2026-12-03 17:35 · Question
+- **Q:** "how does sequences .parquet output and summary.csf" (what the two outputs look like).
+- **A:** Shown on the only full set on disk, `<root>/sequences/L101/train` (made 2026-12-01). `sequences.parquet`: 18,740,250 rows, 19 non-null columns, 279 row groups (one per source file). One row per site: rbpkit site fields (`gene_id`, `pos_col`, `chrom_col`, `start_col`, `end_col`, `strand_col`, `region_col`, `RBP`, `is_crosslinked`), the window (`seq`, 101 nt; `clip_index`, the site's position in `seq`, 50 unless the site is near a gene end; `window` 50; `length` 101), `label` (0/1 = `is_crosslinked`), file metadata (`cell_line`, `replicate`, `split`) and IDs (`site_id`, a SHA-256 of gene, positions, coordinates, strand, RBP, cell line, replicate, split; `seq_id` = `site_id` + `_L101`). `summary.csv`: 279 rows x 24 columns, one row per source file: `path`, `cell_line`, `rbp`, `replicate`, `split`, row/site counts through the steps (`input rows` 20,056 -> `rows with sites` 12,300 -> `sites` 50,424 -> `final sites` 50,424 for HepG2 AGGF1 rep1), `positives`/`negatives` (25,212 each), the reported-not-removed counts (`shifted windows`, duplicates, shared genomic sites, identical windows, with conflicting-label counts), `checks passed`/`checks` (56/56), `seconds`, `peak_gb`.
+- **Ran:** `pixi run python` reading the Parquet schema and footer, the first 3 rows of row group 0, and `summary.csv` head of `<root>/sequences/L101/train`. Read `SITE_ID_FIELDS` in `src/data/identifiers.py`. No code changed.
+
+### 2026-12-03 17:32 · Question
+- **Q:** "what does this do:" (pasted `src/data/prepare.py` 210-255: the staging folder, fingerprints, `write_site_tables`, `check_sequences_file`, `check_files_unchanged`, `os.replace`, `finally`, final log and return).
+- **A:** Builds the whole dataset in a hidden temporary folder next to the output (`<root>/sequences/L201/.test.staging-<pid>`) and moves it into `paths.sequence_set_dir` only if every check passes; on any error the `finally` deletes the temporary folder, so a failed run leaves the output folder as it was. Inside: fingerprint the sources -> `sources.csv`; process every file into `sequences.parquet` + `excluded.parquet`, one `summary.csv` row per file; validate the written `sequences.parquet` against the summary (`check_sequences_file`: schema, row and positive counts per file, per-file step checks, no missing values, unique `site_id`, `seq_id`, `length`, `window`, seq length and letters, `clip_index` range, label) plus fingerprint again and compare (sources unchanged); log each check PASS/FAIL; `require_checks` raises on any failure; write `config.yaml`; move the 5 files into place with `os.replace`. After the `try`: log total sites, files, time and peak memory, copy the run log as `prepare_sequences.log`, return `PreparedSequences`. Pointed to the three known gaps already in Open questions: moves are one file at a time (a crash mid-move on overwrite mixes old and new); a SLURM kill skips `finally` and leaves the staging folder; an overwrite without `log_file` keeps an old log.
+- **Ran:** read the check names of `check_sequences_file` (`src/data/checks.py`). No code changed.
+
+### 2026-12-03 17:25 · Question
+- **Q:** "what does this do: readiness = check_source_files(files["path"])" (`src/data/prepare.py:205`).
+- **A:** A quick check, before any processing, that every selected file can be processed. For each path it reads only the Parquet footer (schema and row count, not the data) and returns a dict of 5 named checks -> True/False: at least one file; every file exists; every file opens as Parquet; every file has exactly the 15 rbpkit columns (`RBPKIT_COLUMNS` in `src/data/clip.py`, any order, no extra or missing); every file has rows. Each check covers all files at once, so a failure says which check failed, not which file. The next lines log each as PASS/FAIL and `require_checks` raises `ValueError` listing the failed ones, so the run stops before the staging folder, fingerprints or processing. On the 140 real files: all 5 True, 4.3 s.
+- **Ran:** `pixi run python -c "...check_source_files(files['path'])..."` on the 140 files from `select_source_files(load_config('prepare'))`: 5/5 True in 4.3 s. Read `check_source_files`, `require_checks`, `RBPKIT_COLUMNS`. No code changed.
+
+### 2026-12-03 17:22 · Question
+- **Q:** "and what does it do with each of these" (`files` and `issues` from `select_source_files(cfg)` in `prepare_sequences`).
+- **A:** `issues`: each row becomes one `log.warning` line ("discovery: unexpected rep2_test.parquet in eCLIP_HepG2/AGGF1: ..."), nothing else; the run never stops on them. They are not written to their own file: they end up in `prepare_sequences.log` (copied next to the outputs when the script passes `log_file`, which `scripts/prepare_sequences.py` does) and in the returned `PreparedSequences.issues`. `files`: raises if empty; logs the RBP count per cell line; then only `files["path"]` is used, in five places: (1) `check_source_files` reads each Parquet footer (exists, opens, exactly the rbpkit columns, has rows) and stops the run before any processing if one fails; (2) `file_fingerprints` (size, mtime, SHA-256) -> `sources.csv`; (3) `write_site_tables` processes the files one at a time in table order, appends each file's sites to `sequences.parquet` as one row group, collects `excluded.parquet` and one `summary.csv` row per file; (4) `file_fingerprints` again after processing, compared by `check_files_unchanged` (part of the final validation); (5) nothing is moved into `paths.sequence_set_dir` unless all checks pass. The other columns (`cell_line`, `rbp`, `replicate`, `split`, `dataset`) are used only for the log line; `process_file` re-reads the same metadata from each path with `parse_split_path`.
+- **Ran:** read `src/data/prepare.py` 186-240, `src/data/validation.py` `check_source_files`, `src/data/pipeline.py` `write_site_tables` and `file_fingerprints`, `src/data/checks.py` `check_files_unchanged`, grep of `scripts/prepare_sequences.py` for `log_file`. No code changed.
+
+### 2026-12-03 17:19 · Question
+- **Q:** "so what does it return" (`select_source_files(cfg)`).
+- **A:** A tuple of two pandas DataFrames. `files` (140 x 6 with the current defaults): one row per file the run will process, columns `cell_line`, `rbp`, `replicate`, `split`, `dataset`, `path` (absolute `Path` to `rep1_test.parquet`), e.g. `HepG2, AGGF1, 1, test, eCLIP_HepG2, .../eCLIP_HepG2/AGGF1/rep1_test.parquet`. `issues` (418 x 5): `kind`, `dataset`, `rbp`, `item`, `detail`; all 418 are "unexpected": 1 `iCLIP` folder ("folder not in configured datasets") and 417 rep2 files ("replicate or split not configured"). No "missing" rows.
+- **Ran:** `pixi run python -c "...select_source_files(load_config('prepare'))..."` on the real `clip_dir`: shapes and first rows as above. No code changed.
+
+### 2026-12-03 17:17 · Question
+- **Q:** "what does this do: files, issues = select_source_files(cfg)" (`src/data/prepare.py:186`).
+- **A:** It works out which rbpkit split files the run will process, from paths only (no file is opened). Steps: `dataset_dirs` builds the folder names `eCLIP_HepG2`, `eCLIP_K562`; `discover_split_files` walks `<clip_dir>/<dataset>/<RBP>/rep<N>_<split>.parquet`, keeps the files whose replicate and split are configured, and records gaps and extras; `select_files` keeps only `data.split` and, if `preprocessing.files` is set, the files that match a selector; `preprocessing.max_files` then cuts the list. `files` has one row per file (`cell_line`, `rbp`, `replicate`, `split`, `dataset`, `path`); `issues` has one row per "missing" or "unexpected" item (`kind`, `dataset`, `rbp`, `item`, `detail`). `prepare_sequences` logs the issues as warnings without stopping, raises if `files` is empty, and from then on uses `files["path"]`. With the current defaults this gives 140 files and 418 "unexpected" issues (rep2 files and the `iCLIP/` folder), the numbers measured at 15:59. It is its own function so tests and notebooks can list a run's files without running it.
+- **Ran:** read `src/data/prepare.py`, `src/data/discover.py`, `conf/data/default.yaml`, `conf/prepare.yaml`. No code changed.
+
+### 2026-12-03 17:15 · Question
+- **Q:** "did you run" unit / integration / end-to-end tests (table: `window_radius(101)` returns 50; `select_source_files()` discovers and filters the right files; `prepare_sequences()` makes a correct, usable dataset); "in the sense did you run these different tests".
+- **A:** Unit: yes. `pytest` (244 passed, 17:01) includes `tests/test_windows.py::test_window_radius` with `(101, 50)` among its cases, plus the other step-level tests. Integration: yes, twice. On synthetic files in `pytest` (`test_select_source_files_matches_the_run`, `test_file_selection`, `test_discovers_every_train_file`, ...). On the real `clip_dir` at 15:59 (dry selection: 140 test rep1 files, HepG2 63 RBPs, K562 77). End-to-end: partly. On synthetic data in `pytest` (`test_writes_validated_outputs`, the CLI single run and multirun). On real data: a 2-file run of `scripts/prepare_sequences.py` (HepG2 AGGF1 and AUH rep1 test, L=201) with all built-in checks passing, plus the independent spot check (522/522 rows match the source). Now also `check_sequence_set` on that output (31/31 passed) and `load_sequence_set` (loads). Not done: the full 140-file run, and no model or downstream code has used a set yet.
+- **Ran:** grep of `tests/` for the tests at each level; `check_sequence_set(<scratch>/L201/test, <2 source paths>, 201)` 31/31; `load_sequence_set` on the same folder. No code changed.
+
+### 2026-12-03 17:11 · Question
+- **Q:** "this is only for testing right. DATA_OVERRIDES = ["data.split=train", "data.replicates=[1,2]"]"
+- **A:** Yes. It is defined in `tests/helpers.py` and used only by `tests/test_prepare_sequences.py` and `tests/test_validation.py`, to match the synthetic files the tests write. Nothing in `src/`, `scripts/`, `conf/` or the sbatch jobs imports from `tests/`. Real runs still take `data.split` and `data.replicates` from `conf/data/default.yaml` (now `test`, `[1]`) or from command-line overrides.
+- **Ran:** grep for `DATA_OVERRIDES` (only `tests/`), and for imports of `tests` in `src/`, `scripts/`, `conf/` (none). No code changed.
+
+### 2026-12-03 17:02 · Question
+- **Q:** pasted the output of `python scripts/prepare_sequences.py --cfg job` (the composed prepare config, `${...}` unresolved), no words of the user's own. Read as "check this config".
+- **A:** The paste matches `conf/prepare.yaml` + `conf/data/default.yaml` + `conf/paths/default.yaml` exactly. With it, a run would build the **test** set at **L=201** from eCLIP HepG2 + K562, **rep1 only**: 140 files (HepG2 63, K562 77), 3.86 GB of sources, written to `<root>/sequences/L201/test`. That folder does not exist yet, so `overwrite: false` will not block the run. Discovery reports 418 "unexpected" files (the rep2 files and `iCLIP/`), which is expected with `replicates: [1]`. Keys in the paste that this run does not read: `data.cell_line`/`rbp`/`replicate`/`dir` (the notebook example file), `paths.protein_*`, `hf_cache_dir`, `prediction_dir`, `results_dir`, `checkpoint_dir`, and `preprocessing.integration_files` (read only when passed via `preprocessing.files`). `paths.output_dir` shows `${hydra:runtime.output_dir}` (`null` with `--resolve`), because `--cfg` prints before a run directory exists. One problem: `integration_files` holds 2 rep2 selectors (HepG2 AUH rep2, K562 AUH rep2), so `preprocessing.files='${preprocessing.integration_files}'` fails with `replicates: [1]` (already an open question). Its comment in `prepare.yaml` still says "replicates 1 and 2".
+- **Changes:** `docs/HANDOFF.md` (changed): this entry. The integration-subset open question said "3 of its 5 selectors are rep2"; corrected to 2 of 5. Why: recounted from the paste.
+- **Ran:** `pixi run python scripts/prepare_sequences.py --cfg job --resolve` (resolved paths as above). `select_source_files(load_config("prepare"))`: 140 files, 3.86 GB, issues `{'unexpected': 418}`. Same with `preprocessing.files='${preprocessing.integration_files}'`: `ValueError: No file matches {'cell_line': 'HepG2', 'rbp': 'AUH', 'replicate': 2}`. `ls` of `<root>/sequences/`: only `L101/`. Grep of `src/` and `scripts/` for which config keys are read. No code or config changed.
+- **Not done:** did not change `integration_files` or the defaults; offered.
+
+### 2026-12-03 17:01 · Question
+- **Q:** "files, issues = select_source_files(cfg)" (follow-up to "what does this return").
+- **A:** Explained the two DataFrames and showed them on the current config (`split: test`, `replicates: [1]`). `files` is one row per selected split file, columns `cell_line`, `rbp`, `replicate`, `split`, `dataset`, `path` (a `pathlib.Path`), sorted by cell line, RBP, replicate, split, index `0..n-1`. Current config: 140 rows (HepG2 63, K562 77). Discovery only reads folder and file names; it opens no file. `issues` is one row per problem from discovery, columns `kind` (`missing`/`unexpected`), `dataset`, `rbp`, `item`, `detail`. Current config: 418 rows, all `unexpected`: 1 `iCLIP` folder, 417 rep2 files. Nothing is `missing`. `issues` is computed before `data.split`, `preprocessing.files` and `preprocessing.max_files` apply, so it describes all of `data.splits`, not only the selected files. `prepare_sequences` only logs it as warnings; a missing file does not stop the run.
+- **Ran:** read `discover_split_files` and `select_files` in `src/data/discover.py`. Ran `select_source_files(load_config("prepare"))` in the pixi env (folder listing only, no data read). No code changed.
+
+### 2026-12-03 17:01 · Change
+- **Q:** pasted terminal output, no words of the user's own: `git pull` ("Already up to date"; new remote branches `misaac/reproducible-inputs`, `vhohenesche/prott5-embedding`), then `pixi run pytest tests/test_prepare_sequences.py tests/test_pipeline.py`: 9 failed, 25 passed.
+- **A:** All 9 failures (plus 10 failures and 7 errors in `test_validation.py` and 2 in `test_config.py`) came from the tests taking `data.split` and `data.replicates` from `conf/data/default.yaml`. The synthetic files are written for `train` and replicates 1 and 2; the defaults are now `test` and `[1]`. The tests now pin those two values themselves, so the defaults can change freely. No pipeline code changed. Resolves the open question "Tests depend on the defaults". Nothing committed.
+- **Changes:**
+  - `tests/helpers.py` (changed): new `DATA_OVERRIDES = ["data.split=train", "data.replicates=[1,2]"]`. Why: one place for the settings the synthetic files assume, shared by two test files.
+  - `tests/test_prepare_sequences.py` (changed): `config()` passes `DATA_OVERRIDES` (before the test's own overrides); `run_cli` appends them after the CLI args. Why: every pipeline and CLI test.
+  - `tests/test_validation.py` (changed): new `config(root, *overrides)` helper (with `DATA_OVERRIDES`), used by the module fixture, `train_paths` and the two tests that called `load_config` directly; `from omegaconf import DictConfig`.
+  - `tests/test_config.py` (changed): `test_prepare_config_composes` checks `sequence_set_dir == <root>/sequences/L<data.length>/<data.split>` instead of the literal `L101/train`. `test_prepare_settings` checks the defaults are valid (split in `splits`, length positive and odd, replicates within {1, 2}) instead of equal to `("train", 101)`. Why: those two tests are about the default config, so they cannot pin overrides; they now test the rule, not today's values.
+- **Choices:** pinned only `data.split` and `data.replicates`. `data.length` was already set by every pipeline test, and `protocol`/`cell_lines`/`splits` are unchanged and still checked by `test_prepare_settings`. In `run_cli` the overrides go after the test's args, not before, so `-m` stays in front of all overrides. Kept the user's defaults (`test`, 201, `[1]`) rather than restoring the old ones (the alternative in the open question), since the user set them twice.
+- **Ran:** `ruff check .` (pass), `ruff format --check .` (43 files formatted). `pytest`: 244 passed with the current defaults (was 31 failed, 7 errors). Also 244 passed on a scratch copy of `conf/ src/ scripts/ tests/` with the old defaults (`train`, 101, `[1, 2]`, `PYTHONPATH` set to the copy, `src.__file__` confirmed in the copy), so the tests no longer depend on either set.
+- **Not done:** did not merge or look at the two new remote branches (the paste only fetched them). The integration-subset open question (rep2 selectors with `replicates: [1]`) stays open.
+
+### 2026-12-03 17:00 · Question
+- **Q:** "what does this return" (with `src/data/prepare.py` open, no selection).
+- **A:** Answered for `prepare_sequences(cfg, log_file=None)`: a frozen dataclass `PreparedSequences` with `out_dir` (`paths.sequence_set_dir`), `summary` (per-file DataFrame, also saved as `summary.csv`: path, cell_line, rbp, replicate, split, step counts, `checks passed`/`checks`, `seconds`, `peak_gb`), `checks` (dict of check name to bool from `check_sequences_file` plus "source files: ..." entries, all True on return), `issues` (discovery DataFrame, columns `kind`, `dataset`, `rbp`, `item`, `detail`) and `seconds` (wall-clock), plus the property `.sequences` = `out_dir / "sequences.parquet"`. The data itself is not returned; it is on disk. On any failure it raises (`ValueError`, `FileExistsError`) instead of returning. Also named the two helpers: `select_source_files` returns `(files, issues)` DataFrames; `resolved_config_yaml` returns the config as a YAML string.
+- **Ran:** read `src/data/prepare.py`, `summary_row` in `src/data/pipeline.py`, `ISSUE_COLUMNS` in `src/data/discover.py` and the `check_sequences_file` docstring in `src/data/checks.py`. No code changed.
+
+### 2026-12-03 16:57 · Question
+- **Q:** "where is this written: pixi run python scripts/prepare_sequences.py --cfg job"
+- **A:** That exact line is written nowhere. It combines two things. `--cfg job` is a Hydra flag: `@hydra.main` in `scripts/prepare_sequences.py` provides it, not repo code. It prints the composed config (without Hydra's own settings) and exits without calling `prepare_sequences`. `--resolve` also fills in `${...}` values such as `paths.sequence_set_dir`. The `pixi run` prefix runs the command in the pixi env. The repo mentions it in four places: the docstring of `scripts/prepare_sequences.py` (line 8, with `data.length=201`), `README.md` line 64 (with `--resolve`), `CLAUDE.md` line 23 (check before a long job), and `scripts/slurm/smoke_test.sbatch` line 24 (a smoke-test step). The `pixi run` prefix is only in `README.md` lines 159-160 ("With pixi instead of conda, prefix commands with `pixi run`").
+- **Ran:** grep for `--cfg job` and `pixi run python` outside `.pixi/`, `.git/`, `outputs/`, notebooks and this log. No code changed.
+
+### 2026-12-03 15:59 · Question
+- **Q:** "how do I check if prepare_sequences.py works as I want"
+- **A:** Gave a four-level check. (1) `pixi run pytest`: synthetic data, checks the code against its spec. (2) `python scripts/prepare_sequences.py --cfg job`: shows what a run would do. (3) A small real run (`preprocessing.max_files=2`) into a throwaway `paths.sequences_dir`, then read `prepare_sequences.log`, `summary.csv` and a few rows. (4) An independent spot check of output rows against the source file, which is what tests "as I want" rather than "as coded". Then the full run via `sbatch`. Ran levels 1-4 on the current defaults (`split: test`, `length: 201`, `replicates: [1]`). Results:
+  - **pytest:** 31 failed, 7 errors, 206 passed, all because the tests assume the old defaults (`train`, `[1, 2]`). This is the known open question; with the old defaults 244 passed (15:15).
+  - **Config:** the current defaults select 140 test files (HepG2 63 RBPs, K562 77), 3.86 GB, output `<root>/sequences/L201/test`. 418 discovery warnings ("unexpected", the rep2 files and `iCLIP/`). The integration subset fails with these defaults (new open question).
+  - **Real run:** first 2 files (HepG2 AGGF1, AUH rep1 test) in 16 s, peak 1.3 GB. 56/56 step checks per file, all 18 dataset checks PASS; 14,566 sites (7,283 positives = negatives), 0 excluded, 34 shifted windows.
+  - **Spot check:** 522 AUH rows (500 random + all 22 shifted) recomputed from the source with plain pandas, no `src/` code. Window = `seq_col[pos - clip_index : +201]`, centre base = site base, label = `is_crosslinked` and `start_col` unchanged in 522/522. Site count 7,898 = source.
+- **Choices:** test run on the login node (`submit01`), since test files are ~28 MB and the run peaked at 1.3 GB. For train files (up to ~13 GB per file), the advice is SLURM (`--qos=job_debug`). Outputs went to the session scratchpad via `paths.sequences_dir=...` and `hydra.run.dir=...`, so the shared `sequences/` and repo `outputs/` were untouched.
+- **Ran:** see A. No code changed; only this entry and the new open question. Scratch outputs in `/tmp/claude-150305/s/934129878218/scratchpad/try/` (temporary).
+- **Not done:** did not change the tests to pin their own `data.*` overrides, or restore the defaults; offered.
+
+### 2026-12-03 15:55 · Question
+- **Q:** "what does this do" (with `src/data/prepare.py` open, right after "how does this work").
+- **A:** Gave a short summary of what the module produces rather than the step-by-step flow (given in the entry before). It turns the rbpkit eCLIP split files of one split into a single table of fixed-length windows, one row per crosslink site or negative, labelled 1/0, at one sequence length. As the example I used the existing L=101 training set in `<root>/sequences/L101/train/`: 279 source files, 18,740,250 rows (9,370,125 positives, 9,370,125 negatives), 279 row groups, `sequences.parquet` 3.7 GB, plus `summary.csv`, `excluded.parquet`, `sources.csv`, `config.yaml`, `prepare_sequences.log`.
+- **Ran:** `ls` of the L101/train folder; read the Parquet metadata, the first 2 rows and the `summary.csv` totals with pyarrow/pandas (pixi env). Read only; no code changed.
+
+### 2026-12-03 15:18 · Question
+- **Q:** "how does this work" (with `src/data/prepare.py` open).
+- **A:** Walked through `prepare_sequences(cfg)` in chat. `scripts/prepare_sequences.py` composes `conf/prepare.yaml` and calls it. The function checks `data.length` (W = (L-1)//2) and refuses existing outputs unless `preprocessing.overwrite`. It then discovers and selects the split files (`select_source_files`), checks they are readable rbpkit files, and fingerprints them (size, mtime, SHA-256). In a staging folder next to `paths.sequence_set_dir` it streams each file through steps 1-7 (`write_site_tables` -> `process_file`, one Parquet row group per file, so only one file is in memory at a time). It validates the written file (`check_sequences_file`), confirms the sources are unchanged, writes the resolved config, moves the five files into place with `os.replace`, and always deletes the staging folder. Nothing reaches the output folder unless every check passes.
+- **Ran:** read `src/data/prepare.py`, `scripts/prepare_sequences.py`, `conf/prepare.yaml`, `conf/data/default.yaml`, `conf/paths/default.yaml`, and `process_file`/`write_site_tables`/`file_fingerprints` in `src/data/pipeline.py`. No code changed.
+- **Not done:** two limits noticed while reading, added to Open questions, src not changed.
+
+### 2026-12-03 15:15 · Change
+- **Q:** "remove inference cause for now we are not doing any inference"; "and remove inference.yaml and everything related to that"; "prepare_seqeunces.py should be a script in scripts/ not src".
+- **A:** Inference is gone: its config, script, placeholder package and model group, plus every mention outside this log. The prepare entry point is now `scripts/prepare_sequences.py`, a thin Hydra wrapper (`config_name="prepare"`). The Hydra-free work function stayed in `src/` as `src/data/prepare.py` (`prepare_sequences(cfg)`, `select_source_files`, `PreparedSequences`), so no `prepare_sequences.py` is left in `src/`. Run with `python scripts/prepare_sequences.py [overrides]` (same overrides, same Hydra job name, log and output folder as before). Nothing committed.
+- **Changes:**
+  - `conf/inference.yaml`, `scripts/inference.py` (deleted, were untracked). Why: the request.
+  - `src/inference/__init__.py` (deleted): empty placeholder package. Why: inference-only.
+  - `conf/model/baseline.yaml` (deleted): a 2-line placeholder (`name: baseline`) read only by `inference.yaml`'s defaults. Why: "everything related" to inference.yaml; nothing else reads `cfg.model`.
+  - `src/data/prepare_sequences.py` -> `src/data/prepare.py` (renamed with `mv`, index untouched): `main()`, the `__main__` block and the `CONF_DIR` import removed; docstring points to the script. Why: the user wants the entry point in `scripts/`; the function stays in `src/` because CLAUDE.md and the "pipeline code in src" rule require the work to be importable by tests and notebooks.
+  - `scripts/prepare_sequences.py` (new): `@hydra.main(config_path=str(CONF_DIR), config_name="prepare")`, calls `prepare_sequences(cfg, <hydra run dir>/prepare_sequences.log)`. Why: the request; `import src` works because the pixi env installs the package editable (`pixi.toml`).
+  - `src/data/__init__.py` (changed): exports `PreparedSequences`, `prepare_sequences`, `select_source_files`; module list names `prepare`. Why: the old reason for not importing it (runpy warning under `python -m`) is gone, and every other module is re-exported.
+  - `src/data/sequence_set.py`, `src/config.py` (changed): docstrings name `src.data.prepare` / `scripts/prepare_sequences.py`; `load_config` no longer lists `"inference"`.
+  - `tests/test_config.py` (changed): inference tests removed (`test_inference_settings`, `test_tasks_share_paths_and_data`, the inference case of `test_root_from_env`); `test_each_task_holds_only_its_settings` -> `test_prepare_holds_only_its_settings`. `tests/test_prepare_sequences.py`, `tests/test_validation.py` (changed): import from `src.data.prepare`; `run_cli` runs `scripts/prepare_sequences.py`; monkeypatch target `src.data.prepare.check_sequences_file`.
+  - `scripts/slurm/prepare_sequences.sbatch` (changed): runs `python scripts/prepare_sequences.py`. `scripts/slurm/smoke_test.sbatch` (changed): config step uses the script; the "inference config resolves" and "experiment config resolves" steps removed (both called `scripts/inference.py`). `scripts/slurm/template.sbatch` (changed): `python scripts/<task>.py` placeholder instead of `scripts/inference.py`.
+  - `conf/prepare.yaml` (changed): header comment names the script.
+  - `CLAUDE.md` (changed): entry points are scripts in `scripts/`, never runnable modules in `src/`; a new task = config + function in `src/` + script; jobs only call `python scripts/<entry>.py`; `inference.yaml` dropped from the task list. Why: the user's request states a convention, and CLAUDE.md said the opposite (allowed `python -m src.<group>.<task>`).
+  - `README.md` (changed): layout, task table, every command and the Usage block use `scripts/prepare_sequences.py`; inference row and commands removed; import example uses `from src.data import ... select_source_files`.
+  - `notebooks/sequence_pipeline.ipynb`, `notebooks/sequence_analysis.ipynb` (untracked, changed): `from src.data.prepare import ...` and the markdown command text. Why: the old import would fail. Not re-executed; JSON still parses.
+  - Open questions: the smoke-test/experiment item now describes only `template.sbatch`.
+- **Choices:** library module named `src/data/prepare.py` after the task/config name (`prepare`), instead of keeping `src/data/prepare_sequences.py` (the user said "not src") or moving the function into `pipeline.py`/`sequence_set.py` (`validation.py` imports both, so that would make an import cycle). Script named `scripts/prepare_sequences.py` as the user wrote, which keeps Hydra's job name, so the log stays `prepare_sequences.log` and `outputs/prepare_sequences/...` is unchanged. In `smoke_test.sbatch` the experiment step was dropped, not pointed at the prepare script, because `conf/experiment/` does not exist and it would still fail.
+- **Ran:** `ruff check .` (pass); `ruff format --check .` flagged README.md (a code block) and `tests/test_prepare_sequences.py` (a line now short enough to join), both from these edits, formatted with `ruff format`; then 43 files formatted. `pytest`: 244 passed (247 before; 3 inference config tests removed; the 3 CLI tests now run the script). `python scripts/prepare_sequences.py data.length=201 --cfg job` resolves. Grep: no `inference.yaml`, `scripts/inference`, `src.inference`, `src.data.prepare_sequences` or `conf/model` left outside this log.
+- **Not done:** `paths.prediction_dir` (storage layout), the `conf/data/default.yaml` comment listing inference as a later stage, and the `pixi.toml` comment on PyTorch (training, inference) kept: they describe future plans and read nothing. `src/models/` kept (models are needed for embeddings too). Past log entries not rewritten.
+
+### 2026-12-03 15:14 · Question
+- **Q:** "when do you use checks.py"
+- **A:** `src/data/checks.py` holds independent re-checks of each step (`check_*` returns `{name: passed}`, `require_checks` raises on any False). There are three uses. (1) Every pipeline run: `process_file` (`src/data/pipeline.py`) runs the step 1-7 checks on every file after each step when `preprocessing.validate: true` (the default) and raises before anything is written. Then `prepare_sequences` (`src/data/prepare.py`) always runs `check_sequences_file` and `check_files_unchanged` on the staged output, and only moves files into `paths.sequence_set_dir` if they pass. (2) Afterwards, on a written set: `src/data/validation.py` (`check_sequence_set`) reuses `check_sequences_file` and `check_files_unchanged`. (3) Notebooks and tests: `sequence_pipeline.ipynb` calls each check by hand after each step. `check_processed_files`, `check_ids_across_windows` and `check_same_sites` are used only there and in `tests/test_checks.py`, not in the pipeline.
+- **Ran:** grep for callers in `src/`, `scripts/`, `tests/`, `notebooks/`; read `src/data/prepare.py` lines 150-250. No code changed.
+
+### 2026-12-03 15:08 · Question
+- **Q:** "explain everything inside src/data/"
+- **A:** Explained all 15 modules of `src/data/` in chat. Covered: the problem (rbpkit gene-level list files become fixed-length site windows with labels and stable IDs) and the three layers (step functions `discover`/`clip`/`sites`/`windows`/`labels`/`metadata`/`identifiers`/`schema`; orchestration `pipeline`/`prepare_sequences`/`sequence_set`/`profiling`; validation `checks`/`validation`). Traced a toy file through steps 1-7 at L=5. Gave the window-start formula `s = min(max(p-W, 0), n-L)` with proofs that `window[clip_index]` is always the site and that shorter windows nest inside longer ones. Also covered the `site_id`/`seq_id` scheme, the staging and atomic-move flow, and the limitations.
+- **Choices:** Followed the user's `explainer` skill (problem, example, formal part, limitations, questions at the end), but did not pause after the example, because the request asked for everything. Toy example at L=5 on a 10-nt gene, because by hand it shows the centred, near-start, near-end and no-window cases. A real L=101 file cannot be traced line by line.
+- **Ran:** Read all modules in `src/data/`, `conf/prepare.yaml`, `conf/data/default.yaml`, `conf/paths/default.yaml` and `docs/DATA.md` (format, negatives). No code changed, no tests run.
+- **Noted (not changed):** `prepare_sequences` moves the five outputs with one `os.replace` each. Each move is atomic but the set as a whole is not, so a kill between two moves with `overwrite=true` could mix new and old files (`check_sequence_set` would catch it). Shifted windows probably also break rbpkit's centre-base matching, because the base at index W is not the site base (inference, not measured).
+- **Not done:** No doc saved (offered once in chat).
+
+### 2026-12-03 15:06 · Change
+- **Q:** "I dont really like how the conf is organized"; then "there should be different yaml files depending on what we will be doing aka either running inference or making data or other"; "call the one for making data prepare.yaml".
+- **A:** `conf/` now has one config per task: `conf/prepare.yaml` (make data) and `conf/inference.yaml` (run inference, still a placeholder). Each one lists the shared groups `paths/` and `data/` in its defaults and holds only its own settings. The single `conf/config.yaml` is gone. `load_config` now takes the task name: `load_config("prepare")`, `load_config("prepare", ["data.length=201"])`. Config keys are unchanged (`cfg.paths.*`, `cfg.data.*`, `cfg.preprocessing.*`), so no pipeline code changed. Nothing committed.
+- **Changes:**
+  - `conf/prepare.yaml` (new): defaults `paths`, `data`; the former `conf/preprocessing/default.yaml` as a `preprocessing:` block; the Hydra run/sweep dirs. Why: the user's request and file name.
+  - `conf/inference.yaml` (new): defaults `paths`, `data`, `model: baseline`; `seed`, `device`; the Hydra run/sweep dirs. Why: the inference task the user named; it takes over what `conf/config.yaml` held, apart from preprocessing and evaluation.
+  - `conf/config.yaml`, `conf/preprocessing/default.yaml` (deleted): replaced by the two task configs.
+  - `conf/evaluation/default.yaml` (deleted): an empty placeholder (`name: default`) that nothing read. Why: under one config per task, evaluation becomes its own task config (`conf/evaluate.yaml`) once metrics exist, rather than a group inside inference.
+  - `scripts/run.py` -> `scripts/inference.py` (renamed): `config_name="inference"`, docstring and TODO name the inference task. Why: a file called `run.py` loading `inference.yaml` would hide which task it runs.
+  - `src/config.py` (changed): `load_config(config_name, overrides=None)`. The task name now comes first and is required (it was `load_config(overrides=None, config_name="config")`). Why: there is no default task anymore, and a call should say which task it loads.
+  - `src/data/prepare_sequences.py` (changed): `@hydra.main(config_name="prepare")`; the docstring names `conf/prepare.yaml`.
+  - `tests/test_config.py` (rewritten): both tasks compose; each holds only its keys (`prepare`: paths, data, preprocessing; `inference`: paths, data, model, seed, device); both share identical `paths` and `data`; the env root check runs on both. `tests/test_validation.py`, `tests/test_prepare_sequences.py` (changed): `load_config("prepare", [...])`.
+  - `scripts/slurm/smoke_test.sbatch` (changed): the "default config resolves" step becomes two steps, `python -m src.data.prepare_sequences --cfg job` and `python scripts/inference.py --cfg job`; the experiment step calls `scripts/inference.py`. `scripts/slurm/template.sbatch` (changed): calls `scripts/inference.py`.
+  - `README.md` (changed): layout lines, the Configuration section (a table of task configs and a table of shared groups), notebook and usage examples, how to add a task. `CLAUDE.md` (changed): the conventions for configs, entry points, extensions and `--cfg job` checks now describe task configs.
+  - `notebooks/*.ipynb` (local, untracked, changed): every `load_config(...)` now passes `"prepare"`; the `sequence_pipeline.ipynb` intro names `conf/prepare.yaml`.
+- **Choices:** task configs sit at the top of `conf/`, not in `conf/task/`. Why: Hydra resolves a primary config's defaults relative to its folder, so a subfolder would need `/paths: default` everywhere. `paths/` and `data/` stay groups, because every task needs both. The key stays `preprocessing` inside `prepare.yaml` and was not renamed to `prepare`. Why: `src/` and notebooks read `cfg.preprocessing.*`. The Hydra output-dir block is repeated in each task config (5 lines) instead of a shared file. Why: each file stays complete on its own, with no Hydra package tricks; revisit if many tasks appear. `seed`/`device` moved into `inference.yaml`, because data preparation uses neither.
+- **Ran:** `ruff check .` (pass), `ruff format --check .` (44 files formatted), `pytest`: 247 passed (243 before; the config tests went from 5 to 9). `python -m src.data.prepare_sequences --cfg job` and `python scripts/inference.py --cfg job` both resolve. Edited notebook code cells parse (`ast`); notebooks not re-executed. Grep found no remaining `load_config()`, `config_name="config"`, `scripts/run.py`, `conf/config.yaml` or `preprocessing/default` outside this log. The existing `sequences/L101/train/config.yaml` still lists `model`, `evaluation`, `seed`, `device` from the old config; `check_sequence_set` reads only `data.length` from it, so the set stays valid.
+- **Dropped:** a dialog asking which parts of `conf/` the user disliked and offering three layouts (tidy groups, one flat file, one config per stage). The user declined it and described the layout directly.
+- **Not done:** no other cleanups of `conf/data/default.yaml` (e.g. the look-alike example-file keys `cell_line`/`rbp`/`replicate` next to `cell_lines`/`replicates`) and no `conf/experiment/`. Neither was asked. Smoke test not submitted (its conda env does not exist, see Open questions).
+
+### 2026-12-02 15:40 · Question
+- **Q:** "did you push"
+- **A:** No. The push of 15:36 failed (no GitHub credentials on this node), and `git ls-remote origin` is still empty. Commit `9b1d2d8` exists only locally. Next step for the user: set up an SSH key or a token, then `git push -u origin main`.
+- **Ran:** `git status -sb` (`origin/main [gone]`), `git ls-remote origin` (no refs). Nothing pushed; this entry is not committed.
 
 ### 2026-12-02 15:36 · Change
 - **Q:** "ok git commit everything and push everything"

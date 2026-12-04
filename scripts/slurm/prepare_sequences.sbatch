@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Prepare and validate the RNA sequence set of all training files for one sequence length.
+# Prepare and validate the RNA sequence set of data.split for one sequence length.
 # Usage (from the repo root):  sbatch scripts/slurm/prepare_sequences.sbatch [hydra overrides...]
-#   defaults: data.length from conf/data/default.yaml (101); e.g. ... data.length=201
-#   outputs:  paths.sequence_set_dir (<root>/sequences/L<length>/<split>/), never overwritten
-#             unless preprocessing.overwrite=true
+#   defaults: data.length, data.split from conf/data/default.yaml; e.g. ... data.length=201
+#   outputs:  <root>/sequences/L<length>/<RBP>/<split>.parquet (paths.rbp_sequences_dir) and
+#             <root>/sequences/reports/L<length>/<split>/ (paths.sequence_report_dir), never
+#             overwritten unless preprocessing.overwrite=true
 #SBATCH --job-name=rrb-prepare-sequences
 #SBATCH --account=gratis
 #SBATCH --partition=epyc2
@@ -28,7 +29,7 @@ eval "$("${PIXI:-$HOME/.pixi/bin/pixi}" shell-hook --frozen --manifest-path "$W/
 set -u
 
 echo "host=$(hostname) job=${SLURM_JOB_ID} cpus=${SLURM_CPUS_PER_TASK:-?} commit=$(git rev-parse --short HEAD 2>/dev/null || echo none) python=$(command -v python) start=$(date)"
-python -m src.data.prepare_sequences \
+python scripts/prepare_sequences.py \
   "hydra.run.dir=$W/outputs/slurm/${SLURM_JOB_NAME}-${SLURM_JOB_ID}" \
   "$@"
 echo "done=$(date)"

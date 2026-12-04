@@ -22,7 +22,7 @@ from src.data import (
     check_labels,
     check_processed_files,
     check_same_sites,
-    check_sequences_file,
+    check_sequence_files,
     check_window_sites,
     check_windows,
     clean_gene_rows,
@@ -33,6 +33,7 @@ from src.data import (
     require_checks,
     write_site_tables,
 )
+from src.data.sequence_set import rbp_files
 from tests.helpers import SEQS, L, W, make_input_rows, write_split_file
 
 DROP = [
@@ -471,23 +472,30 @@ def test_check_files_unchanged(train_files: list[Path]) -> None:
     ]
 
 
-def test_check_sequences_file(tmp_path: Path, train_files: list[Path]) -> None:
-    sites_path = tmp_path / "sequences.parquet"
+def write_rbp_files(tmp_path: Path, train_files: list[Path]) -> tuple[dict, pd.DataFrame]:
+    """The RBP files (here only AUH/train.parquet) and summary of ``train_files``."""
     summary = write_site_tables(
-        train_files, W, sites_path, tmp_path / "x.parquet", drop_columns=DROP
+        train_files, W, tmp_path / "sites", tmp_path / "x.parquet", drop_columns=DROP
     )
+    return rbp_files(tmp_path / "sites", "train"), summary
+
+
+def test_check_sequence_files(tmp_path: Path, train_files: list[Path]) -> None:
+    files, summary = write_rbp_files(tmp_path, train_files)
+    assert list(files) == ["AUH"]
+    sites_path = files["AUH"]
     length = 2 * W + 1
-    assert failed(check_sequences_file(sites_path, summary, length, batch_size=5)) == []
+    assert failed(check_sequence_files(files, summary, length, batch_size=5)) == []
 
     # Validated against the wrong length: IDs, lengths and window no longer match
-    assert failed(check_sequences_file(sites_path, summary, length + 2)) == [
+    assert failed(check_sequence_files(files, summary, length + 2)) == [
         f"seq_id = site_id + '_L{length + 2}'",
         f"length = {length + 2}",
         f"window = {W + 1}",
         f"every seq has {length + 2} nt",
     ]
     more = summary.assign(**{"final sites": summary["final sites"] + 1})
-    assert failed(check_sequences_file(sites_path, more, length)) == [
+    assert failed(check_sequence_files(files, more, length)) == [
         "rows = sum of final sites in the summary",
         "rows of each source file = summary",
     ]
@@ -497,11 +505,23 @@ def test_check_sequences_file(tmp_path: Path, train_files: list[Path]) -> None:
     with pq.ParquetWriter(doubled, table.schema) as writer:
         writer.write_table(table)
         writer.write_table(table)
-    assert failed(check_sequences_file(doubled, summary, length)) == [
+    assert failed(check_sequence_files({"AUH": doubled}, summary, length)) == [
         "rows = sum of final sites in the summary",
         "rows of each source file = summary",
         "positives of each source file = summary",
         "site_id unique",
+    ]
+
+    # The AUH sites under another RBP's name, and an RBP of the summary without a file
+    assert failed(check_sequence_files({"QKI": sites_path}, summary, length)) == [
+        "one file per RBP of the summary",
+        "RBP of every row = the RBP of its file",
+    ]
+    assert failed(check_sequence_files({}, summary, length)) == [
+        "one file per RBP of the summary",
+        "rows = sum of final sites in the summary",
+        "rows of each source file = summary",
+        "positives of each source file = summary",
     ]
 
 
@@ -514,17 +534,14 @@ def write_sites(sites: pd.DataFrame, path: Path, nullable: bool = False) -> Path
     return path
 
 
-def test_check_sequences_file_flags_broken_values(tmp_path: Path, train_files: list[Path]) -> None:
-    """A sequences.parquet written outside the pipeline, with broken values, is flagged."""
-    sites_path = tmp_path / "sequences.parquet"
-    summary = write_site_tables(
-        train_files, W, sites_path, tmp_path / "x.parquet", drop_columns=DROP
-    )
-    sites = pd.read_parquet(sites_path)
+def test_check_sequence_files_flags_broken_values(tmp_path: Path, train_files: list[Path]) -> None:
+    """An RBP file written outside the pipeline, with broken values, is flagged."""
+    files, summary = write_rbp_files(tmp_path, train_files)
+    sites = pd.read_parquet(files["AUH"])
 
     def check(broken: pd.DataFrame, nullable: bool = False) -> list[str]:
         path = write_sites(broken, tmp_path / "broken.parquet", nullable)
-        return failed(check_sequences_file(path, summary, L))
+        return failed(check_sequence_files({"AUH": path}, summary, L))
 
     assert check(sites) == []
     assert check(sites, nullable=True) == ["schema = final schema (no missing values allowed)"]
@@ -543,7 +560,7 @@ def test_check_sequences_file_flags_broken_values(tmp_path: Path, train_files: l
 
     one_failed = summary.copy()
     one_failed.loc[0, "checks passed"] -= 1
-    assert failed(check_sequences_file(sites_path, one_failed, L)) == [
+    assert failed(check_sequence_files(files, one_failed, L)) == [
         "per-file step checks: none failed"
     ]
 

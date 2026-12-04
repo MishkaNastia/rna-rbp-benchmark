@@ -8,7 +8,9 @@ before exploding), :func:`~src.data.windows.explode_windows`,
 :func:`~src.data.identifiers.add_identifiers`, checking each step with its ``check_*``
 function. The full gene sequences (``seq_col``) only exist inside the call; it returns the
 site table (:data:`src.data.schema.FINAL_DTYPES`) and an account of what was excluded.
-:func:`iter_process_files` and :func:`process_files` do this file by file.
+:func:`iter_process_files` and :func:`process_files` do this file by file;
+:func:`write_site_tables` writes each RBP's sites to its own Parquet file
+(``<RBP>/<split>.parquet``).
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ from src.data.labels import add_binary_label
 from src.data.metadata import add_experiment_metadata
 from src.data.profiling import StepStats, profile
 from src.data.schema import arrow_schema, empty_site_table, schema_matches
+from src.data.sequence_set import rbp_file
 from src.data.sites import clean_gene_rows
 from src.data.windows import add_windows, explode_windows
 
@@ -318,27 +321,31 @@ def process_files(
 def write_site_tables(
     paths: Iterable[str | Path],
     window: int,
-    sites_path: str | Path,
+    sites_dir: str | Path,
     excluded_path: str | Path,
     *,
     drop_columns: Sequence[str],
     splits: Sequence[str] | None = None,
     validate: bool = True,
 ) -> pd.DataFrame:
-    """Process split files one at a time and append each file's sites to one Parquet file.
+    """Process split files one at a time and write each RBP's sites to its own Parquet file.
 
-    Each file becomes one row group of ``sites_path`` as soon as it is processed, so only
-    one file is in memory at a time. The schema is :func:`src.data.schema.arrow_schema`
-    (writing fails on a missing value).
+    The sites of a source file go to ``<sites_dir>/<RBP>/<split>.parquet``
+    (:func:`src.data.sequence_set.rbp_file`), one row group per source file, so the cell
+    lines and replicates of an RBP share one file per split. The files are processed
+    grouped by output file (a stable sort by RBP and split, which keeps the given order
+    within an RBP): each output file is written while its source files are processed and
+    closed before the next one starts. Only one source file is in memory at a time. The
+    schema is :func:`src.data.schema.arrow_schema` (writing fails on a missing value).
 
     Parameters
     ----------
     paths : iterable of str or Path
-        Split files, processed in the given order.
+        Split files.
     window : int
         Window radius W.
-    sites_path : str or Path
-        Parquet file to write the site tables to (created or replaced).
+    sites_dir : str or Path
+        Folder for the RBP files (created if needed); files written here are replaced.
     excluded_path : str or Path
         Parquet file for the sites without a window (all files).
     drop_columns : sequence of str
@@ -353,27 +360,51 @@ def write_site_tables(
     pandas.DataFrame
         Per-file summary (:func:`summary_row`), in processing order.
     """
-    paths = list(paths)
+    infos = [parse_split_path(path, splits) for path in paths]
+    ordered = [info.path for info in sorted(infos, key=lambda info: (info.rbp, info.split))]
     schema = arrow_schema()
     rows, excluded = [], []
-    with pq.ParquetWriter(sites_path, schema) as writer:
+    writer: pq.ParquetWriter | None = None
+    target: Path | None = None
+    written = {"sites": 0, "files": 0}
+
+    def close() -> None:
+        if writer is not None:
+            writer.close()
+            log.info(
+                "wrote %s/%s: %d sites from %d files",
+                target.parent.name,
+                target.name,
+                written["sites"],
+                written["files"],
+            )
+
+    try:
         for i, (processed, stats) in enumerate(
             iter_process_files(
-                paths, window, drop_columns=drop_columns, splits=splits, validate=validate
+                ordered, window, drop_columns=drop_columns, splits=splits, validate=validate
             ),
             start=1,
         ):
+            info = processed.info
+            path = rbp_file(sites_dir, info.rbp, info.split)
+            if path != target:
+                close()
+                path.parent.mkdir(parents=True, exist_ok=True)
+                writer, target = pq.ParquetWriter(path, schema), path
+                written.update(sites=0, files=0)
             writer.write_table(
                 pa.Table.from_pandas(processed.sites, schema=schema, preserve_index=False)
             )
+            written["sites"] += len(processed.sites)
+            written["files"] += 1
             excluded.append(processed.invalid)
             row = summary_row(processed, stats)
             rows.append(row)
-            info = processed.info
             log.info(
                 "[%d/%d] %s/%s/%s: %d sites, %d without window, %d/%d checks, %.1f s, peak %.1f GB",
                 i,
-                len(paths),
+                len(ordered),
                 info.dataset,
                 info.rbp,
                 info.path.name,
@@ -384,6 +415,11 @@ def write_site_tables(
                 row["seconds"],
                 row["peak_gb"],
             )
+        close()
+    except BaseException:
+        if writer is not None:
+            writer.close()
+        raise
     removed = pd.concat(excluded, ignore_index=True) if excluded else pd.DataFrame()
     removed.to_parquet(excluded_path, index=False)
     return pd.DataFrame(rows)

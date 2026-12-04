@@ -30,6 +30,7 @@ from src.data.pipeline import (
 )
 from src.data.profiling import StepStats
 from src.data.schema import FINAL_DTYPES, arrow_schema, empty_site_table, schema_matches
+from src.data.sequence_set import rbp_files
 from tests.helpers import SEQS, L, W, write_split_file
 
 DROP = [
@@ -279,19 +280,33 @@ def test_arrow_schema_matches_the_final_columns() -> None:
     assert not any(field.nullable for field in schema)
 
 
-def test_write_site_tables_appends_one_row_group_per_file(
-    tmp_path: Path, train_paths: list[Path]
-) -> None:
-    sites_path, excluded_path = tmp_path / "sequences.parquet", tmp_path / "excluded.parquet"
-    summary = write_site_tables(train_paths, W, sites_path, excluded_path, drop_columns=DROP)
-    parquet = pq.ParquetFile(sites_path)
-    assert parquet.num_row_groups == len(train_paths)
-    assert [parquet.metadata.row_group(i).num_rows for i in range(len(train_paths))] == [
-        COUNTS["final sites"]
-    ] * len(train_paths)
+def test_write_site_tables_writes_one_file_per_rbp(tmp_path: Path, train_paths: list[Path]) -> None:
+    """<RBP>/train.parquet per RBP, one row group per source file, grouped by RBP.
 
-    combined = run(train_paths)
-    pd.testing.assert_frame_equal(pd.read_parquet(sites_path), combined.sites)
+    Discovery order is HepG2 AUH rep1, HepG2 AUH rep2, HepG2 QKI, K562 AUH, K562 HNRNPU:
+    the K562 AUH file comes after QKI and still ends up in AUH/train.parquet.
+    """
+    sites_dir, excluded_path = tmp_path / "sites", tmp_path / "excluded.parquet"
+    summary = write_site_tables(train_paths, W, sites_dir, excluded_path, drop_columns=DROP)
+    files = rbp_files(sites_dir, "train")
+    assert list(files) == ["AUH", "HNRNPU", "QKI"]
+    groups = {rbp: pq.ParquetFile(path).metadata for rbp, path in files.items()}
+    assert {rbp: meta.num_row_groups for rbp, meta in groups.items()} == {
+        "AUH": 3,
+        "HNRNPU": 1,
+        "QKI": 1,
+    }
+    assert all(
+        meta.row_group(i).num_rows == COUNTS["final sites"]
+        for meta in groups.values()
+        for i in range(meta.num_row_groups)
+    )
+
+    by_rbp = sorted(train_paths, key=lambda path: path.parent.name)  # stable: keeps the order
+    assert summary["path"].tolist() == [str(path) for path in by_rbp]
+    combined = run(by_rbp)
+    written = pd.concat([pd.read_parquet(path) for path in files.values()], ignore_index=True)
+    pd.testing.assert_frame_equal(written, combined.sites)
     timing = ["seconds", "peak_gb"]
     pd.testing.assert_frame_equal(
         summary.drop(columns=timing), combined.summary.drop(columns=timing)
@@ -300,6 +315,51 @@ def test_write_site_tables_appends_one_row_group_per_file(
     excluded = pd.read_parquet(excluded_path)
     assert len(excluded) == summary["sites without window (removed)"].sum() == 10
     assert excluded.groupby(["cell_line", "RBP", "replicate", "split"]).size().eq(2).all()
+
+
+def test_write_site_tables_keeps_splits_apart(tmp_path: Path, clip_dir: Path) -> None:
+    """Files of two splits of one RBP go to <RBP>/train.parquet and <RBP>/test.parquet."""
+    paths = [clip_dir / "eCLIP_HepG2" / "AUH" / f"rep1_{split}.parquet" for split in SPLITS]
+    write_site_tables(paths, W, tmp_path / "sites", tmp_path / "x.parquet", drop_columns=DROP)
+    assert sorted(p.name for p in (tmp_path / "sites" / "AUH").iterdir()) == [
+        "test.parquet",
+        "train.parquet",
+        "val.parquet",
+    ]
+    for split in SPLITS:
+        sites = pd.read_parquet(tmp_path / "sites" / "AUH" / f"{split}.parquet")
+        assert set(sites["split"]) == {split}
+
+
+def test_write_site_tables_groups_splits_within_an_rbp(tmp_path: Path, clip_dir: Path) -> None:
+    """AUH train, AUH test, AUH train: both train files end up in AUH/train.parquet.
+
+    Reopening AUH/train.parquet for the second train file would truncate it.
+    """
+    auh = clip_dir / "eCLIP_HepG2" / "AUH"
+    paths = [auh / "rep1_train.parquet", auh / "rep1_test.parquet", auh / "rep2_train.parquet"]
+    summary = write_site_tables(
+        paths, W, tmp_path / "sites", tmp_path / "x.parquet", drop_columns=DROP
+    )
+    assert summary["split"].tolist() == ["test", "train", "train"]
+    train = pq.ParquetFile(tmp_path / "sites" / "AUH" / "train.parquet").metadata
+    assert (train.num_row_groups, train.num_rows) == (2, 2 * COUNTS["final sites"])
+
+
+def test_write_site_tables_logs_every_rbp_file(
+    tmp_path: Path, clip_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One 'wrote' line per RBP file, with the counts of that file only."""
+    hepg2 = clip_dir / "eCLIP_HepG2"
+    paths = [
+        hepg2 / rbp / f"rep{n}_train.parquet" for rbp, n in [("AUH", 1), ("AUH", 2), ("QKI", 1)]
+    ]
+    with caplog.at_level("INFO", logger="src.data.pipeline"):
+        write_site_tables(paths, W, tmp_path / "sites", tmp_path / "x.parquet", drop_columns=DROP)
+    assert [m for m in caplog.messages if m.startswith("wrote")] == [
+        f"wrote AUH/train.parquet: {2 * COUNTS['final sites']} sites from 2 files",
+        f"wrote QKI/train.parquet: {COUNTS['final sites']} sites from 1 files",
+    ]
 
 
 def test_missing_values_cannot_be_written(train_paths: list[Path]) -> None:

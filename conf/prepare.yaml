@@ -1,0 +1,41 @@
+# Task: make data. Builds the RNA sequence set of data.split for one data.length from the
+# rbpkit split files. Writes one <RBP>/<split>.parquet per RBP in paths.rbp_sequences_dir
+# and the run's records (summary, excluded sites, sources, config; the log for command-line
+# runs) in paths.sequence_report_dir.
+#   python scripts/prepare_sequences.py [overrides]     notebooks: load_config("prepare")
+defaults:
+  - paths: default   # storage layout, shared by all tasks
+  - data: default    # dataset definition, shared by all tasks
+  - _self_
+
+preprocessing:
+  # Gene-level columns not needed for sequences, dropped after loading (step 2)
+  drop_columns:
+    - utr3_coordinates
+    - utr5_coordinates
+    - exon_coordinates
+    - intron_coordinates
+    - full_coordinates
+
+  # validate and overwrite must be booleans. On the command line only true/false are: no, off,
+  # yes or 'false' arrive as text and are refused. In YAML files yes/no/on/off are booleans.
+  validate: true      # run every step's checks on every file; the dataset is always validated
+  overwrite: false    # true: replace the whole split of this length (every <RBP>/<split>.parquet and the report)
+  files: null         # null = all discovered files of data.split, or a list of selectors
+  max_files: null     # null = all selected files; N >= 1 = only the first N (quick tests)
+
+  # Integration test subset: several proteins, both cell lines, replicates 1 and 2.
+  # Use it with: preprocessing.files='${preprocessing.integration_files}'
+  integration_files:
+    - {cell_line: HepG2, rbp: AUH, replicate: 1}
+    - {cell_line: HepG2, rbp: AUH, replicate: 2}
+    - {cell_line: HepG2, rbp: QKI, replicate: 1}
+    - {cell_line: K562, rbp: AUH, replicate: 2}
+    - {cell_line: K562, rbp: HNRNPU, replicate: 1}
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}
+  sweep:
+    dir: outputs/${hydra.job.name}/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S}
+    subdir: ${hydra.job.num}   # each subfolder records its overrides in .hydra/overrides.yaml
