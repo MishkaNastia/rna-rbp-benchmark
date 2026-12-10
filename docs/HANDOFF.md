@@ -58,6 +58,16 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-10 19:32 · Issue
+- **Q:** "push it"
+- **A:** The push was refused: this node has no GitHub credentials for writing. `git push origin aganshof/sequence-sets-verify` ended in `could not read Username for 'https://github.com'` (it tried `gnome-ssh-askpass` with no display). Fetching works because the repository is public and reads need no login.
+  - `~/.ssh/` holds only `id_ed25519_ubelix_internal` (an internal UBELIX key, not registered with GitHub); `ssh -T git@github.com` gives `Permission denied (publickey)`; no `credential.helper` is set, globally or locally.
+  - The branch was pushed before (origin has it at `a4f5082`), so the credentials exist somewhere else, not on this node in a non-interactive shell.
+  - For the user to run in their own terminal, where git can prompt: `cd /storage/research/dbmr_luisierlab/temp/aganshof/rna-rbp-benchmark && git push origin aganshof/sequence-sets-verify` (username + a personal access token as the password). Or set up SSH: `ssh-keygen -t ed25519 -C "ubelix"`, add the `.pub` to GitHub, then `git remote set-url origin git@github.com:MishkaNastia/rna-rbp-benchmark.git`. Offered to do the SSH setup; not done, since adding the key needs their GitHub account.
+- **Ready to push:** 6 local commits on `aganshof/sequence-sets-verify` (`40cb43c` paths, `3aa1c7c` the misaac merge and its 3 commits, `12a86b5` and this entry). Pushing this branch also brings misaac's 3 commits onto its remote; `main` stays untouched.
+- **Ran:** `pytest` 352 passed, 12 deselected. `ruff check`/`ruff format --check` excluding `scripts/misaac/`, their test and `CORAL_failure.md`: clean (54 files). With them: the 15 inherited errors, unchanged. `git push` (failed, nothing sent), `ls ~/.ssh`, `git config --get-all credential.helper`, `ssh -T git@github.com`.
+- **Not done:** did not create an SSH key, store a token, or change the remote URL. Why: credentials are the user's to set up, and each of those is hard to undo quietly. Did not fix the 15 ruff errors in the merged files (see 19:10).
+
 ### 2026-12-10 19:30 · Question
 - **Q:** "what was merged"
 - **A:** Listed the 16 files of `3aa1c7c` (+2,258 lines, nothing deleted, nothing of ours changed except the log). Three groups:
