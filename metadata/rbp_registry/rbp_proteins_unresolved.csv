@@ -1,0 +1,16 @@
+rbp_label,gene_symbol,manifest_alias,source_manifests,genome_builds,clip_protocols,cell_lines,failure_reason
+TBRG4,FASTKD4,yes,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562,"Expected one human UniProtKB entry for FASTKD4 after no reviewed match, found 0. Resolve this identity manually before embedding."
+CPSF160,CPSF1,yes,hg19_iCLIP.yaml; hg38_iCLIP.yaml,hg19; hg38,iCLIP,HeLa,Sequence length 1443 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+DHX30,DHX30,no,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562,Sequence length 1194 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+DROSHA,DROSHA,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1374 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+FAM120A,FAM120A,no,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562,Sequence length 1118 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+GEMIN5,GEMIN5,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1508 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+PRPF8,PRPF8,no,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562,Sequence length 2335 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+PUM2,PUM2,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1066 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+RBM27,RBM27,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1060 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+SF3B1,SF3B1,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1304 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+SLTM,SLTM,no,hg19_eCLIP_HepG2.yaml; hg19_eCLIP_K562.yaml; hg38_eCLIP_HepG2.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,HepG2; K562,Sequence length 1034 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+SUGP2,SUGP2,no,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2,Sequence length 1082 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+TNRC6A,TNRC6A,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1962 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+UPF1,UPF1,no,hg19_eCLIP_K562.yaml; hg38_eCLIP_K562.yaml,hg19; hg38,eCLIP,K562,Sequence length 1129 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.
+XPO5,XPO5,no,hg19_eCLIP_HepG2.yaml; hg38_eCLIP_HepG2.yaml,hg19; hg38,eCLIP,HepG2,Sequence length 1204 exceeds the ESM-2 maximum of 1022 residues; excluded before embedding.

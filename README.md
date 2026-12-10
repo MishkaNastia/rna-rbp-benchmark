@@ -74,6 +74,15 @@ conda env create -f environment.yml
 conda activate rna-rbp-benchmark
 ```
 
+## Published CORAL inference
+
+The benchmark can be evaluated with the authors' released CORAL model, including
+the all-head RNA-attention profiles used for eCLIP-site localization.  The
+model binaries are deliberately not committed here: clone the CORAL source and
+download its published checkpoint and encoder weights separately.  See
+[docs/CORAL_INFERENCE.md](docs/CORAL_INFERENCE.md) for the exact components,
+setup, input requirements, and commands.
+
 ## Sequence preparation
 
 Turns the rbpkit files of one split (`data.split`) of both eCLIP cell lines into one site
