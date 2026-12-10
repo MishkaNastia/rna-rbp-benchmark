@@ -27,6 +27,8 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Open questions
 
+- (2026-12-10 18:40) CORAL protein encoder: the checkpoint was trained with `fredzzp/esm2_t30_150M_UR50D` (its `config.json`), but inference (`predict.py`, the colleague's run) loads `facebook/esm2_t30_150M_UR50D`. Are the weights identical?
+- (2026-12-10 18:36) CORAL from the user's clone (`paths.models.coral.repo`): how to score the eCLIP windows? (a) Add a task here (`conf/predict.yaml`, a function in `src/models/`, `scripts/predict.py`) that imports the clone's `coral` package and writes to `paths.prediction_dir`; (b) convert windows to CORAL's pairs CSV and run the clone's `scripts/predict.py` (no protein cache, slow, no resume); (c) keep using the colleague's results. The colleague's `model.py`/`inference.py`/`data.py` differ from upstream, so (a) has to check what those changes do first.
 - (found 2026-12-03 18:09) `<root>/sequences/` is empty, last modified 17:53; at 17:35 it still held `L101/train` (18,740,250 sites, job 24227220). Was it removed on purpose? If not, it has to be rebuilt (about 1.5 h): the old set was the training split of replicates 1 and 2, so `sbatch scripts/slurm/prepare_sequences.sbatch data.length=101 data.split=train 'data.replicates=[1,2]'` (the defaults now give the rep-1 test split). A rebuild now writes the per-RBP layout (`L101/<RBP>/train.parquet` + `reports/L101/train/`, see 19:28).
 - Notebooks are now untracked (2026-12-02), but `README.md` (lines 75, 136) and `docs/DATA.md` (line 68) still name `notebooks/sequence_pipeline.ipynb`, `sequence_analysis.ipynb` and `train_file_exploration.ipynb`, which a fresh clone will not have. Leave as is, reword them as local notebooks, or force-add selected notebooks (`git add -f`)?
 - Step 8 asked for "all 21 agreed columns"; steps 4-7 define 19 (`src/data/schema.py`: 13 after exploding + `label` + `cell_line`, `replicate`, `split` + `site_id`, `seq_id`). Which 2 columns are missing, if any?
@@ -54,6 +56,261 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 - (found 2026-12-04 20:11) The coordinate and value rules (`src/verify/values.py`) run only in the separate `verify` task, not inside every `prepare` run (the third proposal of 19:27). Copy them into the pipeline's checks as well (they would then be pipeline code, no longer independent), or keep them separate?
 
 ## Log
+
+### 2026-12-10 18:56 · Question
+- **Q:** "is there a way to only run the DNABERT part first and save the embeddings then do preprocessing on those embeddings then continue into the pipeline"
+- **A:** Yes. CORAL's RNA tower never sees the protein, so it can run alone (`Models/Coral/src/coral/model.py`, `Coral.forward` l. 553-582): `rna_encoder` gives per-token states, the protein tower gives its own, and only then do `cross_encoder` (2 cross-attention layers), `pooler` (masked mean, LayerNorm per modality, concat, dense, tanh) and `cls.seq_relationship` (2 logits) combine them. Stage 1 = load CORAL, keep `bert.rna_encoder`, save token states + attention mask per window. Stage 2 = load those with the cached protein states, run cross-encoder, pooler and head. The colleague already does this on the protein side (`coral_finetuned_esm2_states.pt`; `CORAL_failure.md` §1.2 measured cached vs fresh at max |Δlogit| 1.9e-6).
+- **Three catches given:**
+  1. Stage 1 must use CORAL's fine-tuned DNABERT, not the stock `DNABERT-2-117M`: 102 of the adapter's 598 tensors are LoRA weights inside `rna_encoder` (`word_embeddings`, `Wqkv`, `gated_layers`, `wo`, ...).
+  2. Save per-token states and the mask, not one pooled vector: the cross-attention needs every token.
+  3. Storage (measured with CORAL's tokenizer on 1,800 real windows per length, 768 dims, float32, all 1.17 M test windows): L101 22 tokens/window = 80 GB; L201 42 = 149 GB; L401 80 = 287 GB; L801 156 = 562 GB; L1001 195 = 701 GB. float16 halves these. `/storage` has 21 TB free, scratch 15 TB, so one or two lengths fit, not all five.
+- **Also said:** worth it to reuse one DNABERT pass across several downstream experiments; not worth 150 GB for a single scoring run. Preprocessing the embeddings (normalising, reducing, pooling) changes what the cross-attention layers were trained on, so scores stop being comparable with the colleague's: measure against the unmodified path first.
+- **Ran:** read `model.py` (`Coral`, `CoralPretraining`, `BertPooler`, `CrossModalityEncoder`), `adapter_config.json` and the adapter's tensor names (`safe_open`), `CORAL_failure.md` §4.3; tokenised 1,800 windows per length with the clone's tokenizer; `df -h`.
+- **Not done:** no code written, nothing submitted. Why: waiting for the user to pick a length.
+- **Issue:** the first attempt at this entry was cut off by a safety classifier mid-tool-call, so it was written on the next turn (19:0x) instead of at 18:56.
+
+### 2026-12-10 18:50 · Change
+- **Q:** "I want it to be separated more like this:" a `conf/paths/default.yaml` with `# Root directory`, then `# ====` blocks `DATA` (`clip_dir`, `sequences_dir`, `protein_data_dir`) and `EMBEDDINGS` (the paste ended there).
+- **A:** Rewrote `conf/paths/default.yaml` in that style: Root directory, then DATA, EMBEDDINGS, MODELS, OUTPUTS, HYDRA, each under a 30-character `# ====` header. Only the grouping and comments changed: all 12 storage paths resolve exactly as before, and the key names are unchanged.
+- **Changes:** `conf/paths/default.yaml` (changed). Sections:
+  - DATA: `clip_dir`, `sequences_dir`, `rbp_sequences_dir`, `sequence_report_dir`, `protein_data_dir`.
+  - EMBEDDINGS: `protein_embedding_dir`, `hf_cache_dir`.
+  - MODELS: `models.coral.{repo,checkpoint}`.
+  - OUTPUTS: `prediction_dir`, `results_dir`, `checkpoint_dir`.
+  - HYDRA: `output_dir`.
+- **Choices:**
+  - The sections after EMBEDDINGS (MODELS, OUTPUTS, HYDRA) were not in the paste. They follow its style.
+  - `rbp_sequences_dir` and `sequence_report_dir` go in DATA right after `sequences_dir`, because they are its subfolders. Alternative: an OUTPUTS entry.
+  - Inline comments dropped to match the paste. These were the folder-layout notes, e.g. `<RBP>/<split>.parquet`, the read-only/output split, the CORAL commit and Zenodo note, and the `RNA_BENCHMARK_ROOT` hint. The layouts are still described in `docs/DATA.md` and in the 18:36/18:44 entries. Can be restored on request.
+- **Ran:**
+  - Resolved the old and the new `paths` with the same `data` settings: same 12 keys, same values.
+  - `pixi run pytest`: 348 passed, 12 deselected. `ruff check .`: clean.
+- **Not done:** `CLAUDE.md` unchanged. It still describes the paths as inputs and outputs, which is still true of the keys. Not committed.
+
+### 2026-12-10 18:44 · Change
+- **Q:** "I want instead in paths to have something like this for models: `models: coral: repo: Models/Coral, checkpoint: checkpoints/coral/model.pt`"
+- **A:** `conf/paths/default.yaml` now has a `models:` block instead of `model_dir`. Code reads `cfg.paths.models.coral.repo` (`<root>/Models/Coral`) and `cfg.paths.models.coral.checkpoint` (`<root>/Models/Coral/checkpoints/coral-epoch-9`). Both folders exist.
+- **Changes:**
+  - `conf/paths/default.yaml` (changed): `model_dir` removed; `models.coral.repo` and `models.coral.checkpoint` added in their own "Models" section after the inputs. Why: the user's layout.
+  - `tests/test_config.py` (changed): the default-path test asserts the two CORAL paths instead of `model_dir`. `test_root_from_env` now walks nested groups through a new helper `storage_paths` and asserts `models.coral.checkpoint` is among them. Why: it looped over the top-level keys of `cfg.paths` and called `Path()` on each value, which fails on the nested `models` block.
+  - `CLAUDE.md` (changed): the input list names `models.<model>.{repo,checkpoint}` instead of `model_dir`.
+- **Choices:**
+  - Values written as `${paths.root}/Models/Coral`, not the relative `Models/Coral` of the example. Why: every other storage path resolves to an absolute path under `paths.root` (`RNA_BENCHMARK_ROOT`), and `test_root_from_env` checks this. Code can use the value directly, without joining it to the root.
+  - Checkpoint set to the real weights, `Models/Coral/checkpoints/coral-epoch-9`, not `checkpoints/coral/model.pt`. Why: that file does not exist (`<root>/checkpoints/` does not exist at all), and CORAL's pretrained weights are a LoRA adapter folder (`adapter_model.safetensors` + `adapter_config.json`, loaded with `PeftModel.from_pretrained`), not a single `model.pt`. The checkpoint is written relative to `${paths.models.coral.repo}`, so moving the clone means editing one line.
+  - Lowercase key `coral`, as in the example.
+- **Ran:** `pixi run pytest`: 348 passed, 12 deselected (same deselection as before: real-data tests). `ruff check .` and `ruff format --check tests/test_config.py`: clean. Resolved `paths.models.coral.*` from the `prepare` and `verify` configs: both folders exist.
+- **Not done:** no `conf/models/` folder or model settings file (undone at 18:40). Not committed. The IDE (Pylance) warns that `omegaconf` cannot be resolved in `tests/test_config.py`, because it is not using the pixi interpreter (`src/config.py` imports the same package); the tests run fine with pixi.
+
+### 2026-12-10 18:40 · Change
+- **Q:** "I want to have a separate folder for Models in config and save a yaml file called CORAL.yaml"; then, during the turn: "ah no actually no i dont like that". Asked which part; the user chose "Undo all of it".
+- **A:** Built the model config, then removed all of it. The repo is back to the state of 18:36: only `paths.model_dir` (with its first comment), its assertion in `tests/test_config.py` and `model_dir` in the CLAUDE.md input list remain.
+- **Changes:** none left (net). Made and then undone:
+  - `conf/models/CORAL.yaml` (new, then deleted with `conf/models/`). It held `# @package model` (read as `cfg.model`), `name`, `repo_dir`/`checkpoint`/`rna_encoder` derived from `${paths.model_dir}/Coral`, `protein_encoder: facebook/esm2_t30_150M_UR50D`, and `inference:` `batch_size 4`, `max_rna_length 6000`, `max_protein_length 1250` (tokens), `precision float32`, `seed 42`. These were the defaults of the clone's `scripts/predict.py` and `src/coral/paths.py`.
+  - `tests/test_config.py`: `test_coral_model_config_composes` added, then removed.
+  - `CLAUDE.md`: a rule for `conf/models/<MODEL>.yaml` added, then removed.
+  - `conf/paths/default.yaml`: `model_dir` comment changed to point at `conf/models/`, then restored.
+- **Choices (dropped with the undo):** folder `conf/models/` (lowercase, to match `src/models/` and the `conf/<group>/` + `src/<group>/` rule), not `conf/Models/` as written; `# @package model`; locations derived from `paths.model_dir`, not new keys in `conf/paths/default.yaml`. Which of these the user disliked is not known, because they chose "Undo all" over the narrower options.
+- **Ran:** before the undo, `pytest tests/test_config.py` 8 passed, ruff clean, and `+models=CORAL` resolved to existing folders. After the undo, `pytest tests/test_config.py` 7 passed, ruff clean.
+- **Noted while reading:** the checkpoint's `config.json` names the protein encoder `fredzzp/esm2_t30_150M_UR50D` (training), while `predict.py` and the colleague's eCLIP run use `facebook/esm2_t30_150M_UR50D`. Not checked whether these are the same weights.
+- **Not done:** no new model config. Waiting for the user to say how they want it.
+
+### 2026-12-10 18:36 · Change
+- **Q:** "the coral model is found in /storage/research/dbmr_luisierlab/projects/rna_benchmark/Models/Coral"
+- **A:** Registered the folder as the repo's model location: `paths.model_dir` = `${paths.root}/Models`, so CORAL is `${paths.model_dir}/Coral`. What is there:
+  - Upstream clone `github.com/MarioCatalano99/Coral`, commit 2ad656c, untracked `jobs/` (2 sbatch files) and `predictions.csv`.
+  - Weights `checkpoints/coral-epoch-9/adapter_model.safetensors` (LoRA adapter, 202 MB), sha256 `95ca515b…082db`. Byte-identical to the colleague's copy (`temp/misaac/code/CS-433-RNA-LM/coral`) and to the Zenodo v3 hash in `CORAL_failure.md` §1.2, so scores from this clone are comparable with the eCLIP scores already made.
+  - `DNABERT-2-117M/` (RNA encoder, 447 MB), `data/datasets/` (CORAL's own splits), `data/rbd/`. Env `~/.conda/envs/coral` exists.
+  - Code: `scripts/predict.py` (pairs CSV) and `predict_all_vs_all.py`. Still no protein cache or window scripts (see 18:15).
+  - Job 24830028 (sample pairs) COMPLETED; its 3-row `predictions.csv` looks sane (1VBX positive at 0.965). Job 24830362 (fold 1596 val, gpu) still PENDING `QOSGrpGRES`.
+- **Changes:**
+  - `conf/paths/default.yaml` (changed): added `model_dir` under inputs. Why: CLAUDE.md puts every storage path in this file; nothing in the repo knew where the models are.
+  - `tests/test_config.py` (changed): asserts the default `model_dir`. Why: same check as the other paths.
+  - `CLAUDE.md` (changed): `model_dir` added to the list of input paths. Why: keep the list current.
+- **Choices:** one generic `model_dir` (the `Models/` folder), not a `coral_dir` key. Why: more models will go into `Models/`, and a later `conf/model/coral.yaml` can point at `${paths.model_dir}/Coral`. Placed with the inputs (read only), as the clone is upstream code, not output of this repo.
+- **Ran:** `pixi run pytest tests/test_config.py`: 7 passed. `ruff check`/`ruff format --check` on the test: clean. `load_config("prepare").paths.model_dir` resolves to `<root>/Models` and `Coral/` exists. `sha256sum` of both checkpoints; `sacct`/`squeue` for the two jobs.
+- **Not done:** CORAL inference was not ported into this repo or the clone, and nothing was submitted or changed in `Models/Coral`. Why: the next step (score the eCLIP windows from this clone, with a protein cache and a window script, or use `predict.py` on a pairs CSV) is still the user's choice; added to Open questions. Not committed.
+
+### 2026-12-10 18:15 · Question
+- **Q:** "can you identify how to run jobs on CORAL like run inference exactly"
+- **A:** There are two copies of CORAL.
+  - **Colleague's working copy:** `temp/misaac/code/CS-433-RNA-LM/coral` (user `im26w275`). It is not a git repo. It has local changes to `src/coral/{model,inference,data}.py` and 7 extra scripts, and it is the copy that scored our eCLIP windows. Steps, run from the workspace root `temp/misaac/code/CS-433-RNA-LM`, because the jobs find `coral/` and `.conda/envs/coral` through `SLURM_SUBMIT_DIR`:
+    1. `sbatch coral/jobs/cache_all_rbp_finetuned_esm2.sbatch`: LoRA-merged ESM-2 token states for 111 RBPs, written to `<root>/CORAL/protein_embedding/coral_finetuned_esm2_states.pt` (already exists).
+    2. `sbatch --export=ALL,WINDOW_LENGTH=201 coral/jobs/coral_eclip_attention_profiles.sbatch`: array 0-97%3, one RBP per task, rtx4090, `scripts/predict_window_attention_profiles.py --batch-size 4 --rows-per-shard 512` on `<root>/sequences/L<L>/<RBP>/test.parquet`, output in `<root>/CORAL/results/eclip_l<L>_test_attention_profiles/<RBP>/part-*.parquet` + `complete.json`. `coral/jobs/submit_attention_length_chain.sh` chains L1001, L801, L401 and L101 with `afterok`.
+    3. `sbatch coral/jobs/coral_eclip_classification_metrics.sbatch` (CPU, L201) or `sbatch --array=0-4 coral/jobs/coral_eclip_length_classification_metrics.sbatch` (all five lengths).
+    - Their `scripts/submit_to_ubelix.sh` only syncs from a laptop and then calls `sbatch`; on UBELIX call `sbatch` directly.
+  - **Catches when rerunning the colleague's jobs as they are:**
+    - The output and log paths are hard-coded to the colleague's folders. All 98 RBPs already have `complete.json` at all five lengths, so a rerun only prints "already complete; skipping".
+    - The user has write access to the colleague's files through ACLs, so a mistake could overwrite their results.
+    - The jobs need exactly 98 RBP folders and the `test` split.
+    - The attention profiles take 30 GB for L201 alone.
+  - **The user's own clone:** `<root>/Models/Coral` (upstream GitHub, commit 2ad656c, env `~/.conda/envs/coral`). It only has `predict.py` for a pairs CSV (`RNA_id,Protein_id,RNA_seqs,Prot_seqs`), without a protein cache or the window scripts. Copying the scripts alone would not work, because the colleague's `model.py` also differs.
+  - **The user's GPU job 24830362 is pending with `QOSGrpGRES`:** the GPUs of the shared `job_gratis` pool are all in use. Gave the faster route (`--qos=job_gpu_preemptable --partition=gpu-invest`, where the colleague's jobs ran) and its risk: `predict.py` writes only at the end and does not resume after preemption.
+- **Ran:**
+  - Read `CORAL_failure.md` §2, the colleague's `jobs/*.sbatch`, `scripts/submit_to_ubelix.sh`, the argparse of `predict_window_attention_profiles.py`, the README inference sections, and the user's two sbatch files in `Models/Coral/jobs/`.
+  - Access checks (`test -r/-w/-x`): all colleague paths are readable and writable.
+  - `diff` of the two copies: 7 scripts and 5 modules only in the colleague's; `model.py`, `inference.py` and `data.py` differ.
+  - `sacct`: user jobs 24830028 (sample pairs, epyc2, COMPLETED, 2 min 56 s) and 24830362 (fold 1596 val, gpu, PENDING `QOSGrpGRES`). Colleague's L101 array 24784144 ran on `gpu-invest` with `job_gpu_preemptable`, 28 s to 2 min 48 s per RBP, 11:50 to 12:41 overall.
+  - `sacctmgr show qos`: `job_gratis` group limits rtx4090=16, gpu=23; `job_gpu_preemptable` per-user rtx4090=4, gpu=31.
+  - `scontrol show partition`: `gpu` does not allow `job_gpu_preemptable`; `gpu-invest` does.
+- **Not done:** nothing submitted, cancelled or changed outside this log. Why: CLAUDE.md, submit only when asked. Did not port CORAL into this repo or the user's clone; offered it as a next step.
+
+### 2026-12-10 17:27 · Question
+- **Q:** "where did you find the eCLIP parquet files to run"
+- **A:** The user gave the location: at 2026-12-01 10:53 they asked to explore `/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2`, and at 11:47 they gave `/storage/research/dbmr_luisierlab/projects/rna_benchmark` as the data root. That root became `paths.root` (`RNA_BENCHMARK_ROOT`) and the inputs became `paths.clip_dir: ${paths.root}/clip_processed` in `conf/paths/default.yaml`. `src/data/discover.py` lists `<clip_dir>/<data.protocol>_<cell_line>/<RBP>/rep<N>_<split>.parquet` and keeps only the datasets, replicates and split set in `conf/data/default.yaml` (eCLIP; HepG2 and K562; rep 1; split test). The files were not made in this repo. A lab member produced them with rbpkit 0.1.0 on 2026-11-28 (folders owned by `im26w275`; code in `temp/misaac/code/rbpkit`, results recorded as `temp/misaac/results/rbpkit_hg38_eclip_usable_rigorous_no_gc/`). They used ENCODE crosslink-count GFFs from `group/genomics/CLIP_for_raphaelle/hg38/`, GRCh38.p14 and GENCODE v44 (see `docs/DATA.md`, "Provenance").
+- **Ran:** read `conf/paths/default.yaml`, `conf/data/default.yaml`, `docs/DATA.md`, the 2026-12-01 log entries and the top of `src/data/discover.py`; `ls -la` of `<root>/clip_processed/` (`eCLIP_HepG2`, `eCLIP_K562` and `iCLIP`, owned by `im26w275`, dated 28 to 29 Nov).
+
+### 2026-12-10 00:21 · Question
+- **Q:** "can you look in the test.oparqrt saved as I see only 1 labels can you make sure that is not true"
+- **A:** Not true: every saved file has both labels, exactly half each. The rows are ordered, so the top of a file shows only 1s.
+  - All 490 RBP files (98 RBPs x L101, L201, L401, L801, L1001): labels only 0 or 1, positives = negatives in every length (585,012 each at L101/201/401, 585,011 at L801, 585,010 at L1001). No file lacks negatives or positives, and `label` = `is_crosslinked` on every row.
+  - Why the order: rbpkit stores each gene twice in a split file, one row with its crosslinked sites (all True) and one with its matched control sites (all False), all positive rows first. HepG2 QKI rep1 test: 896 all-True rows (0-895), then 896 all-False rows (896-1791) for the same 896 genes, plus 532 rows without sites. The pipeline keeps the source order, so the 10,630 HepG2 rows of `L201/QKI/test.parquet` have the source's label sequence exactly: 5,315 ones, then 5,315 zeros.
+  - An RBP file with several source files (one row group each) repeats the pattern per file: positives, negatives, positives, negatives. For example, the negatives of AGGF1 start at row 3,334 and those of QKI at 5,315.
+  - Consequence: shuffle when training or taking a sample (`df.sample(...)`, a shuffling data loader); `df.head()` shows only positives.
+- **Ran:** label counts of all 490 files (pyarrow, `label` and `is_crosslinked` only); the exploded `is_crosslinked` of the source `eCLIP_HepG2/QKI/rep1_test.parquet` compared with the output's label order.
+- **Dropped:** a first source comparison that counted the 532 rows without sites as positives (an empty list exploded to NaN, and NaN cast to bool is True); redone without them.
+- **Not done:** no change to the row order: the source order keeps the files easy to compare with rbpkit (the `rebuild` check). Shuffling belongs in the training loader. Offered to change it if wanted.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-10 00:17 · Question
+- **Q:** "where is the code that reads the label after explosion"
+- **A:** Explained the path of the label through the pipeline:
+  - Step 5 label: `src/data/labels.py:8` `add_binary_label(sites)`, called at `src/data/pipeline.py:142` on `exploded.sites`, right after Step 4 `explode_windows` (`pipeline.py:137`). It reads the boolean column `is_crosslinked`, refuses a non-boolean or missing value, and adds `label` = `is_crosslinked` as int64 (True → 1, False → 0), keeping `is_crosslinked`.
+  - Where `is_crosslinked` comes from: it is one of the per-site list columns of the rbpkit gene table (`SITE_LIST_COLS`, `src/data/sites.py:16-25`). These are exploded together with `seq` and `clip_index` (`WINDOW_LIST_COLS`, `src/data/windows.py:24`), so each site row keeps its own value.
+  - Check of the step: `check_labels` (`src/data/checks.py:267`): label is int64, only 0/1, 1 exactly where `is_crosslinked`, `is_crosslinked` kept. The counts go to `summary.csv` (`pipeline.py:159-160`).
+  - Independent re-check: `src/verify/values.py` rule "label = 1 if is_crosslinked else 0".
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-10 00:07 · Job
+- **Q:** (no new question) Result of the four prepare jobs of 00:04.
+- **A:** All four COMPLETED, exit 0, 7 min 26 s each, MaxRSS 1.2 to 1.35 GB (logged peak 1.9 to 2.1 GB per file). In every log: 20/20 validation PASS, no FAIL/Error/Traceback, a `done=` line. Each set has 98 RBP folders, no staging folder left, and a full report (`summary.csv`, `excluded.parquet`, `sources.csv`, `prepare_sequences.log`, `config.yaml`) in `<root>/sequences/reports/L<L>/test/`.
+
+  | job | L | sites | positives | removed (gene shorter than L) | size |
+  |---|---|---|---|---|---|
+  | 24766293 | 101 | 1,170,024 | 585,012 | 0 | 228 MB |
+  | 24766294 | 401 | 1,170,024 | 585,012 | 0 | 368 MB |
+  | 24766295 | 801 | 1,170,022 | 585,011 | 2 (ENSG00000244289.1: 1 positive, 1 negative) | 548 MB |
+  | 24766296 | 1001 | 1,170,020 | 585,010 | 4 (ENSG00000244289.1, ENSG00000233602.1: 2 positives, 2 negatives) | 637 MB |
+
+  - The removed sites are listed in each set's `excluded.parquet`.
+  - With L201 (2026-12-04), five test sets now exist: L101, L201, L401, L801, L1001. Sizes are within 10% of the 19:24 estimates (0.24 / 0.39 / 0.57 / 0.66 GB).
+  - The independent check (`verify_sequences.sbatch`) was not run on the four new sets: the user submitted prepare only.
+- **Ran:** `sacct`; grep of the four logs; `ls`/`du` of the outputs; `summary.csv` and `excluded.parquet` of all five sets.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-10 00:04 · Job
+- **Q:** "did it finish" (the four prepare jobs the user submitted from their own terminal).
+- **A:** Not yet at 00:03; all four were running with no error. The user submitted them at 2026-12-09 23:59:10 (16G, 4 h, 1 CPU; started 23:59:14 on bnode067/068):
+  - 24766293 = L101, 24766294 = L401, 24766295 = L801, 24766296 = L1001;
+  - all `data.split=test`, replicate 1, both cell lines.
+  - After 4.5 min: 87 to 88 of 140 files, 56/56 checks on every file, at most 3.3 s and 2.1 GB per file; no FAIL, Error or Traceback line in any log.
+  - Time per file barely depends on L, so each job should take about 7 min, as at L201.
+  - Claude waits for the jobs to leave the queue and then checks their logs and outputs.
+- **Ran:** `squeue --me`, `sacct`, the progress lines of `logs/rrb-prepare-sequences-2476629{3..6}.out`, and `outputs/slurm/.../.hydra/overrides.yaml` to map job ids to lengths. This session's shell works again.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry. The entries of 23:55 to 23:59 were timed while the shell was down. They are corrected to before 23:59:10, when the user submitted: their estimated 00:05 and 00:10 were too late.
+
+### 2026-12-09 23:59 · Question
+- **Q:** "where do I submit"
+- **A:** In a terminal on the UBELIX login node. In VS Code (connected to UBELIX): Terminal → New Terminal opens one there. Then `cd` to the repo and paste the loop of 00:05 (`--mem=16G` or `64G`, `--time=04:00:00`). `sbatch` is a system command, so no pixi activation is needed (the job script activates pixi itself). `squeue --me` then shows four `rrb-prep` jobs.
+- **Ran:** nothing (this session's shell is still broken). The time of this entry is estimated.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-09 23:58 · Issue
+- **Q:** "sumbit the prepare sequences: for L in 101 401 801 1001; do sbatch --time=01:30:00 --cpus-per-task=1 --mem=8G scripts/slurm/prepare_sequences.sbatch data.length=$L data.split=test; done", then "you can put more time to make sure everything finishes".
+- **A:** Not submitted. This session's Bash tool fails every command (exit 1, no output): sandboxed, unsandboxed (`echo ok`), and in a fresh helper agent. No job was sent, so no job ids. The user submits from their own terminal, with `--time=04:00:00` (the sbatch's own default) instead of 1.5 h, as asked:
+  ```bash
+  squeue --me; ls /storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences   # nothing for L101/401/801/1001 yet?
+  for L in 101 401 801 1001; do
+    sbatch --time=04:00:00 --cpus-per-task=1 --mem=8G scripts/slurm/prepare_sequences.sbatch data.length=$L data.split=test
+  done
+  ```
+- **Choices:** 4 h. Why: the user asked for more time, and a user cannot raise a submitted job's limit (`scontrol update` only lowers it), so the limit has to be right at submission. 4 h is the sbatch default, about 8x the estimated 30 min for L1001.
+- **Ran:** `echo ok` / `date` / `squeue` in this session (sandboxed and with the sandbox off): exit 1, no output. A helper agent (general-purpose) with the same task: its `echo ok` also failed, so it stopped before checking or submitting. The time of this entry is estimated.
+- **Not done:** the duplicate check (`squeue`, existing `L101`/`L401`/`L801`/`L1001` folders) and the submission. Restarting Claude Code probably restores the shell.
+- **Q (follow-up):** "maybe more memory ram put to 64 to go as dast as possible"
+- **A (follow-up):** More memory does not make these jobs faster: the pipeline runs on one CPU and needs about 2 GB per file (L201 peak 2.14 GB; the real-data test at L1001 peaked at 2.6 GB in all), so RAM is never the bottleneck. Memory above need only guards against an out-of-memory kill, and a 64G request can make a job wait longer for a node (CLAUDE.md: request close to need). More CPUs would not help either. The four lengths already run in parallel as separate jobs, which is the speed-up available. Recommended 16G (about 6x the peak) with 4 h. The user decides between that and 64G; both commands were given. The shell is still broken (`echo ok`: exit 1), so nothing was submitted.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-09 23:58 · Question
+- **Q:** "but isnt that only after it ran?" (the verify job).
+- **A:** Yes. The check runs on a finished, published set, so it can only flag a bad set; it cannot stop one from being written. What does stop a bad set is the pipeline's own checks, during the run:
+  - 56 per file, and 20 on the whole set in its staging folder;
+  - if any fails, nothing is published and the job fails.
+  - With `--dependency=afterok`, a verify job starts only after its prepare job succeeded. If a prepare job fails, its verify job never starts: it stays pending (reason `DependencyNeverSatisfied`) unless the cluster removes it, and `scancel <id>` removes it.
+  - Use: before training or evaluating on a set, look for `ALL OK` in `logs/rrb-verify-sequences-<id>.out`. On a `FAIL`, don't use the set; fix the cause and rebuild it with `preprocessing.overwrite=true`.
+- **Ran:** nothing; this session's shell still fails every command (the time of this entry is estimated).
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-09 23:55 · Question
+- **Q:** "why are you verfiying sequences" (the verify jobs in the 23:53 plan).
+- **A:** Explained.
+  - The user asked for it on 2026-12-04: the test "that ... makes sure all the columns exist and all the values make sense" (19:27), "yes build it", and "yes" to verifying the L201 set (21:21).
+  - Adding a verify job to each of the four new lengths at 23:53 was Claude's choice, not asked for. The user can keep it or drop it.
+  - Why check independently: the pipeline's own checks share its code and assumptions, so a shared mistake (strand, off-by-one, which end `pos_col` counts from) would pass them. `src/verify` redoes every row from the raw rbpkit files with separate code, compares every window with the genome FASTA (which the pipeline never reads), and checks the coordinate columns nothing else checks.
+  - Result so far: L201 test 996/996 passed, no error found in the pipeline's output; it costs about 3 min and 0.9 GB per set on the free account.
+  - Also gave the prepare-only loop.
+- **Ran:** nothing; this session's shell still fails every command (the time of this entry is estimated).
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-09 23:53 · Decision
+- **Q:** "can you prepare to run on both cell lines replicate 1 but only split test on lengths 101, 401, 801, 1001"
+- **A:** Prepared, not submitted (CLAUDE.md: submit only when asked). Four prepare jobs (one per length), each followed by a verify job that starts only if its prepare job succeeds (`afterok`). Nothing in `conf/` needs to change, because both cell lines, replicate 1 and the test split are already the defaults in `conf/data/default.yaml`:
+  ```bash
+  for L in 101 401 801 1001; do
+    P=$(sbatch --parsable --time=01:30:00 --cpus-per-task=1 --mem=8G scripts/slurm/prepare_sequences.sbatch data.length=$L data.split=test)
+    sbatch --dependency=afterok:$P --time=01:00:00 scripts/slurm/verify_sequences.sbatch data.length=$L data.split=test
+  done
+  ```
+- **Ran:**
+  - `prepare_sequences.py data.length=<L> data.split=test --cfg job --resolve` for each L: eCLIP, cell lines [HepG2, K562], replicates [1], split test, all files, `overwrite: false`; outputs `<root>/sequences/L<L>/` and `<root>/sequences/reports/L<L>/test/`.
+  - `<root>/sequences/` holds only `L201`, so none of the four sets exists and nothing is overwritten.
+  - `squeue --me`: empty. `/storage`: 21 TB free.
+  - L201 test `summary.csv`: 286 s for 140 files, at most 3.45 s and 2.14 GB per file; the largest test file is HepG2 SFPQ (13,226 sites).
+- **Choices:**
+  - `--cpus-per-task=1 --mem=8G` instead of the sbatch's 4 CPUs and 32G. Why: the pipeline is single-threaded (open question on job 24227220). Per-file peak memory comes mostly from the gene-level source data, not the windows (13 k sites x 1001 nt is 13 MB); the real-data test at L=1001 peaked at 2.6 GB in all. CLAUDE.md asks for memory close to need.
+  - `--time=01:30:00` for prepare: L201 took 6 min. If time grows with L, L1001 takes about 30 min, so 1.5 h leaves room; one value keeps the loop simple.
+  - `--time=01:00:00` for verify, up from the sbatch's 30 min: verify took 3 min at L201, and its `rebuild` and `genome` groups grow with L.
+  - Lengths passed as overrides; `conf/data/default.yaml` not edited (it stays `length: 201`).
+  - Disk: about 1.9 GB in all (L101 0.24, L401 ~0.39, L801 ~0.57, L1001 0.66 GB; 401 and 801 interpolated from the 19:24 table).
+- **Found:**
+  - `src/evaluation/__init__.py` and `src/visualization/__init__.py` are deleted in the working tree (`src/` changed 2026-12-09 23:48; not by this session). No file in `src/`, `scripts/` or `tests/` imports them, so the jobs are not affected. Not committed.
+  - At the end of the turn, this session's shell stopped running commands (even `echo` exits 1 with no output), so this entry was written with the editor.
+- **Changes:** `docs/HANDOFF.md` (changed): this entry.
+
+### 2026-12-07 18:15 · Job
+- **Q:** "did the job finish the the seqeunces generated"
+- **A:** Yes, both jobs finished on 2026-12-04 and the set exists and passed every check.
+  - **24529919** (prepare, rep1 test, L=201): COMPLETED, exit 0, 6 min 13 s, MaxRSS 1.6 GB.
+    - 1,170,024 sites (585,012 positives) of 98 RBPs (HepG2 63, K562 77) from 140 source files; 0 sites removed for a gene shorter than 201 nt.
+    - `<root>/sequences/L201/` holds 98 RBP folders, 276 MB. `<root>/sequences/reports/L201/test/` holds `summary.csv`, `excluded.parquet`, `sources.csv`, `prepare_sequences.log` and `config.yaml` (193 kB).
+  - **24529943** (verify, same set; started 21:26 when 24529919 succeeded): COMPLETED, exit 0, 3 min 4 s, MaxRSS 0.9 GB. Log commit `a4f5082`. **ALL OK: 996 checks passed**, no FAIL line, no error in the `.err`.
+    - rebuild 964/964 (130 s): all 1,170,024 rows rebuilt from the sources, identical in all 19 columns.
+    - rbpkit 3/3.
+    - genome 4/4 (27 s): every window = GRCh38.p14; strand + 593,444, − 576,580; 41 windows contain N; none outside a chromosome.
+    - values 25/25 (11 s).
+  - The background waiter for 24529943 was cut off when the session ended; `sacct` and the logs show the result.
+- **Changes:**
+  - `scripts/slurm/verify_sequences.sbatch` (changed): the sizing comment gives the measured 3 min and 0.9 GB instead of the 21:21 estimate. `--mem=16G` and `--time=00:30:00` are kept, so other lengths and splits have room.
+  - `docs/HANDOFF.md` (changed): this entry. Neither change is committed.
+- **Ran:** `sacct -j 24529919,24529943`; read both logs; `du` of the outputs; read `summary.csv`.
+- **Also found:** `aganshof/sequence-sets-verify` now tracks `origin/aganshof/sequence-sets-verify` at `a4f5082`, so the user's push of the 21:26 commit went through.
+
+### 2026-12-04 21:26 · Change
+- **Q:** "can you commit and push"
+- **A:** Committed, not pushed.
+  - Commit `a4f5082` "Per-task configs, per-RBP sequence sets and independent checks", on the new branch `aganshof/sequence-sets-verify` (from `main` at `9b1d2d8`, the same as `origin/main` after `git fetch`).
+  - 44 files: 15 added, 22 changed, 7 deleted. That is the whole working tree since `9b1d2d8`: per-task configs (15:06), inference removed (15:15), per-RBP layout (19:28), review fixes (12-03 21:23, 12-04 19:11), `src/verify` and the tests (20:11), the verify sbatch (21:21), and this log up to 21:21.
+  - Push failed: `fatal: could not read Username for 'https://github.com'`. This node has no GitHub credentials (no credential helper, no `~/.git-credentials`, no `gh`; the only SSH key is the UBELIX-internal one), as on 2026-12-02. The user pushes from a terminal: `git push -u origin aganshof/sequence-sets-verify`.
+- **Choices:**
+  - A branch, not `main`. Why: `origin` is shared (branches `misaac/reproducible-inputs`, `vhohenesche/prott5-embedding`), so the change goes to `main` by a pull request or a merge the user chooses. The branch name follows the collaborators' `<initial><surname>/<topic>` pattern.
+  - One commit for both milestones (layout/configs and independent checks). Why: they share files (README, `pyproject.toml`, `tests/test_config.py`, this log), and `tests/test_config.py` imports `src.verify`, so a first commit without `src/verify` would not pass the tests.
+  - Author: git's automatic identity (`ag26j014@submit01.hpc.unibe.ch`), as in the three earlier commits; no `user.name`/`user.email` set.
+- **Ran:** `pixi run check` before committing: ruff check and format clean; 348 passed, 12 deselected. Diff scanned for credentials: none. `git push` with prompts disabled: failed as above.
+- **Job 24529919 result** (prepare, rep1 test, L=201): COMPLETED, exit 0, 6 min 13 s, MaxRSS 1.6 GB.
+  - 1,170,024 sites of 98 RBPs from 140 files: `<root>/sequences/L201/<RBP>/test.parquet` and `<root>/sequences/reports/L201/test/`.
+  - Every validation line PASS; peak 2.1 GB per file; no FAIL, Error or Traceback in the `.err`.
+  - Its log says `commit=9b1d2d8`, but the code it ran is the `src/`, `conf/` and `scripts/` tree of `a4f5082`: after the job started at 21:19, only `scripts/slurm/verify_sequences.sbatch` and this log changed.
+  - Job 24529943 (verify) was pending, its dependency met.
+- **Changes:** `docs/HANDOFF.md` (changed, not committed): this entry.
 
 ### 2026-12-04 21:21 · Job
 - **Q:** "yes" (to running the independent check on the set of job 24529919 when it finishes).

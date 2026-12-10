@@ -1,21 +1,44 @@
 # @package paths
-# Storage layout. All data, embeddings, predictions and results live under `root`,
-# outside the repo. Off UBELIX, set RNA_BENCHMARK_ROOT to a folder with the same layout.
+
+# Root directory
 root: ${oc.env:RNA_BENCHMARK_ROOT,/storage/research/dbmr_luisierlab/projects/rna_benchmark}
 
-# Inputs (shared with the lab, read only)
-clip_dir: ${paths.root}/clip_processed                  # <dataset>/<RBP>/rep<N>_{train,val,test}.parquet, gtfs/
-protein_embedding_dir: ${paths.root}/protein_embedding  # <model>/embeddings.npz + embedding_metadata.csv
-protein_data_dir: ${paths.protein_embedding_dir}/data   # RBP FASTA and metadata
+# ==============================
+# DATA
+# ==============================
+
+clip_dir: ${paths.root}/clip_processed
+sequences_dir: ${paths.root}/sequences
+rbp_sequences_dir: ${paths.sequences_dir}/L${data.length}
+sequence_report_dir: ${paths.sequences_dir}/reports/L${data.length}/${data.split}
+protein_data_dir: ${paths.protein_embedding_dir}/data
+
+# ==============================
+# EMBEDDINGS
+# ==============================
+
+protein_embedding_dir: ${paths.root}/protein_embedding
 hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
 
-# Outputs of this repo (created on first write)
-sequences_dir: ${paths.root}/sequences                  # RNA sequences prepared from clip_dir
-rbp_sequences_dir: ${paths.sequences_dir}/L${data.length}  # <RBP>/<split>.parquet: sites of one RBP and split
-sequence_report_dir: ${paths.sequences_dir}/reports/L${data.length}/${data.split}  # records of one run: summary.csv, ...
+# ==============================
+# MODELS
+# ==============================
+
+models:
+  coral:
+    repo: ${paths.root}/Models/Coral
+    checkpoint: ${paths.models.coral.repo}/checkpoints/coral-epoch-9
+
+# ==============================
+# OUTPUTS
+# ==============================
+
 prediction_dir: ${paths.root}/predictions
 results_dir: ${paths.root}/results
 checkpoint_dir: ${paths.root}/checkpoints
 
-# Hydra run directory of the current job (logs, resolved config)
+# ==============================
+# HYDRA
+# ==============================
+
 output_dir: ${hydra:runtime.output_dir}

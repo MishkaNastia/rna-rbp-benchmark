@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from omegaconf import DictConfig
 
 from src.config import load_config
 from src.verify.run import GROUPS
@@ -14,6 +15,10 @@ def test_prepare_config_composes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.paths.root == DEFAULT_ROOT
     assert cfg.paths.clip_dir == f"{DEFAULT_ROOT}/clip_processed"
     assert cfg.paths.sequences_dir == f"{DEFAULT_ROOT}/sequences"
+    assert cfg.paths.models.coral.repo == f"{DEFAULT_ROOT}/Models/Coral"
+    assert cfg.paths.models.coral.checkpoint == (
+        f"{DEFAULT_ROOT}/Models/Coral/checkpoints/coral-epoch-9"
+    )
     assert cfg.data.dir == f"{DEFAULT_ROOT}/clip_processed/eCLIP_HepG2"
     assert cfg.paths.rbp_sequences_dir == f"{DEFAULT_ROOT}/sequences/L{cfg.data.length}"
     assert cfg.paths.sequence_report_dir == (
@@ -49,12 +54,27 @@ def test_length_and_split_choose_the_output_folders() -> None:
     assert cfg.paths.sequence_report_dir.endswith("/sequences/reports/L21/val")
 
 
+def storage_paths(paths: DictConfig) -> dict[str, str]:
+    """Every storage path in ``cfg.paths`` by dotted key, nested groups (``models``) included."""
+    found = {}
+    for key in paths:
+        if key in ("root", "output_dir"):
+            continue
+        value = paths[key]
+        if isinstance(value, DictConfig):
+            found.update({f"{key}.{sub}": path for sub, path in storage_paths(value).items()})
+        else:
+            found[key] = value
+    return found
+
+
 def test_root_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("RNA_BENCHMARK_ROOT", str(tmp_path))
     cfg = load_config("prepare")
-    storage_keys = [key for key in cfg.paths if key not in ("root", "output_dir")]
-    for key in storage_keys:
-        assert Path(cfg.paths[key]).is_relative_to(tmp_path), key
+    found = storage_paths(cfg.paths)
+    assert "models.coral.checkpoint" in found
+    for key, path in found.items():
+        assert Path(path).is_relative_to(tmp_path), key
 
 
 def test_override() -> None:
