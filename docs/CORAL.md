@@ -128,3 +128,35 @@ interaction_probability = probabilities[:, 1]
   `encode_proteins` method; here the clone is untouched and the original encoder call stays
   inline. His call `model(rna_batch, {"attention_mask": mask}, output_attentions=True,
   protein_hidden_states=states)` works unchanged. `protein_batch` has no `None` default here.
+
+## 4. Saved protein states (`src/coral_pipeline/proteins.py`)
+
+`load_protein_states(cache_path, fasta_path, rbp, protein_tokenizer)` returns the saved
+encoder states of one RBP from `paths.coral_protein_states`, after checking that they were
+computed from that RBP's sequence in `paths.rbp_fasta`.
+
+| Key | Shape | Content |
+|---|---|---|
+| `last_hidden_state` | `[P, 640]` | states of CORAL's fine-tuned ESM-2, not projected |
+| `input_ids` | `[P]` | token IDs of the FASTA sequence (equal to the saved ones) |
+| `attention_mask` | `[P]` | all ones |
+| `special_tokens_mask` | `[P]` | 1 at `<cls>` and `<eos>` |
+
+```python
+protein = load_protein_states(
+    cfg.paths.coral_protein_states, cfg.paths.rbp_fasta, "QKI", protein_tokenizer
+)
+rows = rna_batch["input_ids"].shape[0]
+predictions, probabilities = model(
+    rna_batch,
+    {"attention_mask": protein["attention_mask"].unsqueeze(0).expand(rows, -1)},
+    protein_hidden_states=protein["last_hidden_state"].unsqueeze(0).expand(rows, -1, -1),
+)
+```
+
+- Refused with `ValueError`: an RBP missing from the FASTA or from the states file, states
+  that are not `[tokens, hidden]`, a FASTA sequence whose sha256 differs from the saved one,
+  saved token IDs that differ from a fresh tokenization.
+- The tensors are on the CPU and unbatched; the caller moves and repeats them.
+- Origin: the FASTA reader is CORAL's `read_fasta`; the checks are those of misaac's
+  `predict_window_attention_profiles.py` (lines 194-219); the sha256 check is ours.

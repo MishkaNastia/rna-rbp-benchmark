@@ -59,6 +59,14 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 16:30 · Change
+- **Q:** "yes go ahead with part 2"
+- **A:** Part 2 done: `load_protein_states` reads one RBP's saved protein states and checks them against the FASTA. Stopped for approval before Part 3 (scoring function, config, script).
+- **Changes:** `src/coral_pipeline/proteins.py` (new): `load_protein_states(cache_path, fasta_path, rbp, protein_tokenizer)`. `tests/test_coral_proteins.py` (new): 8 tests, marker `coral`. `docs/CORAL.md` (changed): new section 4.
+- **Choices:** CORAL's `read_fasta` reused instead of misaac's own reader (same name rule, header up to the first `|`). Extra sha256 check of the sequence (ours; the states file stores `sequence_sha256`). Only the `{"embeddings": ...}` layout is read (misaac also accepts a file without that level; ours has it). Returns CPU, unbatched tensors under CORAL's key names; no `protein_positions` (one line from `special_tokens_mask`, needed only for attention profiles in Part 3). Not kept from misaac here: the "protein has no non-special tokens" check, which belongs with `protein_positions`.
+- **Ran:** CORAL env, login node: `pytest tests/test_coral_proteins.py -m coral`: 8 passed (187 s, of which 160 s library import). All 111 saved proteins pass the hash and token-ID checks against the FASTA; QKI is `[343, 640]`. `ruff check .` passed; pixi `pytest`: 353 passed, 47 deselected.
+- **Not done:** scoring loop, config, script (Part 3); `scripts/misaac/` untouched.
+
 ### 2026-12-11 16:10 · Question
 - **Q:** "yes present the part 2 proposal"
 - **A:** Presented the Part 2 proposal (protein cache reader): one function `load_protein_states(cache_path, fasta_path, rbp, protein_tokenizer)` in a new `src/coral_pipeline/proteins.py`, reusing CORAL's `read_fasta`, repeating misaac's checks (RBP in FASTA and cache, 2-D state, cached token IDs equal a fresh tokenization) plus a sequence sha256 check of ours. Stopped for approval; no code written.
