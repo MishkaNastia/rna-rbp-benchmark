@@ -29,7 +29,7 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 - (found 2026-12-10 20:22) `scripts/misaac/coral/predict_window_attention_profiles.py` is missing the last 24 lines of misaac's original (`CS-433-RNA-LM/coral/scripts/`): the `complete.json` write and `if __name__ == "__main__": main()`. Run as documented, it does nothing. Restore the end from the original?
 - (2026-12-10 18:40) CORAL protein encoder: the checkpoint was trained with `fredzzp/esm2_t30_150M_UR50D` (its `config.json`), but inference (`predict.py`, the colleague's run) loads `facebook/esm2_t30_150M_UR50D`. Are the weights identical?
-- (2026-12-11) CORAL environment: the conda env `coral` has no `pytest`/`hydra-core`/`omegaconf`; the weights tests use a scratch folder on `PYTHONPATH`. Add a `coral` environment to `pixi.toml` (own solve, CORAL's pinned versions), or install the three packages into the conda env?
+- (2026-12-11) CORAL environment: `hydra-core` and `omegaconf` are now installed in the conda env `coral` (pip, 2026-12-11); `pytest` is not, so the weights tests use a scratch folder on `PYTHONPATH`. Install `pytest` too, or add a `coral` environment to `pixi.toml` (own solve, CORAL's pinned versions) so the env is reproducible?
 - (found 2026-12-03 18:09) `<root>/sequences/` is empty, last modified 17:53; at 17:35 it still held `L101/train` (18,740,250 sites, job 24227220). Was it removed on purpose? If not, it has to be rebuilt (about 1.5 h): the old set was the training split of replicates 1 and 2, so `sbatch scripts/slurm/prepare_sequences.sbatch data.length=101 data.split=train 'data.replicates=[1,2]'` (the defaults now give the rep-1 test split). A rebuild now writes the per-RBP layout (`L101/<RBP>/train.parquet` + `reports/L101/train/`, see 19:28).
 - Notebooks are now untracked (2026-12-02), but `README.md` (lines 75, 136) and `docs/DATA.md` (line 68) still name `notebooks/sequence_pipeline.ipynb`, `sequence_analysis.ipynb` and `train_file_exploration.ipynb`, which a fresh clone will not have. Leave as is, reword them as local notebooks, or force-add selected notebooks (`git add -f`)?
 - Step 8 asked for "all 21 agreed columns"; steps 4-7 define 19 (`src/data/schema.py`: 13 after exploding + `label` + `cell_line`, `replicate`, `split` + `site_id`, `seq_id`). Which 2 columns are missing, if any?
@@ -58,6 +58,13 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 - (found 2026-12-04 20:11) The coordinate and value rules (`src/verify/values.py`) run only in the separate `verify` task, not inside every `prepare` run (the third proposal of 19:27). Copy them into the pipeline's checks as well (they would then be pipeline code, no longer independent), or keep them separate?
 
 ## Log
+
+### 2026-12-11 17:45 · Job
+- **Q:** "yes install hydra and cancel the second job"
+- **A:** Installed `hydra-core` 1.3.8 into the conda env `coral` with pip (it brought `omegaconf` 2.3.1 and `antlr4-python3-runtime` 4.9.3; nothing else changed: torch 2.6.0, transformers 4.57.3, peft 0.18.0). Cancelled job 24892224. Job 24892222 (`job_debug`, QKI L201) is still pending (`QOSGrpGRES`) and can now run.
+- **Changes:** none in the repo besides this entry and the open question below.
+- **Ran:** `scripts/predict_coral.py predict.rbp=QKI --cfg job --resolve` in the `coral` env with only the repo on `PYTHONPATH`: resolves. `squeue --me`: only 24892222.
+- **Not done:** `pytest` is still not in the `coral` env; the weights tests keep using the scratch folder.
 
 ### 2026-12-11 17:40 · Change
 - **Q:** "implement how you did while keeping his code on the side in misaac/protein_embedding integrate into the repo keep the orginial as a copy then run tests against to see you correctly cleanly and conciesely without verbose implement it"

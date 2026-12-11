@@ -207,7 +207,7 @@ sbatch --qos=job_debug --time=00:20:00 scripts/slurm/predict_coral.sbatch QKI   
 sbatch scripts/slurm/predict_coral.sbatch PTBP1 data.length=401
 ```
 
-The job activates the conda env `coral`, which must contain `hydra-core` (it does not yet).
+The job activates the conda env `coral`, which must contain `hydra-core` (installed with pip).
 `scripts/predict_coral.py` sets `HF_HOME` to `paths.hf_cache_dir` unless it is already set.
 
 ## 6. Writing the protein states (`save_protein_states` in `src/coral_pipeline/proteins.py`)
