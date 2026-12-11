@@ -59,6 +59,12 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 13:05 · Question
+- **Q:** "make sure the protein ecoder you put in coral is the lora finetuned one like coral"
+- **A:** Yes. `load_model` loads plain ESM-2 first and then merges CORAL's adapter into it (same calls as CORAL's `predict.py`). Checked on the real weights: 182 of the 517 weight tensors shared with plain `facebook/esm2_t30_150M_UR50D` differ from it; on QKI the encoder reproduces the saved fine-tuned states (`paths.coral_protein_states`) to 6.0e-06, while plain ESM-2 is off by 3.3 (mean absolute value of the states: 0.20).
+- **Changes:** `tests/test_coral_model.py` (changed): new test `test_protein_encoder_is_the_lora_finetuned_one` (marker `coral`). Why: keep the check.
+- **Ran:** `pytest tests/test_coral_model.py -m coral` in the CORAL env: 6 passed.
+
 ### 2026-12-11 12:46 · Change
 - **Q:** "I do not want to build an entirely new inference framework from scratch if CORAL already provides much of the required functionality ... subclassing CORAL's existing classes and adapting their forward methods ... Implement only one approved component at a time." The plan was approved; its approval covers Step 2 (model loading) only.
 - **A:** Step 2 done: the original CORAL model loads into two subclasses of ours that change nothing yet, and on the real weights they are identical to the original (same state dict, same outputs).

@@ -122,3 +122,39 @@ def test_same_predictions_as_the_original(models) -> None:
     assert len(found) == len(expected) == 3
     for expected_tensor, found_tensor in zip(expected, found, strict=True):
         assert torch.equal(expected_tensor, found_tensor)
+
+
+@pytest.mark.coral
+def test_protein_encoder_is_the_lora_finetuned_one(models) -> None:
+    """Our protein encoder is CORAL's fine-tuned ESM-2, not the plain pretrained one."""
+    import torch
+    from transformers import AutoTokenizer, EsmModel
+
+    model_cfg, _, ours = models
+    encoder = ours.bert.protein_encoder
+    plain = EsmModel.from_pretrained(model_cfg.protein_encoder).eval()
+
+    # The merged LoRA weights differ from plain ESM-2 in the attention and dense layers.
+    plain_weights = plain.state_dict()
+    changed = [
+        name
+        for name, weight in encoder.state_dict().items()
+        if name in plain_weights
+        and not name.startswith("pooler.")
+        and not torch.equal(weight, plain_weights[name])
+    ]
+    assert any("attention.self.query.weight" in name for name in changed)
+    assert len(changed) > 100
+
+    # On a real protein it reproduces the saved states of the fine-tuned encoder.
+    paths = load_config("coral").paths
+    cached = torch.load(paths.coral_protein_states, map_location="cpu", weights_only=True)
+    cached = cached["embeddings"]["QKI"]
+    input_ids = cached["input_ids"].unsqueeze(0)
+    attention_mask = cached["attention_mask"].unsqueeze(0)
+    with torch.no_grad():
+        found = encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[0]
+        untuned = plain(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[0]
+    assert tuple(found.shape) == tuple(cached["last_hidden_state"].shape)
+    assert (found - cached["last_hidden_state"]).abs().max().item() < 1e-4
+    assert (untuned - cached["last_hidden_state"]).abs().max().item() > 1.0
