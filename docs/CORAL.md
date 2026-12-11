@@ -209,3 +209,18 @@ sbatch scripts/slurm/predict_coral.sbatch PTBP1 data.length=401
 
 The job activates the conda env `coral`, which must contain `hydra-core` (it does not yet).
 `scripts/predict_coral.py` sets `HF_HOME` to `paths.hf_cache_dir` unless it is already set.
+
+## 6. Writing the protein states (`save_protein_states` in `src/coral_pipeline/proteins.py`)
+
+```bash
+python scripts/cache_coral_protein_states.py protein_states.output=<new file>.pt
+```
+
+Encodes every protein of `protein_states.fasta` (default `paths.rbp_fasta`) with CORAL's
+fine-tuned ESM-2 and writes the file layout that `load_protein_states` reads, plus a
+`<output>.json` summary. It is the `main` of the `cache_finetuned_protein_embeddings.py` that
+misaac added to his CORAL copy, with the values from `cfg.protein_states` (`batch_size` 4,
+`max_protein_length` 1250, `seed` 42). The default output is the existing file
+(`paths.coral_protein_states`); an existing file is never overwritten, so name another one.
+The protein sequences themselves come from the task `proteins`
+(`python scripts/prepare_proteins.py`, see `docs/INPUT_REGISTRY.md`).

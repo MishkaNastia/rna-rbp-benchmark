@@ -24,6 +24,15 @@ predict:
   max_rna_tokens: 512
   seed: 42
 
+# Encode the proteins once with the fine-tuned ESM-2 (python scripts/cache_coral_protein_states.py).
+# The default output is the existing file, which is never overwritten: name another one.
+protein_states:
+  fasta: ${paths.rbp_fasta}
+  output: ${paths.coral_protein_states}
+  batch_size: 4
+  max_protein_length: 1250   # residues; CORAL's training limit
+  seed: 42
+
 hydra:
   run:
     dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}

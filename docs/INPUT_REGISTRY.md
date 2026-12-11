@@ -88,3 +88,18 @@ edd1825321addc79fb443405cda535dc63f86e71897d2435259d569379523656  rbp_manifest_a
 5bc9ac416a6beef9fc10c1b30e83cd1b0a80dac9d1baa925eaf5031ee90b8ee6  rbp_proteins_esm2_input_metadata.csv
 b83269a6aac87ba97c7a1051fc05cc2047074e5581d28298021453c826832868  rbp_proteins_unresolved.csv
 ```
+
+## Re-running with the repository task
+
+The scripts in `scripts/misaac/protein_embedding/` are kept as the reference. The same steps
+are the task `proteins` (`conf/proteins.yaml`, `src/proteins/registry.py`), which writes
+byte-identical files (`tests/test_proteins_registry.py` runs both on the same inputs):
+
+```bash
+python scripts/prepare_proteins.py proteins.manifest_dir=<rbpkit>/configs/manifest   # resolve, filter, validate
+python scripts/prepare_proteins.py 'proteins.steps=[filter]'                         # length filter only
+python scripts/prepare_proteins.py 'proteins.steps=[validate]' proteins.registry_dir=metadata/rbp_registry
+```
+
+The files go to `proteins.output_dir` (default `paths.protein_data_dir`). The CORAL protein
+states are written by `python scripts/cache_coral_protein_states.py` (`docs/CORAL.md`).

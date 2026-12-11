@@ -1,0 +1,39 @@
+# Task: the protein sequence of every RBP label (src/proteins/registry.py; docs/INPUT_REGISTRY.md).
+#   python scripts/prepare_proteins.py proteins.manifest_dir=<rbpkit>/configs/manifest
+#   python scripts/prepare_proteins.py 'proteins.steps=[filter]'
+#   python scripts/prepare_proteins.py 'proteins.steps=[validate]' proteins.registry_dir=metadata/rbp_registry
+# Steps: resolve (manifests -> UniProtKB, needs the network), filter (length limit), validate.
+defaults:
+  - paths: default
+  - data: default
+  - _self_
+
+proteins:
+  steps: [resolve, filter, validate]
+  manifest_dir: ???                       # rbpkit configs/manifest (step resolve)
+  all_manifests: true                     # also the hg19 manifests, as in the committed registry
+  output_dir: ${paths.protein_data_dir}   # the FASTA files and tables are written here
+  uniprot_url: https://rest.uniprot.org/uniprotkb/search
+  max_residues: 1022                      # ESM-2 limit; longer proteins are recorded, not truncated
+  registry_dir: ${proteins.output_dir}    # tables checked by step validate
+  # Manifest label -> gene symbol used for the UniProtKB lookup (HGNC previous symbols).
+  aliases:
+    AARS: AARS1
+    CGI99: NUDT21
+    CPSF160: CPSF1
+    HUR: ELAVL1
+    SMB: SNRPB
+    TBRG4: FASTKD4
+    TDP43: TARDBP
+    TROVE2: RO60
+    U2AF65: U2AF2
+  # Step validate: [rows, RBP labels] of each table, as committed in metadata/rbp_registry.
+  expected:
+    rbp_manifest_availability.csv: [360, 126]
+    rbp_proteins_metadata.csv: [125, 125]
+    rbp_proteins_esm2_input_metadata.csv: [111, 111]
+    rbp_proteins_unresolved.csv: [15, 15]
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}
