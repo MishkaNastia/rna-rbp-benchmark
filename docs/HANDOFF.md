@@ -59,6 +59,11 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 13:40 · Question
+- **Q:** "ok continue to next step"
+- **A:** Presented the Step 3 proposal (tokenization) and stopped for approval; nothing implemented. Proposal: reuse CORAL's `tokenize_for_inference` and `CoralDataCollator` unchanged; add one function `rna_offset_mapping(rna_tokenizer, sequences, max_length=None)` in a new `src/coral_pipeline/tokenization.py`, plus tokenizer-only tests.
+- **Ran:** CORAL's tokenization and collator on a two-pair toy example in the CORAL env (tokenizers only) to show ids, masks, padding and offsets: RNA pads with id 3, protein with id 1; `N` becomes `[UNK]` (id 0) with offset (13, 14); `[CLS]`/`[SEP]` have offset (0, 0); the ESM-2 tokenizer is not a fast tokenizer, so it has no offsets (one token per residue anyway).
+
 ### 2026-12-11 13:20 · Question
 - **Q:** "what is the mode provenance function"
 - **A:** `model_provenance(repo, checkpoint)` in `src/coral_pipeline/loading.py` returns two identifiers: the git commit of the CORAL clone and the SHA-256 of `adapter_model.safetensors`. It does not load or change the model; it is meant to be written next to results and saved embeddings so they can be traced to the exact code and weights. Nothing calls it yet.
