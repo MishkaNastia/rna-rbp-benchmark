@@ -22,7 +22,7 @@ from src.coral_pipeline.loading import load_model, model_provenance
 
 m = load_config("coral").model
 model = load_model(m.repo, m.checkpoint, m.rna_encoder, m.protein_encoder, device="cpu")
-model_provenance(m.repo, m.checkpoint)   # {'coral_commit': ..., 'adapter_sha256': ...}
+model_provenance(m.repo, m.checkpoint)  # {'coral_commit': ..., 'adapter_sha256': ...}
 ```
 
 `load_model` runs the calls of CORAL's `scripts/predict.py:55-65`: build `CoralPretraining`
@@ -47,11 +47,15 @@ from coral.data import CoralDataCollator
 
 rna_tokenizer = AutoTokenizer.from_pretrained(m.rna_encoder, trust_remote_code=True)
 protein_tokenizer = AutoTokenizer.from_pretrained(m.protein_encoder)
-examples = {"RNA_seqs": ["ACGTACGGTTAGCNA", "ACGTACGGTTAGCTAGGCTAACGTTAGC"],
-            "Prot_seqs": ["MKV", "MKVLAA"]}
+examples = {
+    "RNA_seqs": ["ACGTACGGTTAGCNA", "ACGTACGGTTAGCTAGGCTAACGTTAGC"],
+    "Prot_seqs": ["MKV", "MKVLAA"],
+}
 tokenized = tokenize_for_inference(examples, rna_tokenizer, protein_tokenizer)
 features = [{k: v[i] for k, v in tokenized.items()} for i in range(2)]
-batch = CoralDataCollator(rna_tokenizer=rna_tokenizer, protein_tokenizer=protein_tokenizer)(features)
+batch = CoralDataCollator(rna_tokenizer=rna_tokenizer, protein_tokenizer=protein_tokenizer)(
+    features
+)
 ```
 
 RNA tokens are variable-length pieces (DNABERT-2 BPE); protein tokens are single residues:
@@ -97,7 +101,7 @@ added lines are marked `# +` in the code.
 | `rna_hidden_states` | `[batch, rna_tokens, 768]` | the RNA encoder is not run; `rna_batch` only needs `attention_mask` |
 
 ```python
-rna_states = model.bert.rna_encoder(**rna_batch)[0]          # original encoder, [B, R, 768]
+rna_states = model.bert.rna_encoder(**rna_batch)[0]  # original encoder, [B, R, 768]
 (rna_feats, protein_feats), pooled = model.bert(
     {"attention_mask": rna_batch["attention_mask"]},
     protein_batch,

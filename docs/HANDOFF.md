@@ -71,7 +71,7 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
   - The expected hidden size is read from `self.projection.out_features` (768). Why: no new constant; it is the size the cross encoder receives. Not taken: reading the RNA encoder's config.
   - The default path is compared by calling `OriginalCoral.forward(ours.bert, ...)` on the same object. Why: same weights by construction, so any difference would come from the code.
   - Example batch: CORAL's 3 sample pairs plus a shortened copy of the first (RNA 30 nt, protein 40 aa). Why: the 3 samples have near-equal lengths and gave no padding.
-- **Ran:** `ruff check`, `ruff format --check .`: clean. CORAL env, `pytest tests/test_coral_model.py -m coral`: 14 passed (211 s). Pixi env, the two CORAL test files: 1 passed, deselected otherwise.
+- **Ran:** `ruff check`: clean; `ruff format --check .`: clean except the untracked `CORAL_failure.md` (after formatting the code blocks of `docs/CORAL.md`). CORAL env, `pytest tests/test_coral_model.py -m coral`: 14 passed (211 s). Pixi env, the two CORAL test files: 1 passed, deselected otherwise.
 - **Dropped:** first version of the example batch used 2 sample pairs (no padding: the padding test failed on its own precondition), then `head(4)` of a 3-row file (IndexError); replaced as above.
 - **Not done:** the argument is on `model.bert` only; `CoralPretraining.forward` (probabilities) passes it on in Step 8. Protein states, cross outputs and early stop are Steps 5-7.
 
