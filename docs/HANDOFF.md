@@ -59,6 +59,12 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 17:35 · Job
+- **Q:** "i submitted the jobs"
+- **A:** Checked them: 24892222 (`job_debug`, 20 min) and 24892224 (`job_gratis`, 1 h), both `rrb-coral-predict`, both pending. `hydra-core` is still not in the conda env `coral`, so both will stop at `import hydra` unless it is installed before they start. Asked again for approval to install; nothing installed, nothing cancelled.
+- **Changes:** none besides this entry.
+- **Ran:** `squeue --me`, `sacct`, `scontrol show job`; `python -c "import hydra"` in the `coral` env: ModuleNotFoundError.
+
 ### 2026-12-11 17:25 · Change
 - **Q:** "yes write the sbatch and fix the comment"
 - **A:** `scripts/slurm/predict_coral.sbatch` written, not submitted. The comment above `models:` corrected. The job cannot run yet: the conda env `coral` has no `hydra-core`; asked for approval to install it.
