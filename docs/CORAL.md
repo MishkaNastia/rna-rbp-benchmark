@@ -198,3 +198,14 @@ limit (`max_position_embeddings`, `rna_max_position_embeddings`) so they compare
 `score_sequences(model, rna_tokenizer, sequences, protein, batch_size, max_rna_tokens)` is the
 scoring loop without files, for notebooks: it returns the probabilities, predictions and
 attention profiles of a list of sequences against one protein from `load_protein_states`.
+
+On the cluster (one RBP per job, GPU):
+
+```bash
+sbatch scripts/slurm/predict_coral.sbatch QKI                         # L201 test windows
+sbatch --qos=job_debug --time=00:20:00 scripts/slurm/predict_coral.sbatch QKI   # quick test
+sbatch scripts/slurm/predict_coral.sbatch PTBP1 data.length=401
+```
+
+The job activates the conda env `coral`, which must contain `hydra-core` (it does not yet).
+`scripts/predict_coral.py` sets `HF_HOME` to `paths.hf_cache_dir` unless it is already set.

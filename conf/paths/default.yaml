@@ -34,9 +34,9 @@ coral_protein_states: ${paths.coral_dir}/protein_embedding/coral_finetuned_esm2_
 # MODELS
 # ==============================
 
-# The clone used for CORAL runs: `pip install -e` it into the coral env, because the
-# window scripts import the `coral` package. Scoring from coral_protein_states also
-# needs model.py to accept protein_hidden_states (not in upstream; see docs/HANDOFF.md).
+# The original CORAL clone, never edited. src/coral_pipeline adds its src/ folder to the
+# import path (no `pip install -e`) and subclasses its model so that scoring from
+# coral_protein_states works (protein_hidden_states; see docs/CORAL.md).
 models:
   coral:
     repo: ${paths.root}/Models/Coral

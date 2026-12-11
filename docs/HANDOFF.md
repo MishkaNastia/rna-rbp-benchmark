@@ -59,6 +59,15 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 17:25 · Change
+- **Q:** "yes write the sbatch and fix the comment"
+- **A:** `scripts/slurm/predict_coral.sbatch` written, not submitted. The comment above `models:` corrected. The job cannot run yet: the conda env `coral` has no `hydra-core`; asked for approval to install it.
+- **Changes:** `scripts/slurm/predict_coral.sbatch` (new): one RBP per job (`[RBP]`, default QKI), `gratis`, `gpu`, `rtx4090:1`, 4 CPUs, 16G, 1 h; activates `coral`; exports `PYTHONPATH=$W` (the repo is not installed in that env), offline Hugging Face flags, thread count. `scripts/predict_coral.py` (changed): sets `HF_HOME` from `cfg.paths.hf_cache_dir` when unset, so the path is not repeated in the job file. `conf/paths/default.yaml` (changed): comment above `models:` (no `pip install -e`, no patched upstream `model.py`). `docs/CORAL.md` (changed): cluster commands.
+- **Choices:** no `--array` over RBPs yet: picking the RBP from the task index needs either logic in the sbatch file or a new setting; left until the all-RBP run is wanted (not taken: misaac's `mapfile` over the folder). `job_debug` is given on the command line for the QKI test, not in the header, so the same file serves longer RBPs. 1 h default: misaac's QKI files were written within about a minute.
+- **Ran:** `bash -n`: ok. `sbatch --test-only` (nothing submitted; `squeue --me` empty): accepted, estimated start tomorrow 12:00 on `gratis`, immediately with `--qos=job_debug`. The entry script end to end on 8 real QKI rows, CPU, temp folders, `HF_HOME` unset: 1 shard, `complete.json` with 8 scored. `ruff check .` passed.
+- **Dropped:** first trial failed with `No module named 'src'`: the repo root must be on `PYTHONPATH` in the `coral` env; added to the job file.
+- **Not done:** no job submitted; no package installed.
+
 ### 2026-12-11 17:15 · Question
 - **Q:** "what is the run you want to do" (with the comment above `models:` in `conf/paths/default.yaml` selected)
 - **A:** Explained the Part 4 run: one GPU job scoring all QKI L201 test windows with `scripts/predict_coral.py` into `paths.coral_runs_dir`, then a comparison with misaac's finished QKI run; nothing is submitted without the user's word. Noted that the selected comment is outdated (no `pip install -e` and no patched `model.py` needed any more) and offered to correct it.
