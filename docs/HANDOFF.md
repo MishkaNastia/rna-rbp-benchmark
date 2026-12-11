@@ -59,6 +59,11 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 16:10 · Question
+- **Q:** "yes present the part 2 proposal"
+- **A:** Presented the Part 2 proposal (protein cache reader): one function `load_protein_states(cache_path, fasta_path, rbp, protein_tokenizer)` in a new `src/coral_pipeline/proteins.py`, reusing CORAL's `read_fasta`, repeating misaac's checks (RBP in FASTA and cache, 2-D state, cached token IDs equal a fresh tokenization) plus a sequence sha256 check of ours. Stopped for approval; no code written.
+- **Changes:** none besides this entry.
+
 ### 2026-12-11 15:50 · Change
 - **Q:** "Yes, start with Part 1." with rules for the integration: keep `scripts/misaac/` unchanged as a reference; reuse CORAL and `src/coral_pipeline/` functions; `scripts/` for entry points, `src/` for logic; no unnecessary wrappers; preserve misaac's inference behaviour; distinguish original CORAL, misaac's additions and ours; make the maximum RNA token length configurable (experimental restriction vs model limit); "Implement only Part 1 for now ... Wait for my approval before proceeding to Part 2."
 - **A:** Part 1 done: `protein_hidden_states` (misaac's argument) is accepted by our `Coral.forward` and `CoralPretraining.forward`. Stopped for approval before Part 2 (protein cache reader).
