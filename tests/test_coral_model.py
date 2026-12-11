@@ -20,6 +20,12 @@ def test_coral_config_composes() -> None:
     assert cfg.model.checkpoint == f"{root}/Models/Coral/checkpoints/coral-epoch-9"
     assert cfg.model.rna_encoder == f"{root}/Models/Coral/DNABERT-2-117M"
     assert cfg.model.protein_encoder == "facebook/esm2_t30_150M_UR50D"
+    assert (
+        cfg.paths.coral_runs_dir == f"{root}/predictions/coral/eclip_l201_test_attention_profiles"
+    )
+    assert cfg.paths.coral_runs_dir != cfg.paths.coral_attention_dir  # never misaac's results
+    assert cfg.predict.max_rna_tokens == 512
+    assert (cfg.predict.batch_size, cfg.predict.rows_per_shard, cfg.predict.seed) == (4, 512, 42)
 
 
 @pytest.fixture(scope="module")

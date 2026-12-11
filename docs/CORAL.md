@@ -160,3 +160,41 @@ predictions, probabilities = model(
 - The tensors are on the CPU and unbatched; the caller moves and repeats them.
 - Origin: the FASTA reader is CORAL's `read_fasta`; the checks are those of misaac's
   `predict_window_attention_profiles.py` (lines 194-219); the sha256 check is ours.
+
+## 5. Scoring the windows of one RBP (`src/coral_pipeline/predict.py`)
+
+```bash
+python scripts/predict_coral.py predict.rbp=QKI                      # L201 test windows
+python scripts/predict_coral.py predict.rbp=QKI data.length=401 predict.max_rna_tokens=null
+python scripts/predict_coral.py predict.rbp=QKI --cfg job --resolve  # check the config only
+```
+
+This is misaac's `scripts/misaac/coral/predict_window_attention_profiles.py` as a task of this
+repository: same tokenization, batches, model call, profiles, columns and file layout.
+
+- Input: `<paths.rbp_sequences_dir>/<RBP>/<data.split>.parquet`.
+- Output: `<paths.coral_runs_dir>/<RBP>/` with `part-XXXXXX.parquet` (input columns,
+  `interaction_probability`, `prediction`, `protein_to_rna_profile`, `rna_to_protein_profile`,
+  `rna_token_count`, `protein_token_count`, `attention_heads`), `skipped_overlength/`,
+  `processed_shards/`, `metadata.json`, `complete.json`. misaac's finished runs are in
+  `paths.coral_attention_dir`; nothing is written there.
+- An interrupted run continues after its last finished shard; a finished run does nothing.
+
+| Setting (`predict.`) | Default | Meaning |
+|---|---|---|
+| `rbp` | required | one RBP per run |
+| `batch_size` | 4 | windows per model call |
+| `rows_per_shard` | 512 | rows per output file |
+| `max_rna_tokens` | 512 | windows with more RNA tokens are skipped; `null` = no limit |
+| `seed` | 42 | random seed |
+
+`max_rna_tokens` is an experimental restriction, not a model limit. 512 is the value misaac's
+runs took from DNABERT-2's `max_position_embeddings`, but DNABERT-2 uses relative positions
+(ALiBi): a 600-token RNA is scored when the limit is `null` (tested). The real limits are GPU
+memory and CORAL's training range (RNAs below 6000 nt). The files keep misaac's names for the
+limit (`max_position_embeddings`, `rna_max_position_embeddings`) so they compare directly;
+`metadata.json` also has it as `max_rna_tokens`.
+
+`score_sequences(model, rna_tokenizer, sequences, protein, batch_size, max_rna_tokens)` is the
+scoring loop without files, for notebooks: it returns the probabilities, predictions and
+attention profiles of a list of sequences against one protein from `load_protein_states`.

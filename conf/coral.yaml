@@ -1,5 +1,5 @@
-# CORAL inference with reusable stages (src/coral_pipeline). Only the model block so far;
-# the inference settings come with the later steps.
+# CORAL inference (src/coral_pipeline): the model, and scoring the prepared windows of one RBP
+# with the saved protein states (python scripts/predict_coral.py predict.rbp=QKI).
 defaults:
   - paths: default
   - data: default
@@ -11,6 +11,18 @@ model:
   rna_encoder: ${paths.models.coral.rna_encoder}  # DNABERT-2 base model
   protein_encoder: facebook/esm2_t30_150M_UR50D   # ESM-2 base model, read from paths.hf_cache_dir
   device: cuda
+
+# Defaults are those of misaac's runs (scripts/misaac/coral/predict_window_attention_profiles.py).
+predict:
+  rbp: ???              # one RBP per run; input ${paths.rbp_sequences_dir}/<rbp>/${data.split}.parquet
+  batch_size: 4         # windows per model call
+  rows_per_shard: 512   # rows per output file part-XXXXXX.parquet
+  # Windows with more RNA tokens (with [CLS] and [SEP]) are skipped, not truncated. This is an
+  # experimental restriction, not a model limit: 512 is the value misaac took from DNABERT-2's
+  # max_position_embeddings, but DNABERT-2 has relative positions (ALiBi) and accepts longer
+  # input. Real limits: GPU memory, and CORAL was trained on RNAs below 6000 nt. null = no limit.
+  max_rna_tokens: 512
+  seed: 42
 
 hydra:
   run:
