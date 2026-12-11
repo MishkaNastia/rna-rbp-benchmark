@@ -59,6 +59,13 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 16:05 · Change
+- **Q:** "lets kind of undo and I want instead to use misaac code misaac/coral make clean the repo up a bit"; answers to my questions: "not remove everything but implement what misaac/coral did and clean that and build upon"; make it runnable from the user's clone; fix misaac's 15 lint errors; then "Keep the existing implementation in `misaac` as a reference for now. The goal is to integrate the relevant functionality into the main `scripts/` and `src/` directories in a clean, concise, and modular way".
+- **A:** Lint errors fixed now. For the integration I presented a proposal and stopped for approval (see the reply); no integration code written yet. Nothing of `src/coral_pipeline/` was removed.
+- **Changes:** `scripts/misaac/coral/*.py`, `scripts/misaac/protein_embedding/*.py`, `tests/test_misaac_protein_registry.py` (changed): import order, two redundant `int()` casts, one unused `noqa` (ruff `--fix`), and the executable bit on the six scripts with a shebang. Why: `ruff check .` passes on the whole repo again. Behaviour unchanged.
+- **Ran:** `ruff check .`: All checks passed. `pytest tests/test_misaac_protein_registry.py`: 4 passed.
+- **Not done:** the truncated end of `scripts/misaac/coral/predict_window_attention_profiles.py` is not restored: the file stays a reference, and its function moves to `src/` + `scripts/` in the proposal.
+
 ### 2026-12-11 15:40 · Change
 - **Q:** "lets first branch out"
 - **A:** Created and switched to the branch `aganshof/coral-pipeline` from the current HEAD of `aganshof/sequence-sets-verify`. Local only, nothing pushed.

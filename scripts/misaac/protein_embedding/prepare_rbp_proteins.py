@@ -19,7 +19,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-
 # Source-label aliases in the manifests. The left value remains the stable key
 # used to join the RBPKit RNA data; the right value is used for UniProt lookup.
 ALIASES = {
@@ -126,7 +125,7 @@ def search_uniprot(symbol: str, reviewed_only: bool) -> list[dict[str, Any]]:
             url, headers={"User-Agent": "rbpkit-protein-embedding/1.0 (academic research)"}
         )
         try:
-            with urlopen(request, timeout=60) as response:  # noqa: S310 (fixed UniProt URL)
+            with urlopen(request, timeout=60) as response:
                 payload = json.load(response)
             break
         except HTTPError as error:

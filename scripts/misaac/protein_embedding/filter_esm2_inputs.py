@@ -7,7 +7,6 @@ import argparse
 import csv
 from pathlib import Path
 
-
 UNRESOLVED_COLUMNS = [
     "rbp_label",
     "gene_symbol",

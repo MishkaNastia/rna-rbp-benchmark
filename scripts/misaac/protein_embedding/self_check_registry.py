@@ -7,7 +7,6 @@ import argparse
 import csv
 from pathlib import Path
 
-
 EXPECTED = {
     "rbp_manifest_availability.csv": (360, 126),
     "rbp_proteins_metadata.csv": (125, 125),

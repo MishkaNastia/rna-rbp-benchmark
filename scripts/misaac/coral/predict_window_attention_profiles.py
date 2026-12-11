@@ -28,14 +28,13 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import torch
-from peft import PeftModel
-from transformers import AutoConfig, AutoTokenizer
 
 # Install the checked-out CORAL repository into this environment (``pip install
 # -e /path/to/Coral``) before running this benchmark companion script.
 from coral import paths
 from coral.model import CoralConfig, CoralPretraining
-
+from peft import PeftModel
+from transformers import AutoConfig, AutoTokenizer
 
 OUTPUT_COLUMNS = (
     "seq_id",
@@ -343,7 +342,7 @@ def main() -> None:
                     profiles_p2r.append(p2r.mean(dim=1).float().cpu().numpy())
                     probabilities.append(float(probabilities_batch[row, 1].cpu()))
                     predictions.append(int(prediction[row].cpu()))
-                    rna_token_counts.append(int(len(rna_positions)))
+                    rna_token_counts.append(len(rna_positions))
                     kept_indices.append(start + int(valid_rows[row]))
 
         if kept_indices:
@@ -359,7 +358,7 @@ def main() -> None:
                 probabilities,
                 predictions,
                 rna_token_counts,
-                int(len(protein_positions)),
+                len(protein_positions),
                 int(rna_to_protein.shape[1]),
             )
         if skipped_indices:

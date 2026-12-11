@@ -29,7 +29,6 @@ import pyarrow.parquet as pq
 from sklearn.metrics import average_precision_score, roc_auc_score
 from transformers import AutoTokenizer
 
-
 REQUIRED_COLUMNS = ("label", "seq", "clip_index", "protein_to_rna_profile", "attention_heads")
 
 
