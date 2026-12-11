@@ -20,14 +20,28 @@ protein_data_dir: ${paths.protein_embedding_dir}/data
 protein_embedding_dir: ${paths.root}/protein_embedding
 hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
 
+# Protein inputs of the 111 ESM-2-eligible RBPs (see docs/INPUT_REGISTRY.md)
+esm2_embedding_dir: ${paths.root}/protein_embedding_esm2raw
+rbp_fasta: ${paths.esm2_embedding_dir}/data/rbp_proteins_esm2_input.fasta
+
+# Protein token states of the LoRA-merged ESM-2, unprojected [tokens, 640] per RBP.
+# Made once with CORAL's cache script; inference reads these instead of running the
+# protein tower. Keys are RBP labels; a sidecar .pt.json records how it was made.
+coral_dir: ${paths.root}/CORAL
+coral_protein_states: ${paths.coral_dir}/protein_embedding/coral_finetuned_esm2_states.pt
+
 # ==============================
 # MODELS
 # ==============================
 
+# The clone used for CORAL runs: `pip install -e` it into the coral env, because the
+# window scripts import the `coral` package. Scoring from coral_protein_states also
+# needs model.py to accept protein_hidden_states (not in upstream; see docs/HANDOFF.md).
 models:
   coral:
     repo: ${paths.root}/Models/Coral
     checkpoint: ${paths.models.coral.repo}/checkpoints/coral-epoch-9
+    rna_encoder: ${paths.models.coral.repo}/DNABERT-2-117M
 
 # ==============================
 # OUTPUTS
@@ -36,6 +50,13 @@ models:
 prediction_dir: ${paths.root}/predictions
 results_dir: ${paths.root}/results
 checkpoint_dir: ${paths.root}/checkpoints
+
+# CORAL window-attention runs: one folder per RBP with part-*.parquet, metadata.json
+# and complete.json. The colleague's finished runs for all 98 RBPs are here at
+# L101/201/401/801/1001 (161 GB), so point a new run elsewhere rather than resuming
+# into theirs: every RBP has complete.json and would be skipped.
+coral_results_dir: ${paths.coral_dir}/results
+coral_attention_dir: ${paths.coral_results_dir}/eclip_l${data.length}_${data.split}_attention_profiles
 
 # ==============================
 # HYDRA

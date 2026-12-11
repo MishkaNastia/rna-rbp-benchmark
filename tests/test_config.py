@@ -19,6 +19,16 @@ def test_prepare_config_composes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.paths.models.coral.checkpoint == (
         f"{DEFAULT_ROOT}/Models/Coral/checkpoints/coral-epoch-9"
     )
+    assert cfg.paths.models.coral.rna_encoder == f"{DEFAULT_ROOT}/Models/Coral/DNABERT-2-117M"
+    assert cfg.paths.rbp_fasta == (
+        f"{DEFAULT_ROOT}/protein_embedding_esm2raw/data/rbp_proteins_esm2_input.fasta"
+    )
+    assert cfg.paths.coral_protein_states == (
+        f"{DEFAULT_ROOT}/CORAL/protein_embedding/coral_finetuned_esm2_states.pt"
+    )
+    assert cfg.paths.coral_attention_dir == (
+        f"{DEFAULT_ROOT}/CORAL/results/eclip_l{cfg.data.length}_{cfg.data.split}_attention_profiles"
+    )
     assert cfg.data.dir == f"{DEFAULT_ROOT}/clip_processed/eCLIP_HepG2"
     assert cfg.paths.rbp_sequences_dir == f"{DEFAULT_ROOT}/sequences/L{cfg.data.length}"
     assert cfg.paths.sequence_report_dir == (
