@@ -59,6 +59,11 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 17:15 · Question
+- **Q:** "what is the run you want to do" (with the comment above `models:` in `conf/paths/default.yaml` selected)
+- **A:** Explained the Part 4 run: one GPU job scoring all QKI L201 test windows with `scripts/predict_coral.py` into `paths.coral_runs_dir`, then a comparison with misaac's finished QKI run; nothing is submitted without the user's word. Noted that the selected comment is outdated (no `pip install -e` and no patched `model.py` needed any more) and offered to correct it.
+- **Changes:** none besides this entry.
+
 ### 2026-12-11 17:05 · Change
 - **Q:** "yes go ahead with part 3"
 - **A:** Part 3 done: `python scripts/predict_coral.py predict.rbp=QKI` scores one RBP's windows with the saved protein states, as misaac's script does. On the first 16 QKI L201 windows our probabilities equal misaac's saved ones (max difference 1.2e-06). Stopped for approval before Part 4 (sbatch file and full comparison).
