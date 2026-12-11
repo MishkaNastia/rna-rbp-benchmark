@@ -59,6 +59,10 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 14:20 · Question
+- **Q:** "yes present the step 4 proposal"
+- **A:** Presented the Step 4 proposal and stopped for approval; nothing implemented. Proposal: override `forward` in our `Coral` subclass with CORAL's original body plus one optional argument `rna_hidden_states` (`[B, R, 768]`): when given, the RNA encoder call is skipped and `rna_batch` only needs `attention_mask`. A small shape check precedes it. Tests on the real weights: default call identical to the original; states captured from the RNA encoder and passed back give identical outputs; the RNA encoder is not called; wrong shapes are refused.
+
 ### 2026-12-11 14:05 · Change
 - **Q:** "yes go ahead with step 3"
 - **A:** Step 3 (tokenization) done. CORAL's `tokenize_for_inference` and `CoralDataCollator` are used unchanged; the one new function gives the nucleotide span of each RNA token.
