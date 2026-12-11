@@ -59,6 +59,10 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 13:20 · Question
+- **Q:** "what is the mode provenance function"
+- **A:** `model_provenance(repo, checkpoint)` in `src/coral_pipeline/loading.py` returns two identifiers: the git commit of the CORAL clone and the SHA-256 of `adapter_model.safetensors`. It does not load or change the model; it is meant to be written next to results and saved embeddings so they can be traced to the exact code and weights. Nothing calls it yet.
+
 ### 2026-12-11 13:05 · Question
 - **Q:** "make sure the protein ecoder you put in coral is the lora finetuned one like coral"
 - **A:** Yes. `load_model` loads plain ESM-2 first and then merges CORAL's adapter into it (same calls as CORAL's `predict.py`). Checked on the real weights: 182 of the 517 weight tensors shared with plain `facebook/esm2_t30_150M_UR50D` differ from it; on QKI the encoder reproduces the saved fine-tuned states (`paths.coral_protein_states`) to 6.0e-06, while plain ESM-2 is off by 3.3 (mean absolute value of the states: 0.20).
