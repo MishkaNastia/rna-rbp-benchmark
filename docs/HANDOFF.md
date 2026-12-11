@@ -59,6 +59,21 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 14:05 · Change
+- **Q:** "yes go ahead with step 3"
+- **A:** Step 3 (tokenization) done. CORAL's `tokenize_for_inference` and `CoralDataCollator` are used unchanged; the one new function gives the nucleotide span of each RNA token.
+- **Changes:**
+  - `src/coral_pipeline/tokenization.py` (new): `rna_offset_mapping(rna_tokenizer, sequences, max_length=None)`. Why: CORAL never requests offsets, and later work needs to map tokens to nucleotides.
+  - `tests/test_coral_tokenization.py` (new): 6 tests marked `coral` (tokenizer files only, no weights): the original tokenization and collator on a two-pair example, offsets aligned with CORAL's token ids, token text and full coverage, truncation, fast-tokenizer requirement.
+  - `docs/CORAL.md` (new): setup, model loading, tokenization with the example.
+- **Choices:**
+  - A separate function instead of an adapted `tokenize_for_inference`. Why: the collator passes on only the keys it knows, so an added `offset_mapping` key would be lost; both originals stay untouched.
+  - Offsets are returned unpadded as lists of `(start, end)` tuples, one list per sequence. Why: same form as the unpadded `rna_input_ids` of `tokenize_for_inference`. Not taken: a padded tensor (padding belongs to the collator).
+  - No protein offsets. Why: the ESM-2 tokenizer is not a fast tokenizer and has one token per residue.
+  - The function raises `ValueError` for a tokenizer that is not fast, instead of the tokenizer's own less clear error.
+- **Ran:** `ruff check`, `ruff format --check`: clean. `pytest tests/test_coral_tokenization.py -m coral` in the CORAL env: 6 passed (185 s, almost all of it importing the libraries). In the pixi env the two CORAL test files give 1 passed, 12 deselected.
+- **Not done:** no encoder call and no `forward` change (Step 4, needs approval).
+
 ### 2026-12-11 13:40 · Question
 - **Q:** "ok continue to next step"
 - **A:** Presented the Step 3 proposal (tokenization) and stopped for approval; nothing implemented. Proposal: reuse CORAL's `tokenize_for_inference` and `CoralDataCollator` unchanged; add one function `rna_offset_mapping(rna_tokenizer, sequences, max_length=None)` in a new `src/coral_pipeline/tokenization.py`, plus tokenizer-only tests.
