@@ -90,27 +90,41 @@ with a 1-nt span. Recognise special tokens by position or id, not by the special
 of other tokenizer methods, which can also flag `[UNK]`. Proteins need no offsets: token `i`
 is residue `i - 1`.
 
-## 3. Precomputed RNA states (`Coral.forward` in `src/coral_pipeline/model.py`)
+## 3. Precomputed encoder states (`src/coral_pipeline/model.py`)
 
-Original: `Coral.forward`, `coral/model.py:554-584` (RNA encoder, protein encoder, projection,
-cross encoder, pooler). Our `forward` is the original text plus one optional argument; the
-added lines are marked `# +` in the code.
+Originals: `Coral.forward` (`coral/model.py:554-584`: RNA encoder, protein encoder, projection,
+cross encoder, pooler) and `CoralPretraining.forward` (`coral/model.py:617-696`: backbone,
+heads, softmax). Our two `forward` methods are the original text plus two optional arguments.
+Every added line is marked in the code: `# + misaac` (taken from misaac's modified CORAL copy)
+or `# + ours`; unmarked lines are the original.
 
-| Argument | Shape | Effect |
-|---|---|---|
-| `rna_hidden_states` | `[batch, rna_tokens, 768]` | the RNA encoder is not run; `rna_batch` only needs `attention_mask` |
+| Argument | From | Shape | Effect |
+|---|---|---|---|
+| `protein_hidden_states` | misaac | `[batch, protein_tokens, 640]`, **not projected** | the protein encoder is not run; `protein_batch` only needs `attention_mask` |
+| `rna_hidden_states` | ours | `[batch, rna_tokens, 768]` | the RNA encoder is not run; `rna_batch` only needs `attention_mask` |
+
+Both exist on the full model `model(...)` and on the backbone `model.bert(...)`.
 
 ```python
-rna_states = model.bert.rna_encoder(**rna_batch)[0]  # original encoder, [B, R, 768]
-(rna_feats, protein_feats), pooled = model.bert(
-    {"attention_mask": rna_batch["attention_mask"]},
-    protein_batch,
-    rna_hidden_states=rna_states,
+# Saved protein states (paths.coral_protein_states), one RBP for the whole batch.
+entry = torch.load(cfg.paths.coral_protein_states, weights_only=True)["embeddings"]["QKI"]
+rows = rna_batch["input_ids"].shape[0]
+predictions, probabilities, cross_attentions, self_attentions = model(
+    rna_batch,
+    {"attention_mask": entry["attention_mask"].unsqueeze(0).expand(rows, -1)},
+    output_attentions=True,
+    protein_hidden_states=entry["last_hidden_state"].unsqueeze(0).expand(rows, -1, -1),
 )
+interaction_probability = probabilities[:, 1]
 ```
 
+- The projection 640 -> 768 is applied inside `forward`, once. States that are already
+  projected (768) are refused, so it cannot be applied twice.
 - The states must be padded to the batch length and come with the matching mask. Values at
-  padded positions do not influence the real positions or the pooled output.
+  padded RNA positions do not influence the real positions or the pooled output.
 - States with a wrong shape, hidden size or device raise `ValueError`.
-- Left at `None`, the call is identical to the original (`tests/test_coral_model.py`).
-- So far the argument exists on the backbone `model.bert`, not on `model(...)`.
+- Left at `None`, both calls are identical to the original (`tests/test_coral_model.py`).
+- Differences from misaac's copy: he edited CORAL's `model.py` in place and added an
+  `encode_proteins` method; here the clone is untouched and the original encoder call stays
+  inline. His call `model(rna_batch, {"attention_mask": mask}, output_attentions=True,
+  protein_hidden_states=states)` works unchanged. `protein_batch` has no `None` default here.

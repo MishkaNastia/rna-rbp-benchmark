@@ -301,3 +301,100 @@ def test_wrong_rna_states_are_refused(models, shape, message) -> None:
     rna_batch = {"attention_mask": torch.ones(2, 7, dtype=torch.long)}
     with pytest.raises(ValueError, match=message):
         ours.bert(rna_batch, {}, rna_hidden_states=torch.zeros(shape))
+
+
+@pytest.mark.coral
+def test_full_model_default_path_equals_the_original_forward(models, example_batch) -> None:
+    import torch
+    from coral.model import CoralPretraining as OriginalCoralPretraining
+
+    _, _, ours = models
+    rna_batch, protein_batch = example_batch
+    options = {"output_attentions": True, "return_logit_margin": True}
+    with torch.no_grad():
+        expected = OriginalCoralPretraining.forward(ours, rna_batch, protein_batch, **options)
+        found = ours(rna_batch, protein_batch, **options)
+    assert len(found) == 5  # predictions, probabilities, logit margin, cross and self attention
+    assert_identical(expected, found)
+
+
+@pytest.mark.coral
+@pytest.mark.parametrize("with_rna_states", [False, True])
+def test_precomputed_protein_states_replace_the_protein_encoder(
+    models, example_batch, with_rna_states
+) -> None:
+    import torch
+
+    _, _, ours = models
+    rna_batch, protein_batch = example_batch
+    calls = []
+    with torch.no_grad():
+        expected = ours(rna_batch, protein_batch, output_attentions=True)
+        protein_hidden_states = ours.bert.protein_encoder(**protein_batch).last_hidden_state
+        precomputed = {"protein_hidden_states": protein_hidden_states}
+        if with_rna_states:
+            precomputed["rna_hidden_states"] = ours.bert.rna_encoder(**rna_batch)[0]
+            rna_batch = {"attention_mask": rna_batch["attention_mask"]}
+            hooked = [ours.bert.protein_encoder, ours.bert.rna_encoder]
+        else:
+            hooked = [ours.bert.protein_encoder]
+        hooks = [module.register_forward_hook(lambda *_: calls.append(1)) for module in hooked]
+        try:
+            # The call of misaac's script: the protein batch holds only the mask.
+            found = ours(
+                rna_batch,
+                {"attention_mask": protein_batch["attention_mask"]},
+                output_attentions=True,
+                **precomputed,
+            )
+        finally:
+            for hook in hooks:
+                hook.remove()
+    assert tuple(protein_hidden_states.shape) == (*protein_batch["input_ids"].shape, 640)
+    assert calls == []
+    assert_identical(expected, found)
+
+
+@pytest.mark.coral
+def test_cached_protein_states_give_the_same_predictions(models, example_batch) -> None:
+    """The saved QKI states (misaac's cache) against encoding QKI on the fly."""
+    import torch
+
+    _, _, ours = models
+    rna_batch, _ = example_batch
+    rows = rna_batch["input_ids"].shape[0]
+    cache = torch.load(load_config("coral").paths.coral_protein_states, weights_only=True)
+    entry = cache["embeddings"]["QKI"]
+    protein_batch = {
+        "input_ids": entry["input_ids"].unsqueeze(0).expand(rows, -1),
+        "attention_mask": entry["attention_mask"].unsqueeze(0).expand(rows, -1),
+    }
+    cached_states = entry["last_hidden_state"].unsqueeze(0).expand(rows, -1, -1)
+    with torch.no_grad():
+        _, expected = ours(rna_batch, protein_batch)
+        _, found = ours(
+            rna_batch,
+            {"attention_mask": protein_batch["attention_mask"]},
+            protein_hidden_states=cached_states,
+        )
+    print(f"max |cached - on the fly| probability: {(expected - found).abs().max().item():.2e}")
+    assert torch.allclose(expected, found, atol=1e-4)
+
+
+@pytest.mark.coral
+@pytest.mark.parametrize(
+    ("shape", "message"),
+    [
+        ((2, 7), "must be"),
+        ((2, 5, 640), "does not match the attention mask"),
+        ((2, 7, 768), "hidden size 768, expected 640"),  # already projected: refused
+    ],
+)
+def test_wrong_protein_states_are_refused(models, example_batch, shape, message) -> None:
+    import torch
+
+    _, _, ours = models
+    rna_batch, _ = example_batch
+    protein_batch = {"attention_mask": torch.ones(2, 7, dtype=torch.long)}
+    with pytest.raises(ValueError, match=message):
+        ours(rna_batch, protein_batch, protein_hidden_states=torch.zeros(shape))
