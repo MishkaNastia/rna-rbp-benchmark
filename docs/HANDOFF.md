@@ -59,6 +59,12 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 15:40 · Change
+- **Q:** "lets first branch out"
+- **A:** Created and switched to the branch `aganshof/coral-pipeline` from the current HEAD of `aganshof/sequence-sets-verify`. Local only, nothing pushed.
+- **Choices:** name `aganshof/coral-pipeline` (the `aganshof/<topic>` pattern of the existing branch, topic = the package name). The old branch was left where it is: it still contains today's CORAL commits (from `7574ff5` on). Not taken: moving `aganshof/sequence-sets-verify` back to `9a0c3e5` so that the CORAL work is only on the new branch; that rewrites a branch and was not asked for.
+- **Not done:** the uncommitted items that are not from these sessions (`scripts/slurm/verify_sequences.sbatch`, the two deleted `__init__.py`, untracked `CORAL_failure.md`) came along unchanged.
+
 ### 2026-12-11 15:30 · Question
 - **Q:** "this is the function I dont understand: _check_hidden_states("
 - **A:** Explained `_check_hidden_states` in `src/coral_pipeline/model.py`: a guard that only runs when precomputed states are passed to `Coral.forward`; it compares the tensor's shape and device with the batch's attention mask and the expected hidden size and raises `ValueError` on a mismatch; it computes and returns nothing. No code change.
