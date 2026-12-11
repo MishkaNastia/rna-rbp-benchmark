@@ -128,7 +128,7 @@ def test_same_predictions_as_the_original(models) -> None:
 def test_protein_encoder_is_the_lora_finetuned_one(models) -> None:
     """Our protein encoder is CORAL's fine-tuned ESM-2, not the plain pretrained one."""
     import torch
-    from transformers import AutoTokenizer, EsmModel
+    from transformers import EsmModel
 
     model_cfg, _, ours = models
     encoder = ours.bert.protein_encoder
