@@ -59,6 +59,10 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 15:15 · Question
+- **Q:** "explain model.py what you changed exactly and what ach function does exactly"
+- **A:** Walked through `src/coral_pipeline/model.py` part by part: the imports of the original classes, `_check_hidden_states`, `Coral.forward` (original body + `rna_hidden_states`, the only behavioural change), and `CoralPretraining.__init__` (switches `self.bert` to our `Coral`). No code change.
+
 ### 2026-12-11 15:00 · Change
 - **Q:** "yes go ahead with step 4"
 - **A:** Step 4 done: our `Coral.forward` accepts precomputed RNA states and then skips the RNA encoder. Default path bit-identical to the original; injected states give bit-identical outputs.
