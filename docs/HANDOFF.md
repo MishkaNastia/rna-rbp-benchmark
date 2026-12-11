@@ -59,6 +59,11 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 16:45 · Question
+- **Q:** "yes present the part 3 proposal"
+- **A:** Presented the Part 3 proposal: `src/coral_pipeline/predict.py` (`predict_windows(cfg)`, `score_sequences`, misaac's shard writers), a `predict:` block in `conf/coral.yaml` (`rbp`, `batch_size`, `rows_per_shard`, `max_rna_tokens`, `seed`), `paths.coral_runs_dir`, `scripts/predict_coral.py`. Stopped for approval; no code written.
+- **Changes:** none besides this entry.
+
 ### 2026-12-11 16:30 · Change
 - **Q:** "yes go ahead with part 2"
 - **A:** Part 2 done: `load_protein_states` reads one RBP's saved protein states and checks them against the FASTA. Stopped for approval before Part 3 (scoring function, config, script).
