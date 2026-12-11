@@ -85,3 +85,28 @@ Entry `i` is `(start, end)` of token `i` (`sequence[start:end]`), lined up with
 with a 1-nt span. Recognise special tokens by position or id, not by the special-tokens mask
 of other tokenizer methods, which can also flag `[UNK]`. Proteins need no offsets: token `i`
 is residue `i - 1`.
+
+## 3. Precomputed RNA states (`Coral.forward` in `src/coral_pipeline/model.py`)
+
+Original: `Coral.forward`, `coral/model.py:554-584` (RNA encoder, protein encoder, projection,
+cross encoder, pooler). Our `forward` is the original text plus one optional argument; the
+added lines are marked `# +` in the code.
+
+| Argument | Shape | Effect |
+|---|---|---|
+| `rna_hidden_states` | `[batch, rna_tokens, 768]` | the RNA encoder is not run; `rna_batch` only needs `attention_mask` |
+
+```python
+rna_states = model.bert.rna_encoder(**rna_batch)[0]          # original encoder, [B, R, 768]
+(rna_feats, protein_feats), pooled = model.bert(
+    {"attention_mask": rna_batch["attention_mask"]},
+    protein_batch,
+    rna_hidden_states=rna_states,
+)
+```
+
+- The states must be padded to the batch length and come with the matching mask. Values at
+  padded positions do not influence the real positions or the pooled output.
+- States with a wrong shape, hidden size or device raise `ValueError`.
+- Left at `None`, the call is identical to the original (`tests/test_coral_model.py`).
+- So far the argument exists on the backbone `model.bert`, not on `model(...)`.

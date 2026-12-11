@@ -10,6 +10,7 @@ from src.config import load_config
 
 SEED = 0
 PAIRS = 2
+SHORT_RNA, SHORT_PROTEIN = 30, 40  # lengths of the shortened pair that forces padding
 
 
 def test_coral_config_composes() -> None:
@@ -158,3 +159,145 @@ def test_protein_encoder_is_the_lora_finetuned_one(models) -> None:
     assert tuple(found.shape) == tuple(cached["last_hidden_state"].shape)
     assert (found - cached["last_hidden_state"]).abs().max().item() < 1e-4
     assert (untuned - cached["last_hidden_state"]).abs().max().item() > 1.0
+
+
+@pytest.fixture(scope="module")
+def example_batch(models):
+    """RNA-protein pairs of different lengths, tokenized and padded as CORAL does."""
+    import pandas as pd
+    from coral.data import CoralDataCollator
+    from coral.inference import tokenize_for_inference
+    from transformers import AutoTokenizer
+
+    model_cfg, _, _ = models
+    pairs = pd.read_csv(f"{model_cfg.repo}/examples/sample_pairs.csv")
+    rna_tokenizer = AutoTokenizer.from_pretrained(model_cfg.rna_encoder, trust_remote_code=True)
+    protein_tokenizer = AutoTokenizer.from_pretrained(model_cfg.protein_encoder)
+    # CORAL's three sample pairs have similar lengths; a shortened copy of the first adds padding.
+    examples = {
+        "RNA_seqs": [*pairs["RNA_seqs"], pairs["RNA_seqs"][0][:SHORT_RNA]],
+        "Prot_seqs": [*pairs["Prot_seqs"], pairs["Prot_seqs"][0][:SHORT_PROTEIN]],
+    }
+    tokenized = tokenize_for_inference(examples, rna_tokenizer, protein_tokenizer)
+    features = [
+        {key: values[row] for key, values in tokenized.items()} for row in range(len(pairs) + 1)
+    ]
+    batch = CoralDataCollator(rna_tokenizer=rna_tokenizer, protein_tokenizer=protein_tokenizer)(
+        features
+    )
+    rna_batch = {
+        "input_ids": batch["rna_input_ids"],
+        "attention_mask": batch["rna_attention_mask"],
+    }
+    protein_batch = {
+        "input_ids": batch["protein_input_ids"],
+        "attention_mask": batch["protein_attention_mask"],
+    }
+    assert not rna_batch["attention_mask"].bool().all()  # some RNA is padded
+    assert not protein_batch["attention_mask"].bool().all()  # some protein is padded
+    return rna_batch, protein_batch
+
+
+def flatten(outputs) -> list:
+    """All tensors of a (nested) ``Coral.forward`` output, in order."""
+    if isinstance(outputs, (tuple, list)):
+        return [tensor for part in outputs for tensor in flatten(part)]
+    return [outputs]
+
+
+def assert_identical(expected, found) -> None:
+    import torch
+
+    expected, found = flatten(expected), flatten(found)
+    assert len(expected) == len(found)
+    for expected_tensor, found_tensor in zip(expected, found, strict=True):
+        assert torch.equal(expected_tensor, found_tensor)
+
+
+@pytest.mark.coral
+@pytest.mark.parametrize("output_attentions", [False, True])
+def test_backbone_default_path_equals_the_original_forward(
+    models, example_batch, output_attentions
+) -> None:
+    import torch
+    from coral.model import Coral as OriginalCoral
+
+    _, _, ours = models
+    rna_batch, protein_batch = example_batch
+    with torch.no_grad():
+        expected = OriginalCoral.forward(
+            ours.bert, rna_batch, protein_batch, output_attentions=output_attentions
+        )
+        found = ours.bert(rna_batch, protein_batch, output_attentions=output_attentions)
+    assert len(found) == (4 if output_attentions else 2)
+    assert_identical(expected, found)
+
+
+@pytest.mark.coral
+@pytest.mark.parametrize("output_attentions", [False, True])
+def test_precomputed_rna_states_replace_the_rna_encoder(
+    models, example_batch, output_attentions
+) -> None:
+    import torch
+
+    _, _, ours = models
+    rna_batch, protein_batch = example_batch
+    calls = []
+    with torch.no_grad():
+        expected = ours.bert(rna_batch, protein_batch, output_attentions=output_attentions)
+        rna_hidden_states = ours.bert.rna_encoder(**rna_batch)[0]
+        hook = ours.bert.rna_encoder.register_forward_hook(lambda *_: calls.append(1))
+        try:
+            found = ours.bert(
+                {"attention_mask": rna_batch["attention_mask"]},
+                protein_batch,
+                output_attentions=output_attentions,
+                rna_hidden_states=rna_hidden_states,
+            )
+        finally:
+            hook.remove()
+    assert tuple(rna_hidden_states.shape) == (*rna_batch["input_ids"].shape, 768)
+    assert calls == []
+    assert_identical(expected, found)
+
+
+@pytest.mark.coral
+def test_values_at_padded_rna_positions_do_not_matter(models, example_batch) -> None:
+    import torch
+
+    _, _, ours = models
+    rna_batch, protein_batch = example_batch
+    mask = rna_batch["attention_mask"].bool()
+    with torch.no_grad():
+        rna_hidden_states = ours.bert.rna_encoder(**rna_batch)[0]
+        assert torch.all(rna_hidden_states[~mask] == 0)  # the encoder writes zeros at padding
+        noisy = rna_hidden_states.clone()
+        noisy[~mask] = torch.randn_like(noisy[~mask])
+        only_mask = {"attention_mask": rna_batch["attention_mask"]}
+        (rna_feats, protein_feats), pooled = ours.bert(
+            only_mask, protein_batch, rna_hidden_states=rna_hidden_states
+        )
+        (noisy_rna, noisy_protein), noisy_pooled = ours.bert(
+            only_mask, protein_batch, rna_hidden_states=noisy
+        )
+    assert torch.allclose(noisy_rna[mask], rna_feats[mask], atol=1e-5)
+    assert torch.allclose(noisy_protein, protein_feats, atol=1e-5)
+    assert torch.allclose(noisy_pooled, pooled, atol=1e-5)
+
+
+@pytest.mark.coral
+@pytest.mark.parametrize(
+    ("shape", "message"),
+    [
+        ((2, 7), "must be"),
+        ((2, 5, 768), "does not match the attention mask"),
+        ((2, 7, 640), "hidden size 640, expected 768"),
+    ],
+)
+def test_wrong_rna_states_are_refused(models, shape, message) -> None:
+    import torch
+
+    _, _, ours = models
+    rna_batch = {"attention_mask": torch.ones(2, 7, dtype=torch.long)}
+    with pytest.raises(ValueError, match=message):
+        ours.bert(rna_batch, {}, rna_hidden_states=torch.zeros(shape))

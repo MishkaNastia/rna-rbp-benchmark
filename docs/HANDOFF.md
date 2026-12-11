@@ -59,6 +59,22 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 15:00 · Change
+- **Q:** "yes go ahead with step 4"
+- **A:** Step 4 done: our `Coral.forward` accepts precomputed RNA states and then skips the RNA encoder. Default path bit-identical to the original; injected states give bit-identical outputs.
+- **Changes:**
+  - `src/coral_pipeline/model.py` (changed): `Coral.forward` = the original body (model.py:554-584) plus the optional argument `rna_hidden_states`, added lines marked `# +`; new helper `_check_hidden_states` (3 dimensions, first two equal the mask, hidden size, same device). Why: enter the backbone after the RNA encoder.
+  - `tests/test_coral_model.py` (changed): fixture `example_batch` (CORAL's tokenization + collator) and 8 new test cases: default path vs `OriginalCoral.forward` on the same instance (with and without attention), injected states vs default run with a hook proving the RNA encoder is not called (with and without attention), values at padded positions do not matter, three refusals.
+  - `docs/CORAL.md` (changed): section 3.
+- **Choices:**
+  - The copied body is kept in the original layout inside `# fmt: off` / `# fmt: on`. Why: ruff format would rewrap 15 lines and hide what really changed. A `difflib` comparison with the original shows only the signature, a docstring and the marked lines differ.
+  - The expected hidden size is read from `self.projection.out_features` (768). Why: no new constant; it is the size the cross encoder receives. Not taken: reading the RNA encoder's config.
+  - The default path is compared by calling `OriginalCoral.forward(ours.bert, ...)` on the same object. Why: same weights by construction, so any difference would come from the code.
+  - Example batch: CORAL's 3 sample pairs plus a shortened copy of the first (RNA 30 nt, protein 40 aa). Why: the 3 samples have near-equal lengths and gave no padding.
+- **Ran:** `ruff check`, `ruff format --check .`: clean. CORAL env, `pytest tests/test_coral_model.py -m coral`: 14 passed (211 s). Pixi env, the two CORAL test files: 1 passed, deselected otherwise.
+- **Dropped:** first version of the example batch used 2 sample pairs (no padding: the padding test failed on its own precondition), then `head(4)` of a 3-row file (IndexError); replaced as above.
+- **Not done:** the argument is on `model.bert` only; `CoralPretraining.forward` (probabilities) passes it on in Step 8. Protein states, cross outputs and early stop are Steps 5-7.
+
 ### 2026-12-11 14:20 · Question
 - **Q:** "yes present the step 4 proposal"
 - **A:** Presented the Step 4 proposal and stopped for approval; nothing implemented. Proposal: override `forward` in our `Coral` subclass with CORAL's original body plus one optional argument `rna_hidden_states` (`[B, R, 768]`): when given, the RNA encoder call is skipped and `rna_batch` only needs `attention_mask`. A small shape check precedes it. Tests on the real weights: default call identical to the original; states captured from the RNA encoder and passed back give identical outputs; the RNA encoder is not called; wrong shapes are refused.
