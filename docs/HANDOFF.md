@@ -59,6 +59,18 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 17:57 · Decision
+- **Q:** The user pasted a "Planning and implementation workflow": before implementing anything, "always present a clear, structured implementation plan and wait for my explicit approval"; implement one approved step at a time; report after each step and stop; "Approval of the overall plan does not constitute approval of all implementation steps."
+- **A:** Adopted from now on. Each implementation request gets a plan first (understanding, current implementation, proposal, files and functions touched, reuse, assumptions and alternatives, small testable steps); no code changes before approval; one step per approval, then a report (what, files, how it works, tests, open issues, next step) and a stop; a problem or deviation is discussed before going on. No task came with the message, so nothing was implemented.
+- **Changes:** none in the repo besides this entry. The workflow is saved in Claude's memory for this project (outside the repo) so later sessions follow it.
+- **Choices:** read-only exploration for the plan, answers to questions and this log's entries are done without asking for approval. Why: the plan needs the first, and CLAUDE.md requires the entry every turn. Not taken: adding the workflow to `CLAUDE.md` (a tracked file; not asked for).
+
+### 2026-12-11 18:00 · Job
+- **Q:** (follow-up of "check if the job finished and compare with misaac")
+- **A:** Job 24892222 completed (gnode39, rtx4090, 4 min 42 s, exit 0, commit 54da264): 21,756 QKI L201 test windows scored, none skipped, 43 files, 388 MB in `<root>/predictions/coral/eclip_l201_test_attention_profiles/QKI/`. Compared row by row with misaac's finished QKI run: bit-identical.
+- **Ran:** comparison (temporary script, session scratch): same 43 files, 21,756 rows, columns and types; every input and count column equal; `interaction_probability` max difference 0; 0 differing predictions; `protein_to_rna_profile` (10,292,400 values) and `rna_to_protein_profile` (89,025,552 values) max difference 0; QKI AUROC 0.502143 from both (10,878 positives of 21,756).
+- **Not done:** other RBPs and window lengths; no array job. misaac's `complete.json` has no `scored_rows`/`skipped_overlength_rows` fields (older version of his script); ours has them.
+
 ### 2026-12-11 17:55 · Job
 - **Q:** "check if the job finished and compare with misaac"
 - **A:** Job 24892222 has not started (pending, `QOSGrpGRES`; no other job uses `job_debug`), so there is no output to compare yet. A background watcher waits for the job to end; the row-by-row comparison script is ready and was tried on the 8-row trial output against the first 8 rows of misaac's QKI run (same columns and types, probability difference at most 1.0e-06, no differing prediction).
