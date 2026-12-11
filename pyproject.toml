@@ -30,8 +30,10 @@ include = ["src*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Real-data tests are opt-in: `pytest -m realdata` (the last -m wins over this one).
-addopts = "-m 'not realdata'"
+# CORAL tests need the CORAL environment and the real weights: `pytest -m coral`.
+addopts = "-m 'not realdata and not coral'"
 markers = [
+    "coral: loads the real CORAL weights (CORAL environment, about 1 min on CPU, 3 GB)",
     "realdata: runs the pipeline on real rbpkit files and checks against the genome (UBELIX, 1-2 min, 3 GB)",
 ]
 

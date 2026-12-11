@@ -1,0 +1,17 @@
+# CORAL inference with reusable stages (src/coral_pipeline). Only the model block so far;
+# the inference settings come with the later steps.
+defaults:
+  - paths: default
+  - data: default
+  - _self_
+
+model:
+  repo: ${paths.models.coral.repo}                # original CORAL clone, never edited
+  checkpoint: ${paths.models.coral.checkpoint}    # trained LoRA adapter (coral-epoch-9)
+  rna_encoder: ${paths.models.coral.rna_encoder}  # DNABERT-2 base model
+  protein_encoder: facebook/esm2_t30_150M_UR50D   # ESM-2 base model, read from paths.hf_cache_dir
+  device: cuda
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}
