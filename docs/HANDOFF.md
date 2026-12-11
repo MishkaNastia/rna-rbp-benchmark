@@ -59,6 +59,12 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-11 17:55 · Job
+- **Q:** "check if the job finished and compare with misaac"
+- **A:** Job 24892222 has not started (pending, `QOSGrpGRES`; no other job uses `job_debug`), so there is no output to compare yet. A background watcher waits for the job to end; the row-by-row comparison script is ready and was tried on the 8-row trial output against the first 8 rows of misaac's QKI run (same columns and types, probability difference at most 1.0e-06, no differing prediction).
+- **Changes:** none in the repo besides this entry. The comparison script is a temporary file in the session scratch folder, not in the repo.
+- **Not done:** the comparison on the full QKI run.
+
 ### 2026-12-11 17:45 · Job
 - **Q:** "yes install hydra and cancel the second job"
 - **A:** Installed `hydra-core` 1.3.8 into the conda env `coral` with pip (it brought `omegaconf` 2.3.1 and `antlr4-python3-runtime` 4.9.3; nothing else changed: torch 2.6.0, transformers 4.57.3, peft 0.18.0). Cancelled job 24892224. Job 24892222 (`job_debug`, QKI L201) is still pending (`QOSGrpGRES`) and can now run.
