@@ -1,0 +1,19 @@
+2026-12-11 11:02:27,617 INFO device cuda:0 (NVIDIA GeForce RTX 4090), torch 2.1.0+cu118, amp bf16
+2026-12-11 11:02:27,618 INFO 63 RBPs: AGGF1 AUH BCCIP BUD13 CDC40 CSTF2 CSTF2T DDX3X DDX55 DDX59 DDX6 DKC1 EFTUD2 EIF3D FASTKD2 FKBP4 FUBP3 GRSF1 GRWD1 GTF2F1 HNRNPA1 HNRNPC HNRNPK HNRNPM HNRNPU HNRNPUL1 IGF2BP1 IGF2BP3 ILF3 LARP4 LARP7 LIN28B LSM11 NCBP2 NKRF NOL12 PCBP2 PPIG PTBP1 QKI RBFOX2 RBM15 RBM22 RPS5 SF3A3 SF3B4 SFPQ SMNDC1 SND1 SRSF1 SRSF7 SRSF9 SUB1 SUPV3L1 TAF15 TIA1 TRA2A TROVE2 U2AF1 U2AF2 UCHL5 XRCC6 XRN2
+2026-12-11 11:02:31,350 INFO loaded 63 RBP embeddings, dim 1024, residues 127-977 (padded to 977), 252 MB
+2026-12-11 11:02:32,218 INFO train: 630000 windows over 63 RBPs in 126 files, 9954 blocks of 64, buffer 8 blocks, features (201, 1282)
+2026-12-11 11:02:32,243 INFO val: 157500 windows over 63 RBPs in 126 files, 2520 blocks of 64, buffer 1 blocks, features (201, 1282)
+2026-12-11 11:02:34,919 INFO initialised weights from /storage/research/dbmr_luisierlab/temp/vhohenesche/results/music_joint/joint63/model_best.pth (fresh optimiser and scheduler)
+2026-12-11 11:15:33,266 INFO epoch   1  train loss 0.6483 auc 0.6690 | val loss 0.6466 auc 0.6713  <- best  lr 9.67e-05  778s
+2026-12-11 11:27:43,588 INFO epoch   2  train loss 0.6416 auc 0.6809 | val loss 0.6478 auc 0.6800  <- best  lr 8.87e-05  730s
+2026-12-11 11:39:43,847 INFO epoch   3  train loss 0.6370 auc 0.6889 | val loss 0.6405 auc 0.6850  <- best  lr 7.83e-05  719s
+2026-12-11 11:51:45,760 INFO epoch   4  train loss 0.6328 auc 0.6962 | val loss 0.6422 auc 0.6834  lr 6.62e-05  720s
+2026-12-11 12:03:49,545 INFO epoch   5  train loss 0.6242 auc 0.7075 | val loss 0.6759 auc 0.6289  lr 5.33e-05  722s
+2026-12-11 12:15:49,798 INFO epoch   6  train loss 0.6234 auc 0.7082 | val loss 0.6458 auc 0.6846  lr 4.03e-05  719s
+2026-12-11 12:27:49,346 INFO epoch   7  train loss 0.6228 auc 0.7088 | val loss 0.6453 auc 0.6816  lr 2.82e-05  719s
+2026-12-11 12:39:48,674 INFO epoch   8  train loss 0.6206 auc 0.7112 | val loss 0.6420 auc 0.6788  lr 1.77e-05  719s
+2026-12-11 12:51:50,719 INFO epoch   9  train loss 0.6211 auc 0.7106 | val loss 0.6384 auc 0.6858  <- best  lr 9.49e-06  722s
+2026-12-11 13:03:53,233 INFO epoch  10  train loss 0.6180 auc 0.7145 | val loss 0.6608 auc 0.6342  lr 4.03e-06  721s
+2026-12-11 13:15:53,741 INFO epoch  11  train loss 0.6185 auc 0.7141 | val loss 0.7798 auc 0.4927  lr 1.43e-06  718s
+2026-12-11 13:27:56,023 INFO epoch  12  train loss 0.6182 auc 0.7143 | val loss 0.6476 auc 0.6623  lr 1.00e-06  722s
+2026-12-11 13:27:56,266 INFO done: best val AUROC 0.6858 at epoch 9 -> /storage/research/dbmr_luisierlab/temp/vhohenesche/results/music_joint/joint63_finetune/model_best.pth

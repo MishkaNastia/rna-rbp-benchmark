@@ -1,0 +1,10 @@
+{
+  "created_at_utc": "2026-12-02T23:38:00.717477+00:00",
+  "model": "/storage/research/dbmr_luisierlab/temp/vhohenesche/models/prot_t5_xl_uniref50",
+  "method": "MuSIC RBP_embedding.py: per-residue, float32, </s> dropped",
+  "device": "cuda",
+  "n_proteins": 111,
+  "embedding_dimension": 1024,
+  "fasta": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/protein_embedding_esm2raw/data/rbp_proteins_esm2_input.fasta",
+  "metadata": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/protein_embedding_esm2raw/data/rbp_proteins_esm2_input_metadata.csv"
+}

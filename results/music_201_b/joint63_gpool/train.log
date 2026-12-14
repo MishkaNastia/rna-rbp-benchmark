@@ -1,0 +1,37 @@
+2026-12-14 02:47:55,075 INFO device cuda:0 (NVIDIA H100 NVL), torch 2.1.0+cu118, amp bf16
+2026-12-14 02:47:55,075 INFO 63 RBPs: AGGF1 AUH BCCIP BUD13 CDC40 CSTF2 CSTF2T DDX3X DDX55 DDX59 DDX6 DKC1 EFTUD2 EIF3D FASTKD2 FKBP4 FUBP3 GRSF1 GRWD1 GTF2F1 HNRNPA1 HNRNPC HNRNPK HNRNPM HNRNPU HNRNPUL1 IGF2BP1 IGF2BP3 ILF3 LARP4 LARP7 LIN28B LSM11 NCBP2 NKRF NOL12 PCBP2 PPIG PTBP1 QKI RBFOX2 RBM15 RBM22 RPS5 SF3A3 SF3B4 SFPQ SMNDC1 SND1 SRSF1 SRSF7 SRSF9 SUB1 SUPV3L1 TAF15 TIA1 TRA2A TROVE2 U2AF1 U2AF2 UCHL5 XRCC6 XRN2
+2026-12-14 02:48:01,106 INFO loaded 63 RBP embeddings, dim 1024, residues 127-977 (padded to 977), 252 MB
+2026-12-14 02:48:02,838 INFO train: 630000 windows over 63 RBPs in 126 files, 9954 blocks of 64, buffer 8 blocks, features (201, 1282)
+2026-12-14 02:48:02,864 INFO val: 157500 windows over 63 RBPs in 126 files, 2520 blocks of 64, buffer 1 blocks, features (201, 1282)
+2026-12-14 02:57:08,990 INFO epoch   1  train loss 0.6285 auc 0.7041 | val loss 0.6967 auc 0.6350  <- best  lr 9.98e-04  541s
+2026-12-14 03:05:54,121 INFO epoch   2  train loss 0.6404 auc 0.6837 | val loss 0.6776 auc 0.6422  <- best  lr 9.93e-04  525s
+2026-12-14 03:14:34,818 INFO epoch   3  train loss 0.6449 auc 0.6805 | val loss 0.6752 auc 0.5828  lr 9.86e-04  520s
+2026-12-14 03:23:17,402 INFO epoch   4  train loss 0.6602 auc 0.6581 | val loss 0.7128 auc 0.5764  lr 9.78e-04  522s
+2026-12-14 03:32:01,891 INFO epoch   5  train loss 0.6677 auc 0.6420 | val loss 0.6894 auc 0.6144  lr 9.67e-04  524s
+2026-12-14 03:40:44,549 INFO epoch   6  train loss 0.6698 auc 0.6427 | val loss 0.6881 auc 0.5963  lr 9.55e-04  522s
+2026-12-14 03:49:27,241 INFO epoch   7  train loss 0.6639 auc 0.6548 | val loss 0.6689 auc 0.6245  lr 9.41e-04  522s
+2026-12-14 03:58:10,956 INFO epoch   8  train loss 0.6676 auc 0.6439 | val loss 0.7139 auc 0.6226  lr 9.25e-04  522s
+2026-12-14 04:06:57,223 INFO epoch   9  train loss 0.6533 auc 0.6643 | val loss 0.7573 auc 0.5810  lr 9.07e-04  525s
+2026-12-14 04:15:49,550 INFO epoch  10  train loss 0.6710 auc 0.6381 | val loss 0.9139 auc 0.5776  lr 8.88e-04  531s
+2026-12-14 04:24:47,190 INFO epoch  11  train loss 0.6543 auc 0.6661 | val loss 0.6780 auc 0.6169  lr 8.68e-04  533s
+2026-12-14 04:33:40,127 INFO epoch  12  train loss 0.6619 auc 0.6514 | val loss 0.6811 auc 0.6390  lr 8.46e-04  531s
+2026-12-14 04:42:32,112 INFO epoch  13  train loss 0.6654 auc 0.6483 | val loss 0.6703 auc 0.6418  lr 8.22e-04  531s
+2026-12-14 04:51:33,786 INFO epoch  14  train loss 0.6666 auc 0.6462 | val loss 0.6651 auc 0.6300  lr 7.98e-04  541s
+2026-12-14 05:00:45,348 INFO epoch  15  train loss 0.6622 auc 0.6506 | val loss 0.6667 auc 0.6264  lr 7.72e-04  551s
+2026-12-14 05:09:57,986 INFO epoch  16  train loss 0.6571 auc 0.6613 | val loss 0.6723 auc 0.5897  lr 7.45e-04  551s
+2026-12-14 05:19:10,060 INFO epoch  17  train loss 0.6500 auc 0.6730 | val loss 0.9413 auc 0.5848  lr 7.18e-04  551s
+2026-12-14 05:28:19,504 INFO epoch  18  train loss 0.6540 auc 0.6684 | val loss 0.6543 auc 0.6678  <- best  lr 6.89e-04  549s
+2026-12-14 05:37:29,348 INFO epoch  19  train loss 0.6514 auc 0.6669 | val loss 0.6894 auc 0.5950  lr 6.60e-04  549s
+2026-12-14 05:46:35,758 INFO epoch  20  train loss 0.6497 auc 0.6757 | val loss 0.7833 auc 0.5660  lr 6.30e-04  546s
+2026-12-14 05:55:45,257 INFO epoch  21  train loss 0.6524 auc 0.6711 | val loss 0.7134 auc 0.6399  lr 6.00e-04  549s
+2026-12-14 06:04:54,550 INFO epoch  22  train loss 0.6380 auc 0.6934 | val loss 0.6466 auc 0.6740  <- best  lr 5.69e-04  549s
+2026-12-14 06:13:40,297 INFO epoch  23  train loss 0.6539 auc 0.6699 | val loss 0.6482 auc 0.6628  lr 5.38e-04  525s
+2026-12-14 06:22:19,121 INFO epoch  24  train loss 0.6619 auc 0.6485 | val loss 0.6588 auc 0.6460  lr 5.07e-04  518s
+2026-12-14 06:31:19,005 INFO epoch  25  train loss 0.6607 auc 0.6522 | val loss 0.6624 auc 0.6566  lr 4.76e-04  539s
+2026-12-14 06:40:26,673 INFO epoch  26  train loss 0.6571 auc 0.6597 | val loss 0.6602 auc 0.6568  lr 4.45e-04  547s
+2026-12-14 06:49:35,264 INFO epoch  27  train loss 0.6519 auc 0.6723 | val loss 0.7845 auc 0.5842  lr 4.14e-04  548s
+2026-12-14 06:58:47,721 INFO epoch  28  train loss 0.6454 auc 0.6810 | val loss 0.6757 auc 0.6525  lr 3.84e-04  552s
+2026-12-14 07:07:57,849 INFO epoch  29  train loss 0.6461 auc 0.6802 | val loss 0.6685 auc 0.6888  <- best  lr 3.54e-04  550s
+2026-12-14 07:17:06,879 INFO epoch  30  train loss 0.6462 auc 0.6854 | val loss 0.6870 auc 0.6327  lr 3.25e-04  549s
+2026-12-14 07:26:17,639 INFO epoch  31  train loss 0.6353 auc 0.6964 | val loss 0.6392 auc 0.6893  <- best  lr 2.96e-04  549s
+2026-12-14 07:35:31,070 INFO epoch  32  train loss 0.6325 auc 0.7011 | val loss 0.6413 auc 0.6937  <- best  lr 2.68e-04  552s
