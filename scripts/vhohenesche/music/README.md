@@ -1,0 +1,88 @@
+# MuSIC, trained jointly over the 63 HepG2 RBPs
+
+MuSIC (He et al.) predicts whether an RNA window is bound by a given RBP from a RiNALMo
+sequence embedding, an RNAfold structure annotation and a ProtT5 protein embedding, combined
+by cross-attention. **No weights are published**, so every number here comes from training it
+ourselves on `clip_processed`'s own gene-grouped splits, which is also what makes the results
+comparable with Michael's per-RBP probes and with CORAL.
+
+Upstream trains one model per RBP. This is a single model over all 63 HepG2 RBPs at once,
+with the RBP's identity supplied only through its ProtT5 embedding — which is what lets the
+project ask whether representing RBP identity explicitly helps at all.
+
+## Layout
+
+```
+music/            the MuSIC tree: upstream code (MIT, see music/LICENSE) plus joint/
+jobs/             SLURM scripts, one per task
+*.py              data preparation, embedding, staging and benchmarking
+```
+
+`music/` is **vendored third-party code with our additions**, not something written here:
+
+| Path | Origin |
+|---|---|
+| `music/model_code/`, `train_code/`, `data_gerenate/`, `pretrained_model/` | upstream `GALE1228/MuSIC_pretrain`, unmodified except `model_code/model.py` |
+| `music/joint/` | ours: multi-RBP dataset, protein embedding stack, checkpointing, train/eval loops |
+| `music/train_joint.py`, `score_heldout.py`, `overfit_check.py` | ours |
+
+## The one change to upstream's model
+
+`model_code/model.py` takes a `readout` argument. Everything else about the architecture is
+upstream's, and both settings have the same 13.50 M parameters — the change is structural,
+not a matter of capacity.
+
+- **`gpool`** — upstream's. `AdaptiveAvgPool1d(1)` averages the window's 201 positions into
+  one vector, which then becomes the *query* of the cross-attention, so the attention matrix
+  is `[B, 1, Lp]`: it can choose which protein residues matter, never which nucleotides.
+- **`centre`** — keeps the 201 positions, so the attention matrix is `[B, 201, Lp]` and the
+  prediction is read at index `L//2`.
+
+`centre` exists because `gpool` is misaligned with how the data is labelled. The label is not
+a property of the window: `end_col - start_col == 1` for all 50,424 annotated sites, and
+`sequences/L201` uses `window=100, length=201`, so the window is `pos ± 100` and the label is
+the status of its **centre nucleotide**. After averaging, a motif at the centre and the same
+motif at position 10 give the same number — and the negatives are drawn from the same gene and
+region type as the positives, so their motif composition is similar by construction. The mean
+preserves exactly the signal the negatives were built to match.
+
+Pass `--readout gpool` to reproduce upstream's architecture; it is the control, not dead code.
+
+## Results so far
+
+Held-out split (`heldout.fa`), 515,398 windows over 63 RBPs, scored once. Full tables in
+`results/`.
+
+| | readout | avg AUROC over RBPs | avg AUPRC | balanced acc. | F1 macro |
+|---|---|---|---|---|---|
+| `music_joint/joint63_finetune` | gpool | 0.6809 | 0.6753 | 0.6304 | 0.6190 |
+| `music_201_b/joint63_centre` | centre | **0.7631** | 0.7409 | 0.6839 | 0.6773 |
+
+Matched pair on validation, identical in everything but the readout (jobs 25027127/25027128):
+**0.7570** for `centre` against **0.6678** for `gpool`.
+
+**The identity control is the project's actual answer.** Permuting the protein embeddings
+between RBPs — each protein keeps its index but receives another's residues — costs 0.0165
+AUROC under `gpool` and **−0.0005** under `centre`. So the apparent benefit of representing
+RBP identity disappears once the RNA pathway can use position: it was compensating for a
+weakened RNA representation, not contributing protein information. Run it with
+`--identity-control`.
+
+## Running
+
+Submit from the repo root. The scripts still carry absolute paths into
+`temp/vhohenesche/` for the feature caches, which live on scratch and are far too large for
+git (627 GB for the 5,000-cap cache, 1.29 TB for the 20,000 one).
+
+```bash
+# one model, 63 RBPs, node-local staging of the feature cache
+sbatch --export=ALL,READOUT=centre scripts/vhohenesche/music/jobs/train_201b_staged.sbatch
+
+# score a checkpoint once on the held-out split, with the identity control and a
+# threshold sweep, in a single pass over the cache
+sbatch scripts/vhohenesche/music/jobs/score_201b.sbatch <weights.pth> <out.json> \
+       --readout centre --identity-control --calibrate
+```
+
+Weights (`*.pth`, 52–155 MB) and prediction dumps (`*.npz`) are deliberately not committed;
+only the metric tables are.
