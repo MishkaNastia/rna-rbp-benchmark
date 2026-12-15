@@ -99,9 +99,11 @@ def storage_paths(paths: DictConfig) -> dict[str, str]:
 
 #: Storage paths deliberately outside ``paths.root``: temporary files on scratch (CLAUDE.md:
 #: large intermediate files go there), the lab's reference genome and its GENCODE annotation.
-# Shared lab resources outside paths.root: scratch, the genome and its annotations (GENCODE,
-# RepeatMasker), the raw eCLIP crosslinks and the RBP motif collection.
+# Shared resources outside paths.root: scratch, and the reference data this repository reads but
+# does not produce (the genome and its GENCODE and RepeatMasker annotations, the raw eCLIP
+# crosslinks, the RBP motif collection), all under paths.external.
 OUTSIDE_ROOT = {
+    "external",
     "scratch_dir",
     "coral_hydra_rna_context_work_dir",
     "genome_fasta",

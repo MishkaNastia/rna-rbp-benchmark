@@ -15,10 +15,17 @@ paths:
   # and settings at commit a4f5082, run by vhohenesche on 2026-12-09 (README.md there).
   test_windows: "{root}/sequences/L201"
   test_report: "{root}/sequences/reports/L201/test"
-  train_windows: /storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201
-  train_report: /storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/reports/L201/train
-  val_windows: /storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201
-  val_report: /storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/reports/L201/val
+  # Train and val came from a colleague's run of this same pipeline; they are not under
+  # paths.root. Point {window_sets} at your own copy, or regenerate both splits with
+  # `python scripts/prepare_sequences.py data.split=train` (docs/PROBING.md).
+  window_sets: /storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets
+  train_windows: "{window_sets}/L201"
+  train_report: "{window_sets}/reports/L201/train"
+  val_windows: "{window_sets}/L201"
+  val_report: "{window_sets}/reports/L201/val"
+  # Hugging Face cache the encoders are read from; scripts/download_pretrained_weights.sh
+  # fills it (docs/WEIGHTS.md).
+  hf_cache: "{root}/protein_embedding/huggingface_cache/hub"
   # Outputs. The site table and results are kept; the embeddings are large and cheap to remake.
   output_dir: "{root}/linear_probing"
   sites_dir: "{root}/linear_probing/sites"

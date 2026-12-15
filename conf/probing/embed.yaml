@@ -25,14 +25,17 @@ models:
   # RNA-FM (one token per nucleotide), multimolecule, the Hugging Face commit of the RNA-FM
   # CORAL runs (conf/coral_rna_fm.yaml), read from its snapshot folder. Environment coral-rna-fm.
   rna_fm:
-    weights: "{root}/protein_embedding/huggingface_cache/hub/models--multimolecule--rnafm/snapshots/7d6e73ad3b48e042b378f9a788a56ccb4d573a27"
+    weights: "{hf_cache}/models--multimolecule--rnafm/snapshots/7d6e73ad3b48e042b378f9a788a56ccb4d573a27"
     dim: 640
     alphabet: RNA
     batch_size: 256
-  # RiNALMo-mega (one token per nucleotide), multimolecule, present only in misaac's Hugging
-  # Face cache; read from its snapshot folder, never written. Environment coral-rna-fm.
+  # RiNALMo-mega (one token per nucleotide), multimolecule, read from its snapshot folder and
+  # never written. Environment coral-rna-fm. The reported runs read a colleague's cache; this
+  # path is our own cache at the same Hugging Face revision, which
+  # scripts/download_pretrained_weights.sh fetches (multimolecule/rinalmo-mega, revision
+  # 5e3a682eb856148fe81f12a25301962c9ffaf0ed).
   rinalmo_mega:
-    weights: /storage/research/dbmr_luisierlab/temp/misaac/code/CS-433-RNA-LM/.cache/huggingface/hub/models--multimolecule--rinalmo-mega/snapshots/5e3a682eb856148fe81f12a25301962c9ffaf0ed
+    weights: "{hf_cache}/models--multimolecule--rinalmo-mega/snapshots/5e3a682eb856148fe81f12a25301962c9ffaf0ed"
     dim: 640
     alphabet: RNA
     batch_size: 256

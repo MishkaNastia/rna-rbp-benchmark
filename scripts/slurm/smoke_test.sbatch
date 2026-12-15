@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Quick check that Slurm + conda env + package + configs work. Produces no results.
+# Quick check that Slurm, the pixi environment, the package and the configs work.
+# Produces no results. Run it after any change to the environment or the configs.
 # Usage (from the repo root):  sbatch scripts/slurm/smoke_test.sbatch
 #SBATCH --job-name=rrb-smoke
 #SBATCH --account=gratis
@@ -11,18 +12,27 @@
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --error=logs/%x-%j.err
 
-set -uo pipefail
+set -uo pipefail   # not -e: every step runs, and the exit code reports whether any failed
 W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 fail=0
 step() { echo; echo "=== $1"; shift; if "$@"; then echo "PASS"; else echo "FAIL"; fail=1; fi; }
 
-echo "host=$(hostname) cpus=${SLURM_CPUS_PER_TASK:-?} start=$(date)"
-step "conda env" bash -c 'module load Anaconda3 && eval "$(conda shell.bash hook)" && conda activate rna-rbp-benchmark'
-module load Anaconda3; eval "$(conda shell.bash hook)"; conda activate rna-rbp-benchmark
-step "imports" python -c "import src, src.data, src.models, src.evaluation, hydra; print('imports ok')"
-step "prepare config resolves" python scripts/prepare_sequences.py --cfg job --resolve
-step "unit tests (CPU-only)" python -m pytest -q -x
+echo "host=$(hostname) cpus=${SLURM_CPUS_PER_TASK:-?} commit=$(git rev-parse --short HEAD 2>/dev/null || echo none) start=$(date)"
+PIXI="${PIXI:-$HOME/.pixi/bin/pixi}"
+step "pixi environment" bash -c 'set +u; eval "$("'"$PIXI"'" shell-hook --frozen --manifest-path "'"$W"'/pixi.toml")"'
+set +u
+eval "$("$PIXI" shell-hook --frozen --manifest-path "$W/pixi.toml")"
+set -u
+
+step "imports" python -c "import src.data, src.verify, src.probing, src.failure_analysis, hydra; print('imports ok')"
+for task in prepare verify proteins failure_analysis; do
+  step "config $task resolves" python -c "
+from src.config import load_config
+load_config('$task')
+print('$task ok')"
+done
+step "unit tests (CPU only)" python -m pytest -q
 
 echo; echo "end=$(date)"; [ $fail -eq 0 ] && echo "SMOKE TEST: ALL PASSED" || echo "SMOKE TEST: SOMETHING FAILED"
 exit $fail

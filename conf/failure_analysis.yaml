@@ -14,11 +14,11 @@
 #   sbatch --dependency=afterok:<array job id> scripts/slurm/failure_baseline_combine.sbatch
 # P3, similarity to CORAL's training sets (stage 5), written to <...>/similarity/; the sbatch
 # files load BLAST+ (module BLAST+/2.14.0-gompi-2022b):
-#   sbatch scripts/slurm/failure_similarity.sbatch prepare     training sets, databases, proteins,
+#   sbatch scripts/slurm/failure_similarity_prepare.sbatch     training sets, databases, proteins,
 #                                                              genes (masked FASTA chunks)
-#   sbatch --array=0-99 scripts/slurm/failure_similarity.sbatch search      one task per gene chunk
-#   sbatch --array=0-97 scripts/slurm/failure_similarity.sbatch sites       one task per RBP
-#   sbatch scripts/slurm/failure_similarity.sbatch combine
+#   sbatch --array=0-99 scripts/slurm/failure_similarity_search.sbatch      one task per gene chunk
+#   sbatch --array=0-97 scripts/slurm/failure_similarity_sites.sbatch       one task per RBP
+#   sbatch scripts/slurm/failure_similarity_combine.sbatch
 # P5, pairs (stages 8 and 10): the encoders on matched pairs and models of a correctly ranked
 # pair, written to <...>/pairs/ (block `pairs`):
 #   python scripts/failure_pairs.py pairs.step=rbps pairs.rbp_index=0    one RBP
@@ -243,8 +243,8 @@ similarity:
 
 # P4 per-site features (stages 4, 6, 7; src/failure_analysis/site_features.py), written to
 # <...>/site_features/:
-#   sbatch scripts/slurm/failure_site_features.sbatch prepare   GENCODE transcripts, composition models
-#   sbatch scripts/slurm/failure_site_features.sbatch rbps      one array task per RBP
+#   sbatch scripts/slurm/failure_site_features_prepare.sbatch   GENCODE transcripts, composition models
+#   sbatch scripts/slurm/failure_site_features_rbps.sbatch      one array task per RBP
 site_features:
   step: all          # prepare: transcripts and composition models; rbps: per RBP; all: both
   rbp_index: null    # rbps step: an index into the sorted stage-1 RBPs (null = every RBP)

@@ -1,7 +1,13 @@
 # @package paths
 
-# Root directory
+# Root directory: everything this repository produces lives under it.
 root: ${oc.env:RNA_BENCHMARK_ROOT,/storage/research/dbmr_luisierlab/projects/rna_benchmark}
+
+# Reference data this repository reads but does not produce and does not distribute (genome,
+# annotation, repeats, the eCLIP GFFs, the RBP motifs). They sit outside paths.root because the
+# lab shares one copy. The defaults are that copy; point RNA_BENCHMARK_EXTERNAL at your own, or
+# override any single path below with its own variable. docs/DATA.md names the source of each.
+external: ${oc.env:RNA_BENCHMARK_EXTERNAL,/storage/research/dbmr_luisierlab/group/genomics}
 
 # ==============================
 # DATA
@@ -98,14 +104,14 @@ coral_hydra_rna_results_dir: ${paths.results_dir}/coral_hydra_rna
 # HydraRNA context experiments (conf/coral_hydra_rna_context.yaml). The encoder inputs and the
 # 201-nt slices of HydraRNA's states are temporary: <experiment>/inputs/ and the slice stores
 # go to scratch (deleted after 30 days); predictions and results are kept under the root.
-scratch_dir: /storage/scratch/dbmr_luisierlab/${oc.env:USER,unknown}
+scratch_dir: ${oc.env:RNA_BENCHMARK_SCRATCH,/storage/scratch/dbmr_luisierlab/${oc.env:USER,unknown}}
 coral_hydra_rna_context_work_dir: ${paths.scratch_dir}/coral_hydra_rna_context/eclip_${data.split}
 coral_hydra_rna_context_dir: ${paths.prediction_dir}/coral_hydra_rna/eclip_context_${data.split}
 coral_hydra_rna_context_results_dir: ${paths.results_dir}/coral_hydra_rna/eclip_context_${data.split}
 # GRCh38.p14, the reference rbpkit cut the gene sequences from (docs/DATA.md); .fai beside it.
-genome_fasta: /storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/GENCODE/GRCh38.p14.genome.fa
+genome_fasta: ${oc.env:RNA_BENCHMARK_GENOME,${paths.external}/annotation/hg38/GENCODE/GRCh38.p14.genome.fa}
 # GENCODE v44 annotation, the release of rbpkit's gene ids: gene names and types.
-gencode_gtf: /storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz
+gencode_gtf: ${oc.env:RNA_BENCHMARK_GENCODE,${paths.external}/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz}
 
 # Failure-mode analysis of the CORAL variants (conf/failure_analysis.yaml): one subfolder per
 # stage (unify/, ...). Its inputs, read only, are the variants' scores on the eCLIP test sites:
@@ -128,11 +134,11 @@ output_dir: ${hydra:runtime.output_dir}
 # RNA search, repeat content); the raw eCLIP crosslink-count GFFs rbpkit read (docs/DATA.md);
 # the human RBP motifs (ATtRACT + CIS-BP-RNA, MEME format).
 coral_rbd_dir: ${paths.models.coral.repo}/data/rbd
-rmsk_gtf: /storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/UCSC/hg38_rmsk.gtf.gz
+rmsk_gtf: ${oc.env:RNA_BENCHMARK_RMSK,${paths.external}/annotation/hg38/UCSC/hg38_rmsk.gtf.gz}
 # RepeatMasker class and family of each element name of rmsk_gtf (all 15,600 names present):
 # UCSC's hg38 rmsk table (hgdownload.soe.ucsc.edu/goldenPath/hg38/database/rmsk.txt.gz, dated
 # 2022-10-19), columns repName, repClass, repFamily, distinct rows, header "name class family".
 # Made on 2026-12-13 with: curl -sS --fail <url> | gunzip -c | cut -f11-13 | sort -u
 rmsk_classes: ${paths.root}/annotation/ucsc_hg38_rmsk_classes.tsv
-clip_gff_dir: /storage/research/dbmr_luisierlab/group/genomics/CLIP_for_raphaelle/hg38
-rbp_motif_meme: /storage/research/dbmr_luisierlab/group/genomics/zmxu/ALS_Compartmentalization/RBP_Motifs/motifs.meme
+clip_gff_dir: ${oc.env:RNA_BENCHMARK_CLIP_GFF,${paths.external}/CLIP_for_raphaelle/hg38}
+rbp_motif_meme: ${oc.env:RNA_BENCHMARK_MOTIFS,${paths.external}/zmxu/ALS_Compartmentalization/RBP_Motifs/motifs.meme}
