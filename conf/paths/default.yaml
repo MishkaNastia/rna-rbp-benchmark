@@ -42,6 +42,16 @@ models:
     repo: ${paths.root}/Models/Coral
     checkpoint: ${paths.models.coral.repo}/checkpoints/coral-epoch-9
     rna_encoder: ${paths.models.coral.repo}/DNABERT-2-117M
+    datasets: ${paths.models.coral.repo}/data/datasets   # CORAL's own folds (train.csv, val.csv)
+  # HydraRNA (github.com/GuipengLi/HydraRNA, commit 2a3f5a2), the full-length RNA encoder of
+  # the coral_hydra_rna task. An external clone, never edited; its stack cannot share an
+  # environment with ours (see docs/HYDRARNA.md), so only scripts/hydrarna/ reads it.
+  hydra_rna:
+    repo: ${paths.root}/Models/HydraRNA
+    # Feature-extraction checkpoint from the authors' Drive folder (weights/download_url.txt).
+    # _V2.pt is for the secondary-structure task only and is not used here.
+    checkpoint: ${paths.models.hydra_rna.repo}/weights/HydraRNA_model.pt
+    dictionary: ${paths.models.hydra_rna.repo}/dict   # dict.txt, the fairseq task dictionary
 
 # ==============================
 # OUTPUTS
@@ -60,8 +70,69 @@ coral_attention_dir: ${paths.coral_results_dir}/eclip_l${data.length}_${data.spl
 # Our own CORAL runs (scripts/predict_coral.py), same layout as coral_attention_dir.
 coral_runs_dir: ${paths.prediction_dir}/coral/eclip_l${data.length}_${data.split}_attention_profiles
 
+# Frozen RNA-FM CORAL variant (conf/coral_rna_fm.yaml). Inputs, read only: the protein states
+# of CORAL's folds and misaac's finished training run (epoch-<N>.pt, metrics.csv).
+coral_fold_states_dir: ${paths.coral_dir}/protein_embedding/rna_fm_coral
+coral_rna_fm_reference_dir: ${paths.coral_results_dir}/rna_fm_coral
+# Our own training runs: <split>/fold_<n>/ in each.
+coral_rna_fm_checkpoint_dir: ${paths.checkpoint_dir}/coral_rna_fm
+coral_rna_fm_results_dir: ${paths.results_dir}/coral_rna_fm
+# RNA-FM context experiment (conf/coral_rna_fm_context.yaml): <cell_line>/<RBP>/rep<N>/ with
+# the scores and profiles per input, then the comparison's tables and figures in a folder per
+# set of cell lines (e.g. HepG2_K562/).
+coral_rna_fm_context_dir: ${paths.prediction_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
+coral_rna_fm_context_results_dir: ${paths.results_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
+# Earlier runs on the same eCLIP test sites, which that comparison reads (one <RBP>/ folder
+# each): misaac's CORAL (DNABERT-2) runs on the 201- and 1001-nt windows and his RNA-FM CORAL
+# run on the 1001-nt windows.
+coral_attention_l201_dir: ${paths.coral_results_dir}/eclip_l201_${data.split}_attention_profiles
+coral_attention_l1001_dir: ${paths.coral_results_dir}/eclip_l1001_${data.split}_attention_profiles
+coral_rna_fm_eclip_l1001_dir: ${paths.coral_results_dir}/rna_fm_coral_eclip_l1001_${data.split}
+
+# Full-length HydraRNA variant (conf/coral_hydra_rna.yaml), kept apart from the RNA-FM run so
+# neither can overwrite the other. The RNA state cache is an input built once per fold.
+coral_hydra_rna_states_dir: ${paths.coral_dir}/rna_embedding/hydra_rna
+coral_hydra_rna_checkpoint_dir: ${paths.checkpoint_dir}/coral_hydra_rna
+coral_hydra_rna_results_dir: ${paths.results_dir}/coral_hydra_rna
+
+# HydraRNA context experiments (conf/coral_hydra_rna_context.yaml). The encoder inputs and the
+# 201-nt slices of HydraRNA's states are temporary: <experiment>/inputs/ and the slice stores
+# go to scratch (deleted after 30 days); predictions and results are kept under the root.
+scratch_dir: /storage/scratch/dbmr_luisierlab/${oc.env:USER,unknown}
+coral_hydra_rna_context_work_dir: ${paths.scratch_dir}/coral_hydra_rna_context/eclip_${data.split}
+coral_hydra_rna_context_dir: ${paths.prediction_dir}/coral_hydra_rna/eclip_context_${data.split}
+coral_hydra_rna_context_results_dir: ${paths.results_dir}/coral_hydra_rna/eclip_context_${data.split}
+# GRCh38.p14, the reference rbpkit cut the gene sequences from (docs/DATA.md); .fai beside it.
+genome_fasta: /storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/GENCODE/GRCh38.p14.genome.fa
+# GENCODE v44 annotation, the release of rbpkit's gene ids: gene names and types.
+gencode_gtf: /storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz
+
+# Failure-mode analysis of the CORAL variants (conf/failure_analysis.yaml): one subfolder per
+# stage (unify/, ...). Its inputs, read only, are the variants' scores on the eCLIP test sites:
+# the pretrained CORAL (DNABERT-2, coral-epoch-9) at every window length, {length} filled in by
+# src/failure_analysis (one <RBP>/ folder of part-*.parquet each), and misaac's frozen DNABERT-2
+# and RiNALMo variants (fold 256) on the 1001-nt windows, like coral_rna_fm_eclip_l1001_dir (one
+# <RBP>/scores.parquet each).
+failure_analysis_dir: ${paths.results_dir}/failure_analysis
+coral_attention_length_dir: ${paths.coral_results_dir}/eclip_l{length}_${data.split}_attention_profiles
+coral_frozen_dnabert2_eclip_l1001_dir: ${paths.coral_results_dir}/frozen_dnabert2_coral_eclip_l1001_${data.split}
+coral_frozen_rinalmo_eclip_l1001_dir: ${paths.coral_results_dir}/frozen_rinalmo_mega_coral_eclip_l1001_${data.split}
+
 # ==============================
 # HYDRA
 # ==============================
 
 output_dir: ${hydra:runtime.output_dir}
+# Inputs of P3 and P4 of the failure analysis, read only. CORAL's RBD annotations (Pfam hits of
+# its proteins, the RBD-to-Pfam map); UCSC's RepeatMasker track of hg38 (repeat masking of the
+# RNA search, repeat content); the raw eCLIP crosslink-count GFFs rbpkit read (docs/DATA.md);
+# the human RBP motifs (ATtRACT + CIS-BP-RNA, MEME format).
+coral_rbd_dir: ${paths.models.coral.repo}/data/rbd
+rmsk_gtf: /storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/UCSC/hg38_rmsk.gtf.gz
+# RepeatMasker class and family of each element name of rmsk_gtf (all 15,600 names present):
+# UCSC's hg38 rmsk table (hgdownload.soe.ucsc.edu/goldenPath/hg38/database/rmsk.txt.gz, dated
+# 2022-10-19), columns repName, repClass, repFamily, distinct rows, header "name class family".
+# Made on 2026-12-13 with: curl -sS --fail <url> | gunzip -c | cut -f11-13 | sort -u
+rmsk_classes: ${paths.root}/annotation/ucsc_hg38_rmsk_classes.tsv
+clip_gff_dir: /storage/research/dbmr_luisierlab/group/genomics/CLIP_for_raphaelle/hg38
+rbp_motif_meme: /storage/research/dbmr_luisierlab/group/genomics/zmxu/ALS_Compartmentalization/RBP_Motifs/motifs.meme

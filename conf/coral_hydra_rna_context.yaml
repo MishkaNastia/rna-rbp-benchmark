@@ -1,0 +1,131 @@
+# HydraRNA context experiments (src/coral_pipeline/hydra_rna_context*.py, docs/CORAL.md
+# section 10): does HydraRNA's encoding of more RNA around an eCLIP site help the trained
+# HydraRNA CORAL variant score the site? Every condition encodes another input and keeps the
+# states of the same nucleotides, the site's prepared slice_length window, which then go
+# through CORAL's cross-attention, pooling and classifier (the checkpoint below, frozen).
+# From the repo root:
+#   python scripts/prepare_coral_hydra_rna_context.py            inputs and checks (CPU, pixi)
+#   sbatch scripts/slurm/hydra_rna_context.sbatch <experiment>   encode (coral-hydra-rna), then
+#                                                                score (coral-rna-fm)
+#   python scripts/compare_coral_hydra_rna_context.py            tables and figures (pixi)
+# context.experiment chooses the experiment in each step.
+defaults:
+  - coral_hydra_rna   # model (HydraRNA, CORAL), rna.max_length, fold, paths, data
+  - _self_
+
+data:
+  cell_lines: [HepG2, K562]
+  length: 1001        # the sites: the prepared L1001 test sites, as in the RNA-FM context run
+
+# As in conf/prepare.yaml (Hydra cannot include both configs: paths would appear twice).
+preprocessing:
+  drop_columns:
+    - utr3_coordinates
+    - utr5_coordinates
+    - exon_coordinates
+    - intron_coordinates
+    - full_coordinates
+  validate: true
+  files: null       # null = every discovered test file of data.cell_lines, or a list of selectors
+  max_files: null
+
+context:
+  experiment: full_length   # which of experiments below to prepare, score or compare
+  slice_length: 201         # nt around the site given to CORAL (odd), in every condition
+  min_positives: 20         # files with fewer eligible positives are flagged (coverage.csv)
+  check_genome: true        # compare every eligible gene with paths.genome_fasta
+  overwrite: false          # true: replace finished inputs of the experiment
+  experiments:
+    # Conditions: input length in nt, a window around the site shifted inwards at gene ends as
+    # prepare shifts its windows; null = the whole gene (pre-mRNA span), never truncated.
+    full_length:            # Experiment 1: genes HydraRNA reads whole
+      min_gene_length: 1001                 # the longest window below must fit
+      max_gene_length: ${rna.max_length}    # 10,240 nt: HydraRNA's limit
+      conditions:
+        window_201: 201
+        context_1001: 1001
+        full_context: null
+      positives_per_file: null              # every eligible site
+    increasing_context:     # Experiment 2: longer genes, site-centred windows of growing size
+      min_gene_length: 10241
+      max_gene_length: null                 # no upper limit
+      conditions:
+        window_201: 201
+        context_1001: 1001
+        context_4095: 4095
+        context_10239: 10239                # + <s>/</s> = 10,241 tokens, within HydraRNA's 10,242
+      positives_per_file: null
+    increasing_context_100k:  # Experiment 2 on a pair-preserving subset (all sites: > 25 GPU-h)
+      min_gene_length: ${context.experiments.increasing_context.min_gene_length}
+      max_gene_length: ${context.experiments.increasing_context.max_gene_length}
+      conditions: ${context.experiments.increasing_context.conditions}
+      positives_per_file: 357               # x 2 x 140 files = 99,960 sites
+  # Strata and seed of an experiment's pair-preserving subset (positives_per_file above;
+  # hydra_rna_context.select_pairs).
+  subset:
+    gene_length_bins: [20000, 50000, 100000, 300000]   # inner edges of the strata, nt
+    seed: 0
+  # Scoring (coral-rna-fm env): CORAL's head on the saved slices, float32.
+  checkpoint: ${paths.coral_hydra_rna_checkpoint_dir}/${fold.split}/fold_${fold.number}/epoch-3.pt
+  batch_size: 32            # slices per head call (64 ran out of memory on an rtx4090 with long proteins)
+  profile_dtype: float16    # attention profiles; margins stay float32
+  file_index: null          # one source file (an array task), or null for every file
+  states_dir: null          # slice stores; null = <work_dir>/<experiment>/states/<file or all>
+
+# Encoding (coral-hydra-rna env, scripts/encode_hydra_rna_context.py).
+encode:
+  batch_tokens: 65536       # equally long inputs are encoded together up to this many tokens
+  check_batches: 2          # per condition, batches re-encoded one input at a time and compared
+  limit_inputs: null        # debug: encode only the first N inputs per condition, then stop
+                            # before scoring (set context.states_dir to a scratch folder)
+
+# Comparison (pixi env): per cell line and RBP on the sites every source scored, then across
+# RBPs, into <paths.coral_hydra_rna_context_results_dir>/<experiment>/.
+compare:
+  bootstrap: 1000           # gene resamples per file
+  confidence: 0.95
+  seed: 0
+  isolation_nt: 512         # "isolated" subset: no other positive of the file within this many
+                            # nt (rbpkit kept negatives >= 512 nt from every crosslink)
+  min_stratum_positives: 10 # per file, for the region and gene-length strata
+  gene_length_bins:         # inner edges of the gene-length strata, per experiment
+    full_length: [3000, 5000, 7000, 9000]
+    increasing_context: [20000, 50000, 100000, 300000]
+    increasing_context_100k: ${compare.gene_length_bins.increasing_context}
+  pairs:                    # (a, b), differences a - b; the first is the primary comparison
+    full_length:
+      - [full_context, window_201]
+      - [full_context, context_1001]
+      - [context_1001, window_201]
+      - [window_201, rna_fm_window]
+      - [context_1001, rna_fm_context]
+      - [window_201, dnabert2_l201]
+    increasing_context:
+      - [context_10239, window_201]
+      - [context_4095, window_201]
+      - [context_1001, window_201]
+      - [context_10239, context_4095]
+      - [context_4095, context_1001]
+      - [window_201, rna_fm_window]
+      - [context_1001, rna_fm_context]
+      - [window_201, dnabert2_l201]
+    increasing_context_100k: ${compare.pairs.increasing_context}
+  # Earlier runs on the same test sites, joined by site_id: folder, file pattern ({cell_line}
+  # and {rbp} filled in; files holding a cell_line column are filtered on it), score column.
+  references:
+    rna_fm_window:          # RNA-FM CORAL, 201 nt encoded alone (RNA-FM context run)
+      dir: ${paths.coral_rna_fm_context_dir}
+      files: "{cell_line}/{rbp}/rep1/window/part-*.parquet"
+      score: margin
+    rna_fm_context:         # RNA-FM CORAL, 201 states cut from the 1001-nt encoding
+      dir: ${paths.coral_rna_fm_context_dir}
+      files: "{cell_line}/{rbp}/rep1/context/part-*.parquet"
+      score: margin
+    dnabert2_l201:          # the original CORAL (DNABERT-2) on the 201-nt windows
+      dir: ${paths.coral_attention_l201_dir}
+      files: "{rbp}/part-*.parquet"
+      score: interaction_probability
+    dnabert2_l1001:
+      dir: ${paths.coral_attention_l1001_dir}
+      files: "{rbp}/part-*.parquet"
+      score: interaction_probability

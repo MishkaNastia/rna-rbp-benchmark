@@ -1,0 +1,38 @@
+# Exploratory follow-up of the linear probing experiment: which 4-mers separate an RBP's
+# crosslink sites from its matched negatives (linear_probing/motifs.py, run by
+# linear_probing/scripts/motifs.py). Model-free counts on the site tables; no probe is refitted
+# and the probes' results are not read.
+#
+# Values in braces are filled in from the paths of linear_probing/config.yaml.
+
+k: 4
+split: train          # counted on train windows only, so val and test stay untouched
+
+# Enrichment of a k-mer for one RBP: log2 of its frequency among all k-mers of the positive
+# windows over that among the negative windows, each count + pseudocount.
+pseudocount: 1
+
+# Zones of a window, by where a k-mer lies relative to the crosslinked nucleotide:
+# "site": k-mers covering any position within +-near_site nt of it; "flank": all other k-mers.
+# UV crosslinking favours uridines at and next to the crosslinked nucleotide, and negatives
+# are matched on the centre letter only, so a crosslinking bias shows up in "site" and not in
+# "flank".
+near_site: 5
+
+# Uncertainty: whole train genes resampled with replacement (sites of one gene are not
+# independent). Seed per RBP: [seed, CRC-32 of the RBP's name] (report.rbp_seed).
+bootstrap:
+  resamples: 1000
+  seed: 42
+  level: 0.95
+
+fdr: 0.05             # Benjamini-Hochberg over the 4^k k-mers of one RBP and zone
+
+# Positional profiles: occurrence rate of every k-mer at each offset from the crosslinked
+# nucleotide (start of the k-mer - clip_index), per class, for these offsets.
+offsets: [-100, 97]
+smooth: 5             # running mean over this many offsets, in the figures only
+
+top: 5                # k-mers per RBP in report.md and the per-RBP figures
+
+motifs_dir: "{output_dir}/motifs"   # tables, figures and report.md

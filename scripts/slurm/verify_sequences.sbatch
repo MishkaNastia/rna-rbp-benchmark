@@ -15,8 +15,8 @@
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --error=logs/%x-%j.err
 # Sizing: single-threaded. The genome group holds every row of the set at once (seq alone is
-# about L bytes per row): rep1 test split, L=201 (1.17 M rows) estimated well under 16G and
-# 30 min; a training split at a large L needs more (e.g. --mem=64G --time=02:00:00).
+# about L bytes per row). Rep1 test split, L=201 (1.17 M rows): 3 min, 0.9 GB (job 24529943);
+# a training split at a large L needs more (e.g. --mem=64G --time=02:00:00).
 
 set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"

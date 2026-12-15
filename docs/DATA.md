@@ -99,6 +99,12 @@ Parameters (same for all): `seed 42`, `split_by gene`, `splits 80/10/10`, `max_p
   replicates (AUH: 12,071/12,071, *checked*), so replicates can be pooled without leakage.
 - Homologous genes cross splits (AUH rep1: 3,397 cross-split links; report `split_leakage`).
 - Replicates are processed separately; raw-site overlap between them is low (AUH Jaccard 0.03).
+- Each RBP and cell line has its own split (shared by its replicates): across RBPs and cell
+  lines the splits are independent. A gene in two rep1 files is in the same split 65–68% of
+  the time (all 9,730 pairs of the 140 files; QKI HepG2 vs K562: 66%), as independent
+  80/10/10 splits give (*checked*). So a test gene of one RBP that another RBP's file also
+  holds is a training gene there about 80% of the time, and RBPs share test genes only by
+  chance (about 9%).
 
 ## Things to handle in preprocessing
 

@@ -1,0 +1,41 @@
+# Frozen RNA-FM CORAL variant (src/coral_pipeline/rna_fm.py, train_rna_fm.py): training and
+# validation on one fold of CORAL's own dataset (python scripts/train_coral_rna_fm.py).
+# Defaults are those of misaac's run (scripts/misaac/coral/rna_fm_overlay, docs/CORAL.md).
+defaults:
+  - paths: default
+  - data: default   # not used by this task; paths/default.yaml refers to it
+  - fold: coral_componentwise_256   # shared with coral_hydra_rna.yaml, so they cannot drift
+  - _self_
+
+model:
+  repo: ${paths.models.coral.repo}               # original CORAL clone: cross-attention, pooler
+  rna_fm: multimolecule/rnafm                    # frozen RNA encoder, read from paths.hf_cache_dir
+  rna_fm_revision: 7d6e73ad3b48e042b378f9a788a56ccb4d573a27  # Hugging Face commit, as misaac's run
+  protein_encoder: facebook/esm2_t30_150M_UR50D  # encoder the saved protein states must come from
+  protein_hidden_size: 640                       # size of the saved protein states
+  hidden_size: 768                               # CORAL's cross-attention size
+  num_cross_layers: 2
+  device: cuda
+
+# RNA-FM reads at most 1024 nt: longer RNAs are cut into overlapping windows and the window
+# scores of a pair are pooled (normalized log-sum-exp).
+chunks:
+  window_length: 1001   # nt
+  stride: 500           # nt between window starts
+
+train:
+  epochs: 10
+  parent_batch_size: 1  # RNA-protein pairs per optimizer step, before cutting into windows
+  lr: 1.0e-5
+  warmup_pct: 0.05      # share of all steps with linear warm-up
+  num_workers: 0
+  seed: 42
+
+# python scripts/evaluate_coral_rna_fm.py: validation pairs scored with one checkpoint.
+# The default is misaac's selected epoch.
+evaluate:
+  checkpoint: ${paths.coral_rna_fm_reference_dir}/${fold.split}/fold_${fold.number}/epoch-4.pt
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}

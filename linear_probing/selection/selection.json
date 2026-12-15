@@ -1,0 +1,2446 @@
+{
+  "method": "numpy.random.default_rng(seed).choice(sorted(eligible), n, replace=False)",
+  "seed": 42,
+  "n": 15,
+  "numpy": "2.5.5",
+  "protocol": "eCLIP",
+  "cell_line": "HepG2",
+  "replicate": 1,
+  "splits": [
+    "train",
+    "val",
+    "test"
+  ],
+  "criterion": "every split has >= 1 positives and >= 1 negatives in the rbpkit file and in the windows",
+  "candidates": [
+    "AGGF1",
+    "AUH",
+    "BCCIP",
+    "BUD13",
+    "CDC40",
+    "CSTF2",
+    "CSTF2T",
+    "DDX3X",
+    "DDX55",
+    "DDX59",
+    "DDX6",
+    "DKC1",
+    "EFTUD2",
+    "EIF3D",
+    "FASTKD2",
+    "FKBP4",
+    "FUBP3",
+    "GRSF1",
+    "GRWD1",
+    "GTF2F1",
+    "HNRNPA1",
+    "HNRNPC",
+    "HNRNPK",
+    "HNRNPM",
+    "HNRNPU",
+    "HNRNPUL1",
+    "IGF2BP1",
+    "IGF2BP3",
+    "ILF3",
+    "LARP4",
+    "LARP7",
+    "LIN28B",
+    "LSM11",
+    "NCBP2",
+    "NKRF",
+    "NOL12",
+    "PCBP2",
+    "PPIG",
+    "PTBP1",
+    "QKI",
+    "RBFOX2",
+    "RBM15",
+    "RBM22",
+    "RPS5",
+    "SF3A3",
+    "SF3B4",
+    "SFPQ",
+    "SMNDC1",
+    "SND1",
+    "SRSF1",
+    "SRSF7",
+    "SRSF9",
+    "SUB1",
+    "SUPV3L1",
+    "TAF15",
+    "TIA1",
+    "TRA2A",
+    "TROVE2",
+    "U2AF1",
+    "U2AF2",
+    "UCHL5",
+    "XRCC6",
+    "XRN2"
+  ],
+  "eligible": [
+    "AGGF1",
+    "AUH",
+    "BCCIP",
+    "BUD13",
+    "CDC40",
+    "CSTF2",
+    "CSTF2T",
+    "DDX3X",
+    "DDX55",
+    "DDX59",
+    "DDX6",
+    "DKC1",
+    "EFTUD2",
+    "EIF3D",
+    "FASTKD2",
+    "FKBP4",
+    "FUBP3",
+    "GRSF1",
+    "GRWD1",
+    "GTF2F1",
+    "HNRNPA1",
+    "HNRNPC",
+    "HNRNPK",
+    "HNRNPM",
+    "HNRNPU",
+    "HNRNPUL1",
+    "IGF2BP1",
+    "IGF2BP3",
+    "ILF3",
+    "LARP4",
+    "LARP7",
+    "LIN28B",
+    "LSM11",
+    "NCBP2",
+    "NKRF",
+    "NOL12",
+    "PCBP2",
+    "PPIG",
+    "PTBP1",
+    "QKI",
+    "RBFOX2",
+    "RBM15",
+    "RBM22",
+    "RPS5",
+    "SF3A3",
+    "SF3B4",
+    "SFPQ",
+    "SMNDC1",
+    "SND1",
+    "SRSF1",
+    "SRSF7",
+    "SRSF9",
+    "SUB1",
+    "SUPV3L1",
+    "TAF15",
+    "TIA1",
+    "TRA2A",
+    "TROVE2",
+    "U2AF1",
+    "U2AF2",
+    "UCHL5",
+    "XRCC6",
+    "XRN2"
+  ],
+  "drawn_order": [
+    "CDC40",
+    "CSTF2",
+    "NCBP2",
+    "SMNDC1",
+    "DKC1",
+    "SF3B4",
+    "TAF15",
+    "SF3A3",
+    "HNRNPK",
+    "SFPQ",
+    "SUB1",
+    "LIN28B",
+    "PTBP1",
+    "QKI",
+    "U2AF1"
+  ],
+  "selected": [
+    "CDC40",
+    "CSTF2",
+    "DKC1",
+    "HNRNPK",
+    "LIN28B",
+    "NCBP2",
+    "PTBP1",
+    "QKI",
+    "SF3A3",
+    "SF3B4",
+    "SFPQ",
+    "SMNDC1",
+    "SUB1",
+    "TAF15",
+    "U2AF1"
+  ],
+  "checks": {
+    "selected: every split has positives and negatives in both sources": true,
+    "selected: rbpkit counts equal rbpkit's report": true,
+    "selected: no gene id shared by two splits": true
+  },
+  "created": "2026-12-13T23:52:21",
+  "user": "ag26j014",
+  "git": {
+    "commit": "98a52addee1b683a3623fff5fe76b4ecf64e66a8",
+    "linear_probing_changed": true
+  },
+  "config": {
+    "shared": {
+      "paths": {
+        "root": "/storage/research/dbmr_luisierlab/projects/rna_benchmark",
+        "scratch": "/storage/scratch/dbmr_luisierlab/ag26j014",
+        "clip_dir": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed",
+        "test_windows": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201",
+        "test_report": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/reports/L201/test",
+        "train_windows": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201",
+        "train_report": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/reports/L201/train",
+        "val_windows": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201",
+        "val_report": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/reports/L201/val",
+        "output_dir": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/linear_probing",
+        "sites_dir": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/linear_probing/sites",
+        "embedding_dir": "/storage/scratch/dbmr_luisierlab/ag26j014/linear_probing/embeddings"
+      },
+      "data": {
+        "cell_line": "HepG2",
+        "replicate": 1,
+        "length": 201,
+        "splits": [
+          "train",
+          "val",
+          "test"
+        ]
+      },
+      "selection": {
+        "n_rbps": 15,
+        "seed": 42
+      },
+      "filters": {
+        "alphabet": "ACGT"
+      },
+      "balance": {
+        "share_range": [
+          0.49,
+          0.51
+        ],
+        "max_unbalanced_increase": 0.01
+      }
+    },
+    "step": {
+      "protocol": "eCLIP",
+      "min_positives": 1,
+      "min_negatives": 1,
+      "selected_file": "linear_probing/selected_rbps.txt",
+      "output_dir": "linear_probing/selection"
+    }
+  },
+  "inputs": [
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AGGF1/rep1_report.json",
+      "size_bytes": 19543,
+      "mtime": "2026-11-28T15:05:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AGGF1/rep1_train.parquet",
+      "size_bytes": 213550229,
+      "mtime": "2026-11-28T15:05:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/AGGF1/train.parquet",
+      "size_bytes": 25871058,
+      "mtime": "2026-12-09T11:01:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AGGF1/rep1_val.parquet",
+      "size_bytes": 25242936,
+      "mtime": "2026-11-28T15:05:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/AGGF1/val.parquet",
+      "size_bytes": 3228206,
+      "mtime": "2026-12-09T10:59:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AGGF1/rep1_test.parquet",
+      "size_bytes": 29971174,
+      "mtime": "2026-11-28T15:05:25"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/AGGF1/test.parquet",
+      "size_bytes": 3461294,
+      "mtime": "2026-12-04T21:20:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AUH/rep1_report.json",
+      "size_bytes": 19528,
+      "mtime": "2026-11-28T15:05:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AUH/rep1_train.parquet",
+      "size_bytes": 212877143,
+      "mtime": "2026-11-28T15:04:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/AUH/train.parquet",
+      "size_bytes": 39629798,
+      "mtime": "2026-12-09T11:02:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AUH/rep1_val.parquet",
+      "size_bytes": 28403846,
+      "mtime": "2026-11-28T15:04:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/AUH/val.parquet",
+      "size_bytes": 5015996,
+      "mtime": "2026-12-09T10:59:49"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/AUH/rep1_test.parquet",
+      "size_bytes": 25915079,
+      "mtime": "2026-11-28T15:04:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/AUH/test.parquet",
+      "size_bytes": 4740465,
+      "mtime": "2026-12-04T21:20:14"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BCCIP/rep1_report.json",
+      "size_bytes": 19578,
+      "mtime": "2026-11-28T18:52:34"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BCCIP/rep1_train.parquet",
+      "size_bytes": 250672644,
+      "mtime": "2026-11-28T18:51:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/BCCIP/train.parquet",
+      "size_bytes": 18387967,
+      "mtime": "2026-12-09T11:03:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BCCIP/rep1_val.parquet",
+      "size_bytes": 31990014,
+      "mtime": "2026-11-28T18:51:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/BCCIP/val.parquet",
+      "size_bytes": 2449636,
+      "mtime": "2026-12-09T10:59:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BCCIP/rep1_test.parquet",
+      "size_bytes": 30927352,
+      "mtime": "2026-11-28T18:52:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/BCCIP/test.parquet",
+      "size_bytes": 2254600,
+      "mtime": "2026-12-04T21:20:15"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BUD13/rep1_report.json",
+      "size_bytes": 19561,
+      "mtime": "2026-11-28T22:25:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BUD13/rep1_train.parquet",
+      "size_bytes": 204700865,
+      "mtime": "2026-11-28T22:24:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/BUD13/train.parquet",
+      "size_bytes": 24063269,
+      "mtime": "2026-12-09T11:03:39"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BUD13/rep1_val.parquet",
+      "size_bytes": 23019360,
+      "mtime": "2026-11-28T22:24:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/BUD13/val.parquet",
+      "size_bytes": 2927436,
+      "mtime": "2026-12-09T10:59:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/BUD13/rep1_test.parquet",
+      "size_bytes": 24821329,
+      "mtime": "2026-11-28T22:24:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/BUD13/test.parquet",
+      "size_bytes": 2976355,
+      "mtime": "2026-12-04T21:20:20"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CDC40/rep1_report.json",
+      "size_bytes": 19517,
+      "mtime": "2026-11-28T22:26:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CDC40/rep1_train.parquet",
+      "size_bytes": 216913577,
+      "mtime": "2026-11-28T22:25:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/CDC40/train.parquet",
+      "size_bytes": 13223887,
+      "mtime": "2026-12-09T11:03:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CDC40/rep1_val.parquet",
+      "size_bytes": 25058513,
+      "mtime": "2026-11-28T22:25:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/CDC40/val.parquet",
+      "size_bytes": 1504099,
+      "mtime": "2026-12-09T10:59:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CDC40/rep1_test.parquet",
+      "size_bytes": 24937848,
+      "mtime": "2026-11-28T22:25:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/CDC40/test.parquet",
+      "size_bytes": 1603088,
+      "mtime": "2026-12-04T21:20:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2/rep1_report.json",
+      "size_bytes": 19513,
+      "mtime": "2026-11-28T22:37:39"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2/rep1_train.parquet",
+      "size_bytes": 229845054,
+      "mtime": "2026-11-28T22:37:04"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/CSTF2/train.parquet",
+      "size_bytes": 13824443,
+      "mtime": "2026-12-09T11:04:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2/rep1_val.parquet",
+      "size_bytes": 28523730,
+      "mtime": "2026-11-28T22:37:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/CSTF2/val.parquet",
+      "size_bytes": 1617146,
+      "mtime": "2026-12-09T11:00:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2/rep1_test.parquet",
+      "size_bytes": 31059652,
+      "mtime": "2026-11-28T22:37:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/CSTF2/test.parquet",
+      "size_bytes": 1915967,
+      "mtime": "2026-12-04T21:20:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2T/rep1_report.json",
+      "size_bytes": 19566,
+      "mtime": "2026-11-28T22:35:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2T/rep1_train.parquet",
+      "size_bytes": 212115113,
+      "mtime": "2026-11-28T22:34:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/CSTF2T/train.parquet",
+      "size_bytes": 27205526,
+      "mtime": "2026-12-09T11:05:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2T/rep1_val.parquet",
+      "size_bytes": 25716500,
+      "mtime": "2026-11-28T22:34:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/CSTF2T/val.parquet",
+      "size_bytes": 3361175,
+      "mtime": "2026-12-09T11:00:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/CSTF2T/rep1_test.parquet",
+      "size_bytes": 24892435,
+      "mtime": "2026-11-28T22:34:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/CSTF2T/test.parquet",
+      "size_bytes": 3340226,
+      "mtime": "2026-12-04T21:20:29"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX3X/rep1_report.json",
+      "size_bytes": 19569,
+      "mtime": "2026-11-28T22:43:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX3X/rep1_train.parquet",
+      "size_bytes": 211921555,
+      "mtime": "2026-11-28T22:42:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX3X/train.parquet",
+      "size_bytes": 32758213,
+      "mtime": "2026-12-09T11:05:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX3X/rep1_val.parquet",
+      "size_bytes": 27389394,
+      "mtime": "2026-11-28T22:42:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX3X/val.parquet",
+      "size_bytes": 4242802,
+      "mtime": "2026-12-09T11:00:12"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX3X/rep1_test.parquet",
+      "size_bytes": 25919932,
+      "mtime": "2026-11-28T22:42:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/DDX3X/test.parquet",
+      "size_bytes": 4004967,
+      "mtime": "2026-12-04T21:20:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX55/rep1_report.json",
+      "size_bytes": 19561,
+      "mtime": "2026-11-28T22:48:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX55/rep1_train.parquet",
+      "size_bytes": 203530837,
+      "mtime": "2026-11-28T22:48:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX55/train.parquet",
+      "size_bytes": 26424787,
+      "mtime": "2026-12-09T11:06:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX55/rep1_val.parquet",
+      "size_bytes": 25620093,
+      "mtime": "2026-11-28T22:48:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX55/val.parquet",
+      "size_bytes": 3389482,
+      "mtime": "2026-12-09T11:00:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX55/rep1_test.parquet",
+      "size_bytes": 25527245,
+      "mtime": "2026-11-28T22:48:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/DDX55/test.parquet",
+      "size_bytes": 3473095,
+      "mtime": "2026-12-04T21:20:41"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX59/rep1_report.json",
+      "size_bytes": 19521,
+      "mtime": "2026-11-28T22:51:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX59/rep1_train.parquet",
+      "size_bytes": 217493428,
+      "mtime": "2026-11-28T22:51:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX59/train.parquet",
+      "size_bytes": 14870548,
+      "mtime": "2026-12-09T11:06:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX59/rep1_val.parquet",
+      "size_bytes": 25648746,
+      "mtime": "2026-11-28T22:51:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX59/val.parquet",
+      "size_bytes": 1687536,
+      "mtime": "2026-12-09T11:00:20"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX59/rep1_test.parquet",
+      "size_bytes": 26953526,
+      "mtime": "2026-11-28T22:51:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/DDX59/test.parquet",
+      "size_bytes": 1952641,
+      "mtime": "2026-12-04T21:20:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX6/rep1_report.json",
+      "size_bytes": 19580,
+      "mtime": "2026-11-28T22:58:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX6/rep1_train.parquet",
+      "size_bytes": 207639726,
+      "mtime": "2026-11-28T22:57:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX6/train.parquet",
+      "size_bytes": 33940651,
+      "mtime": "2026-12-09T11:07:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX6/rep1_val.parquet",
+      "size_bytes": 23817178,
+      "mtime": "2026-11-28T22:57:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DDX6/val.parquet",
+      "size_bytes": 4454079,
+      "mtime": "2026-12-09T11:00:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DDX6/rep1_test.parquet",
+      "size_bytes": 27686006,
+      "mtime": "2026-11-28T22:57:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/DDX6/test.parquet",
+      "size_bytes": 4353858,
+      "mtime": "2026-12-04T21:20:47"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DKC1/rep1_report.json",
+      "size_bytes": 19550,
+      "mtime": "2026-11-28T23:00:36"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DKC1/rep1_train.parquet",
+      "size_bytes": 211000122,
+      "mtime": "2026-11-28T23:00:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DKC1/train.parquet",
+      "size_bytes": 15972655,
+      "mtime": "2026-12-09T11:07:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DKC1/rep1_val.parquet",
+      "size_bytes": 27822969,
+      "mtime": "2026-11-28T23:00:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/DKC1/val.parquet",
+      "size_bytes": 2063011,
+      "mtime": "2026-12-09T11:00:29"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/DKC1/rep1_test.parquet",
+      "size_bytes": 26672564,
+      "mtime": "2026-11-28T23:00:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/DKC1/test.parquet",
+      "size_bytes": 2619724,
+      "mtime": "2026-12-04T21:20:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EFTUD2/rep1_report.json",
+      "size_bytes": 19575,
+      "mtime": "2026-11-28T23:08:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EFTUD2/rep1_train.parquet",
+      "size_bytes": 200278816,
+      "mtime": "2026-11-28T23:07:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/EFTUD2/train.parquet",
+      "size_bytes": 33179528,
+      "mtime": "2026-12-09T11:08:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EFTUD2/rep1_val.parquet",
+      "size_bytes": 25662091,
+      "mtime": "2026-11-28T23:07:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/EFTUD2/val.parquet",
+      "size_bytes": 4139134,
+      "mtime": "2026-12-09T11:00:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EFTUD2/rep1_test.parquet",
+      "size_bytes": 24161459,
+      "mtime": "2026-11-28T23:07:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/EFTUD2/test.parquet",
+      "size_bytes": 4137761,
+      "mtime": "2026-12-04T21:20:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EIF3D/rep1_report.json",
+      "size_bytes": 19498,
+      "mtime": "2026-11-28T23:13:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EIF3D/rep1_train.parquet",
+      "size_bytes": 209990943,
+      "mtime": "2026-11-28T23:12:45"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/EIF3D/train.parquet",
+      "size_bytes": 8772416,
+      "mtime": "2026-12-09T11:08:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EIF3D/rep1_val.parquet",
+      "size_bytes": 29017108,
+      "mtime": "2026-11-28T23:12:46"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/EIF3D/val.parquet",
+      "size_bytes": 1175921,
+      "mtime": "2026-12-09T11:00:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/EIF3D/rep1_test.parquet",
+      "size_bytes": 27885254,
+      "mtime": "2026-11-28T23:12:46"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/EIF3D/test.parquet",
+      "size_bytes": 1124238,
+      "mtime": "2026-12-04T21:20:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FASTKD2/rep1_report.json",
+      "size_bytes": 19561,
+      "mtime": "2026-11-28T23:19:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FASTKD2/rep1_train.parquet",
+      "size_bytes": 207569783,
+      "mtime": "2026-11-28T23:19:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/FASTKD2/train.parquet",
+      "size_bytes": 32652123,
+      "mtime": "2026-12-09T11:09:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FASTKD2/rep1_val.parquet",
+      "size_bytes": 26655867,
+      "mtime": "2026-11-28T23:19:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/FASTKD2/val.parquet",
+      "size_bytes": 3985717,
+      "mtime": "2026-12-09T11:00:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FASTKD2/rep1_test.parquet",
+      "size_bytes": 24137426,
+      "mtime": "2026-11-28T23:19:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/FASTKD2/test.parquet",
+      "size_bytes": 3979226,
+      "mtime": "2026-12-04T21:21:07"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FKBP4/rep1_report.json",
+      "size_bytes": 19563,
+      "mtime": "2026-11-28T23:24:47"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FKBP4/rep1_train.parquet",
+      "size_bytes": 214791930,
+      "mtime": "2026-11-28T23:24:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/FKBP4/train.parquet",
+      "size_bytes": 19153606,
+      "mtime": "2026-12-09T11:10:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FKBP4/rep1_val.parquet",
+      "size_bytes": 26466305,
+      "mtime": "2026-11-28T23:24:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/FKBP4/val.parquet",
+      "size_bytes": 2145278,
+      "mtime": "2026-12-09T11:00:45"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FKBP4/rep1_test.parquet",
+      "size_bytes": 25969558,
+      "mtime": "2026-11-28T23:24:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/FKBP4/test.parquet",
+      "size_bytes": 2488253,
+      "mtime": "2026-12-04T21:21:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FUBP3/rep1_report.json",
+      "size_bytes": 19567,
+      "mtime": "2026-11-28T23:29:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FUBP3/rep1_train.parquet",
+      "size_bytes": 220123941,
+      "mtime": "2026-11-28T23:29:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/FUBP3/train.parquet",
+      "size_bytes": 21540222,
+      "mtime": "2026-12-09T11:10:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FUBP3/rep1_val.parquet",
+      "size_bytes": 28469504,
+      "mtime": "2026-11-28T23:29:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/FUBP3/val.parquet",
+      "size_bytes": 2634464,
+      "mtime": "2026-12-09T11:00:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/FUBP3/rep1_test.parquet",
+      "size_bytes": 28771495,
+      "mtime": "2026-11-28T23:29:25"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/FUBP3/test.parquet",
+      "size_bytes": 2818840,
+      "mtime": "2026-12-04T21:21:15"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRSF1/rep1_report.json",
+      "size_bytes": 19580,
+      "mtime": "2026-11-28T23:34:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRSF1/rep1_train.parquet",
+      "size_bytes": 208400811,
+      "mtime": "2026-11-28T23:33:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/GRSF1/train.parquet",
+      "size_bytes": 18665698,
+      "mtime": "2026-12-09T11:12:07"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRSF1/rep1_val.parquet",
+      "size_bytes": 25377776,
+      "mtime": "2026-11-28T23:33:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/GRSF1/val.parquet",
+      "size_bytes": 2197249,
+      "mtime": "2026-12-09T11:01:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRSF1/rep1_test.parquet",
+      "size_bytes": 25073400,
+      "mtime": "2026-11-28T23:33:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/GRSF1/test.parquet",
+      "size_bytes": 2315763,
+      "mtime": "2026-12-04T21:21:25"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRWD1/rep1_report.json",
+      "size_bytes": 19529,
+      "mtime": "2026-11-28T23:42:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRWD1/rep1_train.parquet",
+      "size_bytes": 207895478,
+      "mtime": "2026-11-28T23:41:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/GRWD1/train.parquet",
+      "size_bytes": 9191450,
+      "mtime": "2026-12-09T11:12:25"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRWD1/rep1_val.parquet",
+      "size_bytes": 23984651,
+      "mtime": "2026-11-28T23:41:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/GRWD1/val.parquet",
+      "size_bytes": 1032060,
+      "mtime": "2026-12-09T11:01:04"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GRWD1/rep1_test.parquet",
+      "size_bytes": 25893897,
+      "mtime": "2026-11-28T23:41:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/GRWD1/test.parquet",
+      "size_bytes": 1089270,
+      "mtime": "2026-12-04T21:21:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GTF2F1/rep1_report.json",
+      "size_bytes": 19564,
+      "mtime": "2026-11-28T23:45:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GTF2F1/rep1_train.parquet",
+      "size_bytes": 212500982,
+      "mtime": "2026-11-28T23:45:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/GTF2F1/train.parquet",
+      "size_bytes": 32826754,
+      "mtime": "2026-12-09T11:12:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GTF2F1/rep1_val.parquet",
+      "size_bytes": 26486697,
+      "mtime": "2026-11-28T23:45:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/GTF2F1/val.parquet",
+      "size_bytes": 3995490,
+      "mtime": "2026-12-09T11:01:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/GTF2F1/rep1_test.parquet",
+      "size_bytes": 25327286,
+      "mtime": "2026-11-28T23:45:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/GTF2F1/test.parquet",
+      "size_bytes": 3950489,
+      "mtime": "2026-12-04T21:21:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPA1/rep1_report.json",
+      "size_bytes": 19563,
+      "mtime": "2026-11-28T23:56:19"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPA1/rep1_train.parquet",
+      "size_bytes": 228741175,
+      "mtime": "2026-11-28T23:55:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPA1/train.parquet",
+      "size_bytes": 34790272,
+      "mtime": "2026-12-09T11:13:45"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPA1/rep1_val.parquet",
+      "size_bytes": 26763782,
+      "mtime": "2026-11-28T23:55:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPA1/val.parquet",
+      "size_bytes": 3904752,
+      "mtime": "2026-12-09T11:01:14"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPA1/rep1_test.parquet",
+      "size_bytes": 27127743,
+      "mtime": "2026-11-28T23:55:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/HNRNPA1/test.parquet",
+      "size_bytes": 4236046,
+      "mtime": "2026-12-04T21:21:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPC/rep1_report.json",
+      "size_bytes": 19518,
+      "mtime": "2026-11-28T23:58:43"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPC/rep1_train.parquet",
+      "size_bytes": 239935825,
+      "mtime": "2026-11-28T23:58:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPC/train.parquet",
+      "size_bytes": 13278485,
+      "mtime": "2026-12-09T11:14:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPC/rep1_val.parquet",
+      "size_bytes": 31191348,
+      "mtime": "2026-11-28T23:58:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPC/val.parquet",
+      "size_bytes": 1670080,
+      "mtime": "2026-12-09T11:01:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPC/rep1_test.parquet",
+      "size_bytes": 31859908,
+      "mtime": "2026-11-28T23:58:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/HNRNPC/test.parquet",
+      "size_bytes": 1443640,
+      "mtime": "2026-12-04T21:21:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPK/rep1_report.json",
+      "size_bytes": 19572,
+      "mtime": "2026-11-29T00:06:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPK/rep1_train.parquet",
+      "size_bytes": 217457836,
+      "mtime": "2026-11-29T00:05:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPK/train.parquet",
+      "size_bytes": 41412668,
+      "mtime": "2026-12-09T11:14:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPK/rep1_val.parquet",
+      "size_bytes": 27151428,
+      "mtime": "2026-11-29T00:05:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPK/val.parquet",
+      "size_bytes": 4981191,
+      "mtime": "2026-12-09T11:01:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPK/rep1_test.parquet",
+      "size_bytes": 28985818,
+      "mtime": "2026-11-29T00:05:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/HNRNPK/test.parquet",
+      "size_bytes": 5041111,
+      "mtime": "2026-12-04T21:21:44"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPM/rep1_report.json",
+      "size_bytes": 19586,
+      "mtime": "2026-11-29T00:10:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPM/rep1_train.parquet",
+      "size_bytes": 227298275,
+      "mtime": "2026-11-29T00:10:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPM/train.parquet",
+      "size_bytes": 45966104,
+      "mtime": "2026-12-09T11:15:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPM/rep1_val.parquet",
+      "size_bytes": 26236117,
+      "mtime": "2026-11-29T00:10:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPM/val.parquet",
+      "size_bytes": 5846817,
+      "mtime": "2026-12-09T11:01:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPM/rep1_test.parquet",
+      "size_bytes": 26582499,
+      "mtime": "2026-11-29T00:10:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/HNRNPM/test.parquet",
+      "size_bytes": 5716417,
+      "mtime": "2026-12-04T21:21:48"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPU/rep1_report.json",
+      "size_bytes": 19554,
+      "mtime": "2026-11-29T00:18:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPU/rep1_train.parquet",
+      "size_bytes": 222186403,
+      "mtime": "2026-11-29T00:17:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPU/train.parquet",
+      "size_bytes": 32927667,
+      "mtime": "2026-12-09T11:15:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPU/rep1_val.parquet",
+      "size_bytes": 28382157,
+      "mtime": "2026-11-29T00:17:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPU/val.parquet",
+      "size_bytes": 4430109,
+      "mtime": "2026-12-09T11:01:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPU/rep1_test.parquet",
+      "size_bytes": 30213415,
+      "mtime": "2026-11-29T00:17:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/HNRNPU/test.parquet",
+      "size_bytes": 4352484,
+      "mtime": "2026-12-04T21:21:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPUL1/rep1_report.json",
+      "size_bytes": 19548,
+      "mtime": "2026-11-29T00:22:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPUL1/rep1_train.parquet",
+      "size_bytes": 218871013,
+      "mtime": "2026-11-29T00:21:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPUL1/train.parquet",
+      "size_bytes": 33154689,
+      "mtime": "2026-12-09T11:16:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPUL1/rep1_val.parquet",
+      "size_bytes": 26190287,
+      "mtime": "2026-11-29T00:21:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/HNRNPUL1/val.parquet",
+      "size_bytes": 3885698,
+      "mtime": "2026-12-09T11:01:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/HNRNPUL1/rep1_test.parquet",
+      "size_bytes": 25086005,
+      "mtime": "2026-11-29T00:21:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/HNRNPUL1/test.parquet",
+      "size_bytes": 4029750,
+      "mtime": "2026-12-04T21:21:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP1/rep1_report.json",
+      "size_bytes": 19549,
+      "mtime": "2026-11-29T00:29:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP1/rep1_train.parquet",
+      "size_bytes": 202535039,
+      "mtime": "2026-11-29T00:28:49"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/IGF2BP1/train.parquet",
+      "size_bytes": 25749293,
+      "mtime": "2026-12-09T11:16:36"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP1/rep1_val.parquet",
+      "size_bytes": 23800854,
+      "mtime": "2026-11-29T00:28:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/IGF2BP1/val.parquet",
+      "size_bytes": 2965721,
+      "mtime": "2026-12-09T11:01:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP1/rep1_test.parquet",
+      "size_bytes": 26545049,
+      "mtime": "2026-11-29T00:28:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/IGF2BP1/test.parquet",
+      "size_bytes": 3230069,
+      "mtime": "2026-12-04T21:22:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP3/rep1_report.json",
+      "size_bytes": 19564,
+      "mtime": "2026-11-29T00:34:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP3/rep1_train.parquet",
+      "size_bytes": 205120636,
+      "mtime": "2026-11-29T00:33:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/IGF2BP3/train.parquet",
+      "size_bytes": 12503611,
+      "mtime": "2026-12-09T11:17:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP3/rep1_val.parquet",
+      "size_bytes": 26771315,
+      "mtime": "2026-11-29T00:33:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/IGF2BP3/val.parquet",
+      "size_bytes": 1739569,
+      "mtime": "2026-12-09T11:01:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/IGF2BP3/rep1_test.parquet",
+      "size_bytes": 23169196,
+      "mtime": "2026-11-29T00:33:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/IGF2BP3/test.parquet",
+      "size_bytes": 1484293,
+      "mtime": "2026-12-04T21:22:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/ILF3/rep1_report.json",
+      "size_bytes": 19521,
+      "mtime": "2026-11-29T00:39:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/ILF3/rep1_train.parquet",
+      "size_bytes": 235738691,
+      "mtime": "2026-11-29T00:39:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/ILF3/train.parquet",
+      "size_bytes": 29286612,
+      "mtime": "2026-12-09T11:17:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/ILF3/rep1_val.parquet",
+      "size_bytes": 30183364,
+      "mtime": "2026-11-29T00:39:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/ILF3/val.parquet",
+      "size_bytes": 3686144,
+      "mtime": "2026-12-09T11:01:46"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/ILF3/rep1_test.parquet",
+      "size_bytes": 28702144,
+      "mtime": "2026-11-29T00:39:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/ILF3/test.parquet",
+      "size_bytes": 3695168,
+      "mtime": "2026-12-04T21:22:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP4/rep1_report.json",
+      "size_bytes": 19523,
+      "mtime": "2026-11-29T00:45:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP4/rep1_train.parquet",
+      "size_bytes": 214324992,
+      "mtime": "2026-11-29T00:45:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LARP4/train.parquet",
+      "size_bytes": 33946737,
+      "mtime": "2026-12-09T11:18:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP4/rep1_val.parquet",
+      "size_bytes": 25784809,
+      "mtime": "2026-11-29T00:45:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LARP4/val.parquet",
+      "size_bytes": 4138652,
+      "mtime": "2026-12-09T11:01:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP4/rep1_test.parquet",
+      "size_bytes": 29068909,
+      "mtime": "2026-11-29T00:45:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/LARP4/test.parquet",
+      "size_bytes": 4414811,
+      "mtime": "2026-12-04T21:22:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP7/rep1_report.json",
+      "size_bytes": 19571,
+      "mtime": "2026-11-29T00:48:48"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP7/rep1_train.parquet",
+      "size_bytes": 217980461,
+      "mtime": "2026-11-29T00:48:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LARP7/train.parquet",
+      "size_bytes": 42819094,
+      "mtime": "2026-12-09T11:19:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP7/rep1_val.parquet",
+      "size_bytes": 26656310,
+      "mtime": "2026-11-29T00:48:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LARP7/val.parquet",
+      "size_bytes": 5540657,
+      "mtime": "2026-12-09T11:01:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LARP7/rep1_test.parquet",
+      "size_bytes": 30205447,
+      "mtime": "2026-11-29T00:48:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/LARP7/test.parquet",
+      "size_bytes": 5882709,
+      "mtime": "2026-12-04T21:22:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LIN28B/rep1_report.json",
+      "size_bytes": 19572,
+      "mtime": "2026-11-29T00:56:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LIN28B/rep1_train.parquet",
+      "size_bytes": 210719740,
+      "mtime": "2026-11-29T00:56:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LIN28B/train.parquet",
+      "size_bytes": 32784303,
+      "mtime": "2026-12-09T11:19:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LIN28B/rep1_val.parquet",
+      "size_bytes": 25351431,
+      "mtime": "2026-11-29T00:56:25"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LIN28B/val.parquet",
+      "size_bytes": 4092448,
+      "mtime": "2026-12-09T11:02:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LIN28B/rep1_test.parquet",
+      "size_bytes": 25475013,
+      "mtime": "2026-11-29T00:56:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/LIN28B/test.parquet",
+      "size_bytes": 3960703,
+      "mtime": "2026-12-04T21:22:25"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LSM11/rep1_report.json",
+      "size_bytes": 19540,
+      "mtime": "2026-11-29T00:59:34"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LSM11/rep1_train.parquet",
+      "size_bytes": 212839457,
+      "mtime": "2026-11-29T00:58:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LSM11/train.parquet",
+      "size_bytes": 27952089,
+      "mtime": "2026-12-09T11:20:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LSM11/rep1_val.parquet",
+      "size_bytes": 26873040,
+      "mtime": "2026-11-29T00:58:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/LSM11/val.parquet",
+      "size_bytes": 3352033,
+      "mtime": "2026-12-09T11:02:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/LSM11/rep1_test.parquet",
+      "size_bytes": 25416333,
+      "mtime": "2026-11-29T00:58:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/LSM11/test.parquet",
+      "size_bytes": 3478482,
+      "mtime": "2026-12-04T21:22:29"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NCBP2/rep1_report.json",
+      "size_bytes": 19553,
+      "mtime": "2026-11-29T01:07:45"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NCBP2/rep1_train.parquet",
+      "size_bytes": 212571470,
+      "mtime": "2026-11-29T01:07:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/NCBP2/train.parquet",
+      "size_bytes": 31489496,
+      "mtime": "2026-12-09T11:20:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NCBP2/rep1_val.parquet",
+      "size_bytes": 28977121,
+      "mtime": "2026-11-29T01:07:11"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/NCBP2/val.parquet",
+      "size_bytes": 4236607,
+      "mtime": "2026-12-09T11:02:14"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NCBP2/rep1_test.parquet",
+      "size_bytes": 26707356,
+      "mtime": "2026-11-29T01:07:11"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/NCBP2/test.parquet",
+      "size_bytes": 4124737,
+      "mtime": "2026-12-04T21:22:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NKRF/rep1_report.json",
+      "size_bytes": 19469,
+      "mtime": "2026-11-29T01:12:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NKRF/rep1_train.parquet",
+      "size_bytes": 210287224,
+      "mtime": "2026-11-29T01:11:41"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/NKRF/train.parquet",
+      "size_bytes": 10134215,
+      "mtime": "2026-12-09T11:21:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NKRF/rep1_val.parquet",
+      "size_bytes": 26595266,
+      "mtime": "2026-11-29T01:11:41"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/NKRF/val.parquet",
+      "size_bytes": 1265912,
+      "mtime": "2026-12-09T11:02:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NKRF/rep1_test.parquet",
+      "size_bytes": 27972918,
+      "mtime": "2026-11-29T01:11:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/NKRF/test.parquet",
+      "size_bytes": 1319486,
+      "mtime": "2026-12-04T21:22:39"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NOL12/rep1_report.json",
+      "size_bytes": 19536,
+      "mtime": "2026-11-29T01:17:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NOL12/rep1_train.parquet",
+      "size_bytes": 215227066,
+      "mtime": "2026-11-29T01:17:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/NOL12/train.parquet",
+      "size_bytes": 17762020,
+      "mtime": "2026-12-09T11:21:26"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NOL12/rep1_val.parquet",
+      "size_bytes": 24794735,
+      "mtime": "2026-11-29T01:17:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/NOL12/val.parquet",
+      "size_bytes": 1946479,
+      "mtime": "2026-12-09T11:02:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/NOL12/rep1_test.parquet",
+      "size_bytes": 24111167,
+      "mtime": "2026-11-29T01:17:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/NOL12/test.parquet",
+      "size_bytes": 2106029,
+      "mtime": "2026-12-04T21:22:41"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PCBP2/rep1_report.json",
+      "size_bytes": 19554,
+      "mtime": "2026-11-29T01:23:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PCBP2/rep1_train.parquet",
+      "size_bytes": 215261793,
+      "mtime": "2026-11-29T01:22:34"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/PCBP2/train.parquet",
+      "size_bytes": 19309197,
+      "mtime": "2026-12-09T11:22:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PCBP2/rep1_val.parquet",
+      "size_bytes": 25194498,
+      "mtime": "2026-11-29T01:22:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/PCBP2/val.parquet",
+      "size_bytes": 2135792,
+      "mtime": "2026-12-09T11:02:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PCBP2/rep1_test.parquet",
+      "size_bytes": 27813922,
+      "mtime": "2026-11-29T01:22:36"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/PCBP2/test.parquet",
+      "size_bytes": 2576482,
+      "mtime": "2026-12-04T21:22:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PPIG/rep1_report.json",
+      "size_bytes": 19495,
+      "mtime": "2026-11-29T01:28:45"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PPIG/rep1_train.parquet",
+      "size_bytes": 197917184,
+      "mtime": "2026-11-29T01:28:15"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/PPIG/train.parquet",
+      "size_bytes": 10752399,
+      "mtime": "2026-12-09T11:22:46"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PPIG/rep1_val.parquet",
+      "size_bytes": 25735591,
+      "mtime": "2026-11-29T01:28:15"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/PPIG/val.parquet",
+      "size_bytes": 1326929,
+      "mtime": "2026-12-09T11:02:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PPIG/rep1_test.parquet",
+      "size_bytes": 26519309,
+      "mtime": "2026-11-29T01:28:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/PPIG/test.parquet",
+      "size_bytes": 1395785,
+      "mtime": "2026-12-04T21:22:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PTBP1/rep1_report.json",
+      "size_bytes": 19551,
+      "mtime": "2026-11-29T01:33:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PTBP1/rep1_train.parquet",
+      "size_bytes": 221021002,
+      "mtime": "2026-11-29T01:33:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/PTBP1/train.parquet",
+      "size_bytes": 38062683,
+      "mtime": "2026-12-09T11:23:36"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PTBP1/rep1_val.parquet",
+      "size_bytes": 28777451,
+      "mtime": "2026-11-29T01:33:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/PTBP1/val.parquet",
+      "size_bytes": 4714894,
+      "mtime": "2026-12-09T11:02:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/PTBP1/rep1_test.parquet",
+      "size_bytes": 29027830,
+      "mtime": "2026-11-29T01:33:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/PTBP1/test.parquet",
+      "size_bytes": 4921871,
+      "mtime": "2026-12-04T21:22:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/QKI/rep1_report.json",
+      "size_bytes": 19501,
+      "mtime": "2026-11-29T01:39:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/QKI/rep1_train.parquet",
+      "size_bytes": 220816307,
+      "mtime": "2026-11-29T01:38:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/QKI/train.parquet",
+      "size_bytes": 41037368,
+      "mtime": "2026-12-09T11:24:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/QKI/rep1_val.parquet",
+      "size_bytes": 25806822,
+      "mtime": "2026-11-29T01:38:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/QKI/val.parquet",
+      "size_bytes": 5284650,
+      "mtime": "2026-12-09T11:02:44"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/QKI/rep1_test.parquet",
+      "size_bytes": 28664370,
+      "mtime": "2026-11-29T01:38:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/QKI/test.parquet",
+      "size_bytes": 5348262,
+      "mtime": "2026-12-04T21:23:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBFOX2/rep1_report.json",
+      "size_bytes": 19568,
+      "mtime": "2026-11-29T01:44:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBFOX2/rep1_train.parquet",
+      "size_bytes": 204888086,
+      "mtime": "2026-11-29T01:44:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RBFOX2/train.parquet",
+      "size_bytes": 28352009,
+      "mtime": "2026-12-09T11:24:51"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBFOX2/rep1_val.parquet",
+      "size_bytes": 26216798,
+      "mtime": "2026-11-29T01:44:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RBFOX2/val.parquet",
+      "size_bytes": 3539136,
+      "mtime": "2026-12-09T11:02:48"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBFOX2/rep1_test.parquet",
+      "size_bytes": 27097471,
+      "mtime": "2026-11-29T01:44:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/RBFOX2/test.parquet",
+      "size_bytes": 3749623,
+      "mtime": "2026-12-04T21:23:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM15/rep1_report.json",
+      "size_bytes": 19557,
+      "mtime": "2026-11-29T01:50:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM15/rep1_train.parquet",
+      "size_bytes": 213230742,
+      "mtime": "2026-11-29T01:50:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RBM15/train.parquet",
+      "size_bytes": 29063772,
+      "mtime": "2026-12-09T11:25:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM15/rep1_val.parquet",
+      "size_bytes": 26334467,
+      "mtime": "2026-11-29T01:50:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RBM15/val.parquet",
+      "size_bytes": 3639743,
+      "mtime": "2026-12-09T11:02:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM15/rep1_test.parquet",
+      "size_bytes": 26831292,
+      "mtime": "2026-11-29T01:50:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/RBM15/test.parquet",
+      "size_bytes": 3769458,
+      "mtime": "2026-12-04T21:23:13"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM22/rep1_report.json",
+      "size_bytes": 19547,
+      "mtime": "2026-11-29T01:54:34"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM22/rep1_train.parquet",
+      "size_bytes": 220752960,
+      "mtime": "2026-11-29T01:54:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RBM22/train.parquet",
+      "size_bytes": 38003693,
+      "mtime": "2026-12-09T11:25:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM22/rep1_val.parquet",
+      "size_bytes": 25460735,
+      "mtime": "2026-11-29T01:54:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RBM22/val.parquet",
+      "size_bytes": 4608016,
+      "mtime": "2026-12-09T11:02:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RBM22/rep1_test.parquet",
+      "size_bytes": 27234794,
+      "mtime": "2026-11-29T01:54:04"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/RBM22/test.parquet",
+      "size_bytes": 4696261,
+      "mtime": "2026-12-04T21:23:18"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RPS5/rep1_report.json",
+      "size_bytes": 19523,
+      "mtime": "2026-11-29T02:01:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RPS5/rep1_train.parquet",
+      "size_bytes": 235003412,
+      "mtime": "2026-11-29T02:00:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RPS5/train.parquet",
+      "size_bytes": 40518561,
+      "mtime": "2026-12-09T11:26:44"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RPS5/rep1_val.parquet",
+      "size_bytes": 30136873,
+      "mtime": "2026-11-29T02:00:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/RPS5/val.parquet",
+      "size_bytes": 5276393,
+      "mtime": "2026-12-09T11:03:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/RPS5/rep1_test.parquet",
+      "size_bytes": 30052871,
+      "mtime": "2026-11-29T02:00:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/RPS5/test.parquet",
+      "size_bytes": 5076327,
+      "mtime": "2026-12-04T21:23:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3A3/rep1_report.json",
+      "size_bytes": 19558,
+      "mtime": "2026-11-29T02:05:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3A3/rep1_train.parquet",
+      "size_bytes": 208171315,
+      "mtime": "2026-11-29T02:04:30"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SF3A3/train.parquet",
+      "size_bytes": 18295464,
+      "mtime": "2026-12-09T11:27:49"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3A3/rep1_val.parquet",
+      "size_bytes": 25332162,
+      "mtime": "2026-11-29T02:04:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SF3A3/val.parquet",
+      "size_bytes": 2329787,
+      "mtime": "2026-12-09T11:03:15"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3A3/rep1_test.parquet",
+      "size_bytes": 24878910,
+      "mtime": "2026-11-29T02:04:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SF3A3/test.parquet",
+      "size_bytes": 2271034,
+      "mtime": "2026-12-04T21:23:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3B4/rep1_report.json",
+      "size_bytes": 19519,
+      "mtime": "2026-11-29T02:11:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3B4/rep1_train.parquet",
+      "size_bytes": 178885449,
+      "mtime": "2026-11-29T02:10:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SF3B4/train.parquet",
+      "size_bytes": 31964950,
+      "mtime": "2026-12-09T11:28:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3B4/rep1_val.parquet",
+      "size_bytes": 24641838,
+      "mtime": "2026-11-29T02:10:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SF3B4/val.parquet",
+      "size_bytes": 3917861,
+      "mtime": "2026-12-09T11:03:19"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SF3B4/rep1_test.parquet",
+      "size_bytes": 24954117,
+      "mtime": "2026-11-29T02:10:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SF3B4/test.parquet",
+      "size_bytes": 4402486,
+      "mtime": "2026-12-04T21:23:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SFPQ/rep1_report.json",
+      "size_bytes": 19525,
+      "mtime": "2026-11-29T02:15:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SFPQ/rep1_train.parquet",
+      "size_bytes": 220058766,
+      "mtime": "2026-11-29T02:15:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SFPQ/train.parquet",
+      "size_bytes": 22417034,
+      "mtime": "2026-12-09T11:28:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SFPQ/rep1_val.parquet",
+      "size_bytes": 29478884,
+      "mtime": "2026-11-29T02:15:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SFPQ/val.parquet",
+      "size_bytes": 3158079,
+      "mtime": "2026-12-09T11:03:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SFPQ/rep1_test.parquet",
+      "size_bytes": 30933906,
+      "mtime": "2026-11-29T02:15:07"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SFPQ/test.parquet",
+      "size_bytes": 3225887,
+      "mtime": "2026-12-04T21:23:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SMNDC1/rep1_report.json",
+      "size_bytes": 19587,
+      "mtime": "2026-11-29T02:19:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SMNDC1/rep1_train.parquet",
+      "size_bytes": 210292090,
+      "mtime": "2026-11-29T02:19:11"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SMNDC1/train.parquet",
+      "size_bytes": 37537573,
+      "mtime": "2026-12-09T11:29:27"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SMNDC1/rep1_val.parquet",
+      "size_bytes": 27225384,
+      "mtime": "2026-11-29T02:19:12"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SMNDC1/val.parquet",
+      "size_bytes": 4590360,
+      "mtime": "2026-12-09T11:03:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SMNDC1/rep1_test.parquet",
+      "size_bytes": 26856756,
+      "mtime": "2026-11-29T02:19:12"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SMNDC1/test.parquet",
+      "size_bytes": 4719778,
+      "mtime": "2026-12-04T21:23:47"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SND1/rep1_report.json",
+      "size_bytes": 19549,
+      "mtime": "2026-11-29T02:25:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SND1/rep1_train.parquet",
+      "size_bytes": 202069064,
+      "mtime": "2026-11-29T02:25:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SND1/train.parquet",
+      "size_bytes": 25096202,
+      "mtime": "2026-12-09T11:29:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SND1/rep1_val.parquet",
+      "size_bytes": 30147635,
+      "mtime": "2026-11-29T02:25:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SND1/val.parquet",
+      "size_bytes": 3302313,
+      "mtime": "2026-12-09T11:03:31"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SND1/rep1_test.parquet",
+      "size_bytes": 26707192,
+      "mtime": "2026-11-29T02:25:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SND1/test.parquet",
+      "size_bytes": 3342377,
+      "mtime": "2026-12-04T21:23:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF1/rep1_report.json",
+      "size_bytes": 19542,
+      "mtime": "2026-11-29T02:28:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF1/rep1_train.parquet",
+      "size_bytes": 209218473,
+      "mtime": "2026-11-29T02:27:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SRSF1/train.parquet",
+      "size_bytes": 24432294,
+      "mtime": "2026-12-09T11:30:23"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF1/rep1_val.parquet",
+      "size_bytes": 27190798,
+      "mtime": "2026-11-29T02:27:41"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SRSF1/val.parquet",
+      "size_bytes": 3035919,
+      "mtime": "2026-12-09T11:03:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF1/rep1_test.parquet",
+      "size_bytes": 26400053,
+      "mtime": "2026-11-29T02:27:41"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SRSF1/test.parquet",
+      "size_bytes": 3069299,
+      "mtime": "2026-12-04T21:23:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF7/rep1_report.json",
+      "size_bytes": 19562,
+      "mtime": "2026-11-29T02:35:12"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF7/rep1_train.parquet",
+      "size_bytes": 241970476,
+      "mtime": "2026-11-29T02:34:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SRSF7/train.parquet",
+      "size_bytes": 35185190,
+      "mtime": "2026-12-09T11:30:53"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF7/rep1_val.parquet",
+      "size_bytes": 29746097,
+      "mtime": "2026-11-29T02:34:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SRSF7/val.parquet",
+      "size_bytes": 4428691,
+      "mtime": "2026-12-09T11:03:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF7/rep1_test.parquet",
+      "size_bytes": 27146136,
+      "mtime": "2026-11-29T02:34:39"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SRSF7/test.parquet",
+      "size_bytes": 4126421,
+      "mtime": "2026-12-04T21:23:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF9/rep1_report.json",
+      "size_bytes": 19559,
+      "mtime": "2026-11-29T02:38:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF9/rep1_train.parquet",
+      "size_bytes": 210742626,
+      "mtime": "2026-11-29T02:38:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SRSF9/train.parquet",
+      "size_bytes": 16063217,
+      "mtime": "2026-12-09T11:31:07"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF9/rep1_val.parquet",
+      "size_bytes": 26642059,
+      "mtime": "2026-11-29T02:38:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SRSF9/val.parquet",
+      "size_bytes": 2146981,
+      "mtime": "2026-12-09T11:03:42"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SRSF9/rep1_test.parquet",
+      "size_bytes": 27183187,
+      "mtime": "2026-11-29T02:38:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SRSF9/test.parquet",
+      "size_bytes": 2176095,
+      "mtime": "2026-12-04T21:24:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUB1/rep1_report.json",
+      "size_bytes": 19506,
+      "mtime": "2026-11-29T02:44:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUB1/rep1_train.parquet",
+      "size_bytes": 197152990,
+      "mtime": "2026-11-29T02:44:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SUB1/train.parquet",
+      "size_bytes": 15939768,
+      "mtime": "2026-12-09T11:31:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUB1/rep1_val.parquet",
+      "size_bytes": 25544117,
+      "mtime": "2026-11-29T02:44:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SUB1/val.parquet",
+      "size_bytes": 2259838,
+      "mtime": "2026-12-09T11:03:44"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUB1/rep1_test.parquet",
+      "size_bytes": 25526827,
+      "mtime": "2026-11-29T02:44:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SUB1/test.parquet",
+      "size_bytes": 2155832,
+      "mtime": "2026-12-04T21:24:03"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUPV3L1/rep1_report.json",
+      "size_bytes": 19608,
+      "mtime": "2026-11-29T02:49:12"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUPV3L1/rep1_train.parquet",
+      "size_bytes": 207381762,
+      "mtime": "2026-11-29T02:48:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SUPV3L1/train.parquet",
+      "size_bytes": 18679019,
+      "mtime": "2026-12-09T11:31:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUPV3L1/rep1_val.parquet",
+      "size_bytes": 26491457,
+      "mtime": "2026-11-29T02:48:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/SUPV3L1/val.parquet",
+      "size_bytes": 2150765,
+      "mtime": "2026-12-09T11:03:46"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/SUPV3L1/rep1_test.parquet",
+      "size_bytes": 28970578,
+      "mtime": "2026-11-29T02:48:38"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/SUPV3L1/test.parquet",
+      "size_bytes": 2476297,
+      "mtime": "2026-12-04T21:24:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TAF15/rep1_report.json",
+      "size_bytes": 19512,
+      "mtime": "2026-11-29T02:58:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TAF15/rep1_train.parquet",
+      "size_bytes": 219543556,
+      "mtime": "2026-11-29T02:57:27"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TAF15/train.parquet",
+      "size_bytes": 30194722,
+      "mtime": "2026-12-09T11:32:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TAF15/rep1_val.parquet",
+      "size_bytes": 25067353,
+      "mtime": "2026-11-29T02:57:27"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TAF15/val.parquet",
+      "size_bytes": 3362722,
+      "mtime": "2026-12-09T11:03:50"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TAF15/rep1_test.parquet",
+      "size_bytes": 28180184,
+      "mtime": "2026-11-29T02:57:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/TAF15/test.parquet",
+      "size_bytes": 3559671,
+      "mtime": "2026-12-04T21:24:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TIA1/rep1_report.json",
+      "size_bytes": 19513,
+      "mtime": "2026-11-29T03:00:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TIA1/rep1_train.parquet",
+      "size_bytes": 230400188,
+      "mtime": "2026-11-29T03:00:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TIA1/train.parquet",
+      "size_bytes": 31243135,
+      "mtime": "2026-12-09T11:32:57"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TIA1/rep1_val.parquet",
+      "size_bytes": 32154532,
+      "mtime": "2026-11-29T03:00:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TIA1/val.parquet",
+      "size_bytes": 4038980,
+      "mtime": "2026-12-09T11:03:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TIA1/rep1_test.parquet",
+      "size_bytes": 28713850,
+      "mtime": "2026-11-29T03:00:02"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/TIA1/test.parquet",
+      "size_bytes": 3800244,
+      "mtime": "2026-12-04T21:24:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TRA2A/rep1_report.json",
+      "size_bytes": 19570,
+      "mtime": "2026-11-29T03:09:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TRA2A/rep1_train.parquet",
+      "size_bytes": 207696490,
+      "mtime": "2026-11-29T03:08:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TRA2A/train.parquet",
+      "size_bytes": 32848904,
+      "mtime": "2026-12-09T11:33:29"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TRA2A/rep1_val.parquet",
+      "size_bytes": 28361810,
+      "mtime": "2026-11-29T03:08:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TRA2A/val.parquet",
+      "size_bytes": 4294771,
+      "mtime": "2026-12-09T11:04:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TRA2A/rep1_test.parquet",
+      "size_bytes": 27281504,
+      "mtime": "2026-11-29T03:09:00"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/TRA2A/test.parquet",
+      "size_bytes": 4072264,
+      "mtime": "2026-12-04T21:24:20"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TROVE2/rep1_report.json",
+      "size_bytes": 19574,
+      "mtime": "2026-11-29T03:12:10"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TROVE2/rep1_train.parquet",
+      "size_bytes": 229173661,
+      "mtime": "2026-11-29T03:11:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TROVE2/train.parquet",
+      "size_bytes": 34051032,
+      "mtime": "2026-12-09T11:33:56"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TROVE2/rep1_val.parquet",
+      "size_bytes": 29432301,
+      "mtime": "2026-11-29T03:11:33"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/TROVE2/val.parquet",
+      "size_bytes": 4392878,
+      "mtime": "2026-12-09T11:04:04"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/TROVE2/rep1_test.parquet",
+      "size_bytes": 29906148,
+      "mtime": "2026-11-29T03:11:34"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/TROVE2/test.parquet",
+      "size_bytes": 4075647,
+      "mtime": "2026-12-04T21:24:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF1/rep1_report.json",
+      "size_bytes": 19516,
+      "mtime": "2026-11-29T03:21:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF1/rep1_train.parquet",
+      "size_bytes": 216505221,
+      "mtime": "2026-11-29T03:21:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/U2AF1/train.parquet",
+      "size_bytes": 31264580,
+      "mtime": "2026-12-09T11:34:27"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF1/rep1_val.parquet",
+      "size_bytes": 25756012,
+      "mtime": "2026-11-29T03:21:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/U2AF1/val.parquet",
+      "size_bytes": 3800305,
+      "mtime": "2026-12-09T11:04:08"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF1/rep1_test.parquet",
+      "size_bytes": 25022404,
+      "mtime": "2026-11-29T03:21:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/U2AF1/test.parquet",
+      "size_bytes": 3676554,
+      "mtime": "2026-12-04T21:24:28"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF2/rep1_report.json",
+      "size_bytes": 19523,
+      "mtime": "2026-11-29T03:23:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF2/rep1_train.parquet",
+      "size_bytes": 215186221,
+      "mtime": "2026-11-29T03:23:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/U2AF2/train.parquet",
+      "size_bytes": 32173355,
+      "mtime": "2026-12-09T11:34:55"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF2/rep1_val.parquet",
+      "size_bytes": 27949859,
+      "mtime": "2026-11-29T03:23:05"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/U2AF2/val.parquet",
+      "size_bytes": 3841052,
+      "mtime": "2026-12-09T11:04:11"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/U2AF2/rep1_test.parquet",
+      "size_bytes": 25547874,
+      "mtime": "2026-11-29T03:23:06"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/U2AF2/test.parquet",
+      "size_bytes": 3947508,
+      "mtime": "2026-12-04T21:24:32"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/UCHL5/rep1_report.json",
+      "size_bytes": 19465,
+      "mtime": "2026-11-29T03:35:09"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/UCHL5/rep1_train.parquet",
+      "size_bytes": 210185206,
+      "mtime": "2026-11-29T03:34:34"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/UCHL5/train.parquet",
+      "size_bytes": 20796943,
+      "mtime": "2026-12-09T11:35:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/UCHL5/rep1_val.parquet",
+      "size_bytes": 26916748,
+      "mtime": "2026-11-29T03:34:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/UCHL5/val.parquet",
+      "size_bytes": 2636643,
+      "mtime": "2026-12-09T11:04:16"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/UCHL5/rep1_test.parquet",
+      "size_bytes": 24340579,
+      "mtime": "2026-11-29T03:34:35"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/UCHL5/test.parquet",
+      "size_bytes": 2598459,
+      "mtime": "2026-12-04T21:24:36"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRCC6/rep1_report.json",
+      "size_bytes": 19557,
+      "mtime": "2026-11-29T03:34:37"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRCC6/rep1_train.parquet",
+      "size_bytes": 242706893,
+      "mtime": "2026-11-29T03:33:58"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/XRCC6/train.parquet",
+      "size_bytes": 31749506,
+      "mtime": "2026-12-09T11:35:52"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRCC6/rep1_val.parquet",
+      "size_bytes": 31141116,
+      "mtime": "2026-11-29T03:33:59"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/XRCC6/val.parquet",
+      "size_bytes": 3943022,
+      "mtime": "2026-12-09T11:04:20"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRCC6/rep1_test.parquet",
+      "size_bytes": 30728954,
+      "mtime": "2026-11-29T03:34:01"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/XRCC6/test.parquet",
+      "size_bytes": 3739589,
+      "mtime": "2026-12-04T21:24:40"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRN2/rep1_report.json",
+      "size_bytes": 19481,
+      "mtime": "2026-11-29T03:46:54"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRN2/rep1_train.parquet",
+      "size_bytes": 217010282,
+      "mtime": "2026-11-29T03:46:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/XRN2/train.parquet",
+      "size_bytes": 32371473,
+      "mtime": "2026-12-09T11:36:17"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRN2/rep1_val.parquet",
+      "size_bytes": 27846687,
+      "mtime": "2026-11-29T03:46:21"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets/L201/XRN2/val.parquet",
+      "size_bytes": 4098018,
+      "mtime": "2026-12-09T11:04:24"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed/eCLIP_HepG2/XRN2/rep1_test.parquet",
+      "size_bytes": 27368690,
+      "mtime": "2026-11-29T03:46:22"
+    },
+    {
+      "path": "/storage/research/dbmr_luisierlab/projects/rna_benchmark/sequences/L201/XRN2/test.parquet",
+      "size_bytes": 4286620,
+      "mtime": "2026-12-04T21:24:44"
+    }
+  ]
+}

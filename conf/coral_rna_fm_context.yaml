@@ -1,0 +1,73 @@
+# RNA-FM context experiment (src/coral_pipeline/rna_fm_context.py, docs/CORAL.md section 9):
+# does RNA-FM's encoding of the whole 1001-nt window help the trained RNA-FM CORAL variant
+# score the 201 nt around an eCLIP site? Each test site is scored three ways, with the same
+# cross-attention, pooling and classifier (misaac's epoch 4) and the saved protein states:
+#   context       the 201 nucleotide states around the site, cut from RNA-FM's encoding of the
+#                 1001-nt window
+#   window        the same 201-nt window encoded alone, without its <cls>/<eos>
+#   whole window  all states of the 1001-nt window with <cls>/<eos>, as in training (scores only)
+# The windows are made in memory from the rbpkit split files, as prepare makes them.
+# From the repo root, in the coral-rna-fm env (prediction) and the pixi env (comparison):
+#   PYTHONPATH=. python scripts/predict_coral_rna_fm_context.py context.file_index=0   (one file)
+#   python scripts/compare_coral_rna_fm_context.py "data.cell_lines=[HepG2,K562]"     (tables)
+defaults:
+  - coral_rna_fm   # model, checkpoint (evaluate.checkpoint), paths, data
+  - _self_
+
+data:
+  cell_lines: [HepG2]   # [K562] or [HepG2, K562] for the other runs
+  length: 1001          # window RNA-FM encodes; must stay below its 1022-nt limit
+
+# As in conf/prepare.yaml (Hydra cannot include both configs: paths would appear twice).
+preprocessing:
+  drop_columns:
+    - utr3_coordinates
+    - utr5_coordinates
+    - exon_coordinates
+    - intron_coordinates
+    - full_coordinates
+  validate: true
+  files: null       # null = every discovered test file of data.cell_lines, or a list of selectors
+  max_files: null
+
+context:
+  checkpoint: ${evaluate.checkpoint}
+  slice_length: 201       # nt around the site given to the cross-attention (odd)
+  file_index: null        # one selected source file (an array task), or null for all of them
+  batch_size: 32          # windows per model call
+  rows_per_shard: 1024    # sites per output file part-XXXXXX.parquet (and per resume step)
+  autocast: null          # null = float32 throughout; bfloat16 = as in training (the margins
+                          # then have bfloat16 precision)
+  profile_dtype: float16  # attention profiles; scores stay float32
+
+# Comparison: metrics of the three inputs and of earlier runs on the same sites (joined by
+# site_id), per cell line and RBP, into <paths.coral_rna_fm_context_results_dir>/<cell lines>/.
+compare:
+  bootstrap: 1000         # gene resamples per file: intervals of differences and margin changes, fixed_rbps_ci
+  confidence: 0.95
+  seed: 0                 # of the gene resamples
+  # Paired comparisons (a - b) of sources: the inputs (context, window, whole_window) or the
+  # references below. The first pair is the experiment's question and gets the figures.
+  pairs:
+    - [context, window]                     # does RNA-FM's view of the whole window help?
+    - [context, whole_window]               # what cutting to 201 states loses
+    - [window, whole_window]
+    - [whole_window, rna_fm_l1001_misaac]   # same model and input as misaac's run: about 0
+    - [context, dnabert2_l201]              # against the original CORAL on the same 201 nt
+    - [window, dnabert2_l201]
+    - [whole_window, dnabert2_l1001]
+  # Earlier runs on the same test sites: folder of <RBP>/ subfolders, file pattern, score column
+  # (a column named *margin is a margin: class 1 minus class 0).
+  references:
+    dnabert2_l201:
+      dir: ${paths.coral_attention_l201_dir}
+      files: part-*.parquet
+      score: interaction_probability
+    dnabert2_l1001:
+      dir: ${paths.coral_attention_l1001_dir}
+      files: part-*.parquet
+      score: interaction_probability
+    rna_fm_l1001_misaac:
+      dir: ${paths.coral_rna_fm_eclip_l1001_dir}
+      files: scores.parquet
+      score: rna_fm_coral_margin

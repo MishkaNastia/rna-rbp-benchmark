@@ -1,0 +1,42 @@
+# Steps 4-5 of the linear probing experiment: the probes (linear_probing/probe.py, run by
+# linear_probing/scripts/probe.py) and their evaluation (linear_probing/report.py).
+#
+# Values in braces are filled in from the paths of linear_probing/config.yaml.
+
+# The 10 feature sets, in this order; probe task i is RBP i // 10 (selected_rbps.txt, sorted)
+# with feature set i % 10. "<model>_<vector>" reads <embedding_dir>/<model>/<vector>.npy;
+# onehot and kmer4 are computed from the window's letters.
+feature_sets:
+  - dnabert2_target
+  - dnabert2_mean
+  - rna_fm_target
+  - rna_fm_mean
+  - rinalmo_mega_target
+  - rinalmo_mega_mean
+  - hydra_rna_target
+  - hydra_rna_mean
+  - onehot   # positional one-hot, 201 x 4 = 804 features (A, C, G, T)
+  - kmer4    # 4-mer frequencies, 256 features: counts of the 198 overlapping 4-mers / 198
+
+selected_rbps: linear_probing/selected_rbps.txt   # step 1, relative to the repository root
+
+# L2 logistic regression on z-scored features (mean and SD of the RBP's train rows).
+probe:
+  C_exponents: [-5, -4, -3, -2, -1, 0, 1, 2]   # C = 10^e, chosen on validation AUROC
+  C_limits: [-8, 5]       # a best C at a grid edge is extended one decade at a time, up to these
+  max_iter: 2000
+  refit_max_iter: 10000   # a selected fit that did not converge is refitted once with this
+  tol: 1.0e-4
+
+# Evaluation (report.py).
+bootstrap:
+  resamples: 1000   # whole test genes drawn with replacement; the same draws for every feature set
+  seed: 42
+  level: 0.95
+
+# Leakage sensitivity: a test window "shares sequence" with train when a train window of the
+# same RBP, chromosome and strand is centred fewer than data.length nt away (the two 201-nt
+# windows overlap). The test AUROC is computed again without those windows.
+
+results_dir: "{output_dir}/results"   # <RBP>/<feature set>/: sweep.csv, metrics.json, predictions.parquet
+summary_dir: "{output_dir}/summary"   # tables, figures and report.md

@@ -224,3 +224,279 @@ misaac added to his CORAL copy, with the values from `cfg.protein_states` (`batc
 (`paths.coral_protein_states`); an existing file is never overwritten, so name another one.
 The protein sequences themselves come from the task `proteins`
 (`python scripts/prepare_proteins.py`, see `docs/INPUT_REGISTRY.md`).
+
+## 7. Frozen RNA-FM variant (`src/coral_pipeline/rna_fm.py`, `train_rna_fm.py`)
+
+A second model, trained from scratch on CORAL's own dataset, not on our eCLIP windows. It is
+misaac's RNA-FM overlay (`scripts/misaac/coral/rna_fm_overlay/`, described in
+`docs/CORAL_RNA_FM_TRAINING.md`) moved into the package; his files stay unchanged as the
+reference. Only the RNA-FM backbone is ported: the modules of his two other backbones
+(`dnabert2`, `rinalmo-mega`) are not in his commit.
+
+| part | what it is | trained |
+|---|---|---|
+| RNA encoder | RNA-FM (`multimolecule/rnafm`, 640-d, at most 1024 nt) | no |
+| RNA projection | linear 640 → 768 | yes |
+| protein states | saved states of CORAL's fine-tuned ESM-2, not projected (640-d) | no |
+| protein projection | linear 640 → 768 | yes |
+| cross-attention, pooler | CORAL's `CrossModalityEncoder` (2 layers) and `BertPooler`, new weights | yes |
+| classifier | linear 768 → 2 | yes |
+
+Long RNAs: `tile_rna_sequence` cuts an RNA into windows of `chunks.window_length` (1001 nt)
+every `chunks.stride` (500 nt); the last window ends at the end of the RNA. Each window is
+scored against the protein; the margin of a window is logit 1 minus logit 0, and
+`normalized_logsumexp_pool` turns the margins of a pair into one,
+`logsumexp(margins) - log(number of windows)`. The loss is binary cross-entropy on that
+margin; a pair is predicted as interacting when it is at least 0.
+
+Environment (separate from `coral`, because `multimolecule` needs a newer PyTorch):
+
+```bash
+conda env create -n coral-rna-fm -f scripts/misaac/coral/rna_fm_overlay/environment_rna_fm.yml
+conda run -n coral-rna-fm pip install hydra-core   # for the entry scripts
+```
+
+The CORAL clone is not installed into it; `add_coral_repo` puts it on the import path.
+RNA-FM is read from `paths.hf_cache_dir`, pinned to the commit `model.rna_fm_revision`
+(`7d6e73ad…`, the snapshot misaac's run used), so a change on the Hugging Face hub does not
+change the model.
+
+Inputs (`conf/coral_rna_fm.yaml`, `conf/paths/default.yaml`):
+
+- `fold.dir`: `train.csv` and `val.csv` of one CORAL fold (`paths.models.coral.datasets`;
+  default `componentwise_splits_60_80`, fold 256: 24,100 and 3,744 pairs, RNAs of 15 to
+  5,999 nt, half of the pairs positive). Columns `RNA_id`, `Protein_id`, `labels`, `RNA_seqs`,
+  `Prot_seqs`.
+- `fold.protein_states`: the states of the fold's 2,380 proteins, written by misaac's cache
+  job (`paths.coral_fold_states_dir`, 2.4 GB). `load_fold_protein_states` refuses a file that
+  was not made with `model.protein_encoder`, that is projected or of another size, that lacks
+  a protein of the fold, or whose states were computed from another sequence (SHA-256 of
+  `Prot_seqs`). The file records the LoRA adapter only by its path, in misaac's CORAL copy;
+  that adapter file has the same SHA-256 as ours (`paths.models.coral.checkpoint`).
+
+Training and validation:
+
+```bash
+# coral-rna-fm env, from the repo root (src is not installed in that env, hence PYTHONPATH)
+PYTHONPATH=. python scripts/train_coral_rna_fm.py          # 10 epochs, fold 256
+PYTHONPATH=. python scripts/evaluate_coral_rna_fm.py       # validation pairs, misaac's epoch 4
+sbatch scripts/slurm/train_coral_rna_fm.sbatch             # about 33 min per epoch (rtx4090)
+sbatch --time=00:30:00 scripts/slurm/train_coral_rna_fm.sbatch evaluate
+```
+
+`train_rna_fm(cfg)` writes `epoch-<N>.pt` after every epoch to
+`<paths.coral_rna_fm_checkpoint_dir>/<split>/fold_<n>/` and `metrics.csv` (loss, accuracy, F1,
+MCC per epoch and phase) and `arguments.txt` to `<paths.coral_rna_fm_results_dir>/<split>/fold_<n>/`.
+A checkpoint has misaac's format, `{"trainable_state_dict", "arguments"}`: only the trained
+weights, so a run cannot be resumed and the job uses the normal queue. `evaluate_rna_fm(cfg)`
+loads `evaluate.checkpoint` (default: misaac's selected epoch 4 in
+`paths.coral_rna_fm_reference_dir`) and returns the validation row.
+
+Differences from misaac's script: values from the config; checkpoints and results in two
+folders under our paths; `arguments.txt` is YAML; no progress bar; the protein states are
+checked once before training.
+
+## 8. Full-length HydraRNA variant
+
+A third model: the same CORAL interaction head on a frozen **HydraRNA** encoder, which reads a
+whole RNA in one pass, so there are no windows and no pooling. See `docs/HYDRARNA.md`.
+
+## 9. RNA-FM context experiment (`src/coral_pipeline/rna_fm_context.py`, `rna_fm_context_compare.py`)
+
+Does RNA-FM's view of the surrounding sequence help? For each eCLIP test site, the frozen
+RNA-FM of the trained CORAL–RNA-FM checkpoint (section 7, misaac's epoch 4) encodes the
+1001-nt window once. The head (cross-attention, pooler, classifier) then scores three inputs
+against the saved eCLIP protein states (section 4):
+
+| input | RNA states given to the head |
+|---|---|
+| `context` | the 201 nucleotide states around the site, cut from the encoding of the 1001-nt window |
+| `window` | the same 201 nt encoded alone, `<cls>` and `<eos>` dropped |
+| `whole_window` | all 1003 states of the 1001-nt window with `<cls>`/`<eos>`, as in training (scores only) |
+
+The 201 nt are `extract_window(window, clip_index, 100)`: centred on the site, and shifted
+inward at a gene end exactly as `prepare` shifts its windows. They are therefore the prepared
+L201 windows: the comparison checks this for every site and stops on a mismatch. `context` and
+`window` see the same nucleotides; only what the encoder saw differs.
+
+The windows come from the raw split files, made in memory by `process_file` one file at a time;
+nothing intermediate is written.
+
+```bash
+# coral-rna-fm env, from the repo root (src is not installed in that env, hence PYTHONPATH)
+PYTHONPATH=. python scripts/predict_coral_rna_fm_context.py "preprocessing.files=[{cell_line: HepG2, rbp: QKI}]"
+sbatch --array=0-62 scripts/slurm/predict_coral_rna_fm_context.sbatch                           # HepG2
+sbatch --array=0-76 scripts/slurm/predict_coral_rna_fm_context.sbatch "data.cell_lines=[K562]"  # K562
+sbatch scripts/slurm/compare_coral_rna_fm_context.sbatch    # after the arrays (CPU, pixi env)
+```
+
+Each array task scores one source file (`context.file_index`) on the preemptable queue. A killed
+task resumes after its last finished shard if every setting in `metadata.json` is unchanged
+(`batch_size` and the protein-states path are recorded there but not compared). A finished file
+is skipped if its result settings (`RESULT_SETTINGS` in `rna_fm_context_compare.py`: lengths,
+precision, profile dtype, checkpoint SHA-256, RNA-FM and its revision, protein encoder) are
+those of the config, and refused otherwise. A variant therefore needs its own
+`paths.coral_rna_fm_context_dir`, and its comparison its own
+`paths.coral_rna_fm_context_results_dir`.
+
+Output: `<paths.coral_rna_fm_context_dir>/<cell_line>/<RBP>/rep<N>/` contains:
+
+- `context/` and `window/`: `part-XXXXXX.parquet` files with
+  - the 17 site columns of the DNABERT-2 runs, `slice_start` and `slice_clip_index`;
+  - `margin` (logit 1 − logit 0, float32), `interaction_probability` = sigmoid(margin) and
+    `prediction` = margin ≥ 0;
+  - `protein_to_rna_profile` (12 heads × 201) and `rna_to_protein_profile` (12 heads ×
+    residues), from the last cross layer, in float16;
+  - the token counts;
+  - in `context/` only, `whole_window_margin` and `whole_window_probability`.
+- `processed_shards/` (one marker per finished shard) and `complete.json`.
+- `metadata.json`: the settings (the SHA-256 of the checkpoint and of the source file, the
+  RNA-FM revision, the CORAL commit, the package versions, ...), counts and checks.
+
+| Setting (`context.`) | Default | Meaning |
+|---|---|---|
+| `checkpoint` | `${evaluate.checkpoint}` | trained head and projections (misaac's epoch 4) |
+| `slice_length` | 201 | nt around the site given to the cross-attention |
+| `file_index` | null | one source file (an array task); null = all selected files |
+| `batch_size` | 32 | windows per model call (peak 10 GiB with the longest protein) |
+| `rows_per_shard` | 1024 | sites per output file and per resume step |
+| `autocast` | null | null = float32; `bfloat16` = the precision of training (margins then have bfloat16 precision) |
+| `profile_dtype` | float16 | attention profiles; the scores stay float32 |
+
+The comparison (`compare_context`, CPU, pixi env) reads the folders of the selected files,
+which must agree on every `RESULT_SETTINGS` value, with `length` and `slice_length` those of the
+config (they choose the prepared sets); settings that may differ, such as the checkpoint path,
+are listed in `metadata.json`. It works per cell line and RBP and inner-joins the three inputs
+and earlier runs on `site_id`, so every metric of an RBP uses the same sites. A site, window or
+slice that differs from the prepared sets (of the file's cell line and replicate), or a reference
+label that differs from the scored site's, stops it. The earlier runs
+(`compare.references`, folders in `conf/paths/default.yaml`) are the original CORAL on the 201-
+and 1001-nt windows and misaac's RNA-FM run on the 1001-nt windows; a missing folder stops the
+comparison, and an RBP that one of them lacks is compared without it (with a warning). Two
+subsets are compared: all sites, and the centred sites, where the window is not shifted. For
+each:
+
+- AUROC, AUPRC and within-gene AUROC (positive-negative pairs of the same gene, pooled over
+  genes). A gene of n sites holds about n²/4 pairs, so a few long genes weigh most:
+  `within_gene_top_share` is the largest gene's share of the pairs and
+  `within_gene_effective_genes` = 1 / Σ share²;
+- paired differences for `compare.pairs`, with intervals from resampling the file's genes
+  (the same `compare.bootstrap` resamples for every source);
+- Spearman correlations (Pearson between margins) for all sites, positives and negatives;
+- margin changes, separately for positives and negatives.
+
+Output in `<paths.coral_rna_fm_context_results_dir>/<cell lines>/` (e.g. `HepG2_K562/`):
+
+- the tables `coverage.csv`, `metrics.csv`, `differences.csv`, `correlations.csv` and
+  `margin_changes.csv`;
+- `summary.csv`: per cell line and for all files, across RBPs. `units` counts source files and
+  `rbps` distinct RBPs: an RBP measured in both cell lines counts once, with its values
+  averaged. Then the mean and median; `ci_low`/`ci_high`, the t interval of the mean over RBPs,
+  which treats the RBPs as a sample (empty below two RBPs; each RBP's value already carries its
+  error over genes); for differences also `fixed_rbps_ci_low`/`_high` (genes resampled, these
+  RBPs only), the number of RBPs above 0 and whose own interval lies above or below 0, and the
+  Wilcoxon signed-rank p-value over RBPs;
+- `summary_by_fold.csv`: the same split by whether the RBP's protein is in the RNA-FM fold's
+  training or validation set;
+- the figures of the first pair and `mean_metrics.png`;
+- `metadata.json`: the predictions folder and its settings (`prediction_settings`, and under
+  `prediction_settings_varying` all values of those that differ between folders), the SHA-256
+  of the protein states, the references, pairs and resampling settings, and the files not
+  scored yet. A rerun may replace the folder only with a comparison of the same predictions
+  (same folder and `RESULT_SETTINGS`); otherwise it stops.
+
+Notes:
+
+- The checkpoint was trained on CORAL's fold, not on eCLIP, and ranks eCLIP sites below
+  chance on average: the comparison shows how context changes this model's scores, not whether
+  context helps a model that predicts eCLIP binding.
+- `window` is sensitive to precision: in bfloat16 its margins move by up to 0.44, against 0.05
+  for `context`, so the experiment runs in float32.
+- The two inputs also differ in where the 201 nt sit in RNA-FM's input (around positions
+  401–601 against 1–201).
+- Genes are resampled within each file, independently between files, as the data were split:
+  every RBP and cell line was split into train, validation and test on its own
+  (`docs/DATA.md`), so RBPs share test genes only by chance (about 9%). Its replicates share the
+  split, so the comparison takes one replicate per cell line and RBP and stops otherwise. If the
+  genes themselves are taken as a sample, the shared genes add covariance: `fixed_rbps_ci` would
+  be about 10–40% wider, the t interval up to about 8% (HepG2).
+
+## 10. HydraRNA context experiments (`src/coral_pipeline/hydra_rna_context*.py`)
+
+Does HydraRNA's view of more surrounding sequence help the trained HydraRNA CORAL variant
+(section 8; checkpoint **epoch 3**, its best validation epoch on CORAL's fold) score eCLIP
+sites? Inference only. In every condition the head gets the same 201 nucleotides around the
+site (the prepared L201 window, shifted inward at gene ends exactly as `prepare` shifts it);
+only the input HydraRNA encoded them in differs:
+
+| experiment | genes | conditions (HydraRNA's input) |
+|---|---|---|
+| `full_length` (Experiment 1) | 1,001–10,240 nt (HydraRNA reads them whole) | `window_201` (the 201 nt alone), `context_1001` (the site's 1,001-nt window), `full_context` (the whole gene) |
+| `increasing_context` (Experiment 2) | > 10,240 nt | `window_201`, `context_1001`, `context_4095`, `context_10239` (site-centred windows) |
+| `increasing_context_100k` (Experiment 2, as run) | > 10,240 nt | the same, on a pair-preserving subset of 357 positives per file (99,960 sites); all sites would take about 56.5 GPU-hours |
+
+The "whole gene" is `seq_col` of the raw files: the pre-mRNA span of the gene on GRCh38.p14,
+reverse-complemented on the minus strand (introns included; about 90% of the sites are
+intronic). Every eligible gene is compared with the genome (`paths.genome_fasta`) when the
+inputs are made. A gene longer than HydraRNA's limit (10,240 nt plus `<s>`/`</s>`) is never
+truncated: it belongs to Experiment 2.
+
+Steps, one script each:
+
+```bash
+# 1. inputs (CPU, pixi env): sites, genes, the slice tables; on scratch
+python scripts/prepare_coral_hydra_rna_context.py context.experiment=full_length
+# 2+3. encode (coral-hydra-rna env) and score (coral-rna-fm env) in one job
+sbatch --qos=job_gpu_preemptable --partition=gpu-invest scripts/slurm/hydra_rna_context.sbatch full_length
+sbatch --array=0-139 --qos=job_gpu_preemptable --partition=gpu-invest \
+    scripts/slurm/hydra_rna_context.sbatch increasing_context_100k  # one task per source file
+# 4. comparison (CPU, pixi env)
+python scripts/compare_coral_hydra_rna_context.py context.experiment=full_length
+```
+
+- **Inputs** (`prepare_context_inputs`): the raw test files are processed in memory one at a
+  time (`process_file`, as `prepare`); per site, the input of each condition
+  (`condition_input`, a window via `extract_window`) and the slice to keep. A slice is stored
+  under `state_id` = `gene:input_start+input_length:slice_start`, i.e. by its source and
+  coordinates, so equal 201-nt sequences cut from different surroundings never share states
+  (the scorer reports how far apart they are, `identical_slices.json`). Optionally
+  (`positives_per_file` in the experiment's entry, e.g. `increasing_context_100k`) a pair-preserving subset: positives allocated to region
+  × gene-length strata, then as many negatives from each positive's (gene, region, centre
+  base) group, so every group stays 1:1.
+- **Encoding** (`scripts/encode_hydra_rna_context.py`): each distinct input once, float16, eval
+  mode, batches of equal length only (padding changes HydraRNA's states); `<s>`/`</s>` dropped;
+  only the 201 states of each slice are written. Checks: shapes, finiteness, and the first two
+  batches of each condition re-encoded one input at a time (largest gap one float16 step,
+  0.031, at states up to about 23). A few inputs overflow inside HydraRNA's Hydra mixer in
+  float16 (2 of the 13,079 isolated windows of Experiment 1): they are re-encoded alone in
+  bfloat16, flagged (`bfloat16_fallback`), and an input that fails in bfloat16 too stops the run.
+- **Scoring** (`score_context`): the epoch-3 projection (1,024 → 768), cross-attention, pooling
+  and classifier against the saved eCLIP protein states (section 4), with a mask of ones over
+  the 201 nucleotides and no special tokens in any condition, float32. Output per file in
+  `<paths.coral_hydra_rna_context_dir>/<experiment>/<cell_line>/<RBP>/rep<N>/<condition>/`:
+  the site columns (`gene_length`, `centre_base`, `centred`, `nearest_positive`, ...), the
+  slice and its input, `bfloat16_fallback`, `margin`, `interaction_probability`, `prediction`,
+  the 12 heads' last-layer profiles (float16); then `metadata.json` and `complete.json`.
+- **Comparison** (`compare_context`): per file, every condition must have scored the same sites
+  with the same 201 nt, and these must equal the prepared L201 windows. The RNA-FM context run
+  (section 9) and the original CORAL (DNABERT-2, 201 and 1,001 nt) are joined on `site_id`, so
+  all sources are compared on the same sites. Metrics as in section 9 (AUROC, AUPRC,
+  within-gene AUROC, paired differences with gene-bootstrap intervals, summaries over RBPs),
+  plus **within-group AUROC** over the (gene, region, centre base) groups, which are exactly
+  1:1 in every file. It is the closest available stand-in for matched-pair concordance; it is
+  not that, because the raw files carry no pair ids. Subsets: all sites; `centred` (the
+  largest window fits without a shift, i.e. the site is far from both gene ends); `isolated`
+  (positives with no other positive of the file within 512 nt, and all negatives). Strata by
+  gene length and region. Output in `<paths.coral_hydra_rna_context_results_dir>/<experiment>/`.
+
+**Results (2026-12-12; full report `docs/HYDRARNA_CONTEXT_REPORT.md`).** Experiment 1: 13,398
+sites in 1,727 genes, all 140 files (job 24939127). Mean AUROC over 98 RBPs: `window_201`
+0.474, `context_1001` 0.501, `full_context` 0.482. `full_context − window_201` +0.008 (95% CI
+−0.006 to +0.022; primary, not detectable); `context_1001 − window_201` +0.027 (+0.014 to
++0.039); `full_context − context_1001` −0.019 (−0.028 to −0.009). Experiment 2 ran on the
+99,960-site subset `increasing_context_100k` (array 24940365, 8.6 GPU-hours): mean AUROC 0.452,
+0.449, 0.447, 0.448 for 201, 1,001, 4,095 and 10,239 nt; `context_10239 − window_201` −0.004
+(−0.011 to +0.004; primary, no change); within matched groups every context is slightly below
+the window. Per-RBP effects are large in both directions (τ = 0.034) and correlate across cell
+lines (Spearman 0.53). Every condition ranks eCLIP sites below chance on average, as RNA-FM and DNABERT-2 CORAL
+do. Result tables, figures and the report scripts: `<paths.coral_hydra_rna_context_results_dir>/<experiment>/`.
