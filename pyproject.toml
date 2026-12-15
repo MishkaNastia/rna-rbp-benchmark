@@ -15,13 +15,15 @@ dependencies = [
     "pandas>=2.1",
     "pyarrow",
     "scikit-learn",
+    "scipy",
     "matplotlib",
-    "seaborn",
+    "pyyaml",
 ]
 
-# The pixi envs (pixi.toml) provide all of these; extras are for installs without pixi.
+# The pixi environment (pixi.toml) provides all of these; the extras are for installs without
+# pixi. The model steps do not install from here at all: they use the conda environments in
+# envs/, whose pins differ per encoder (see docs/WEIGHTS.md).
 [project.optional-dependencies]
-models = ["torch>=2.5"]
 dev = ["pytest", "ruff", "ipykernel"]
 
 [tool.setuptools.packages.find]
@@ -43,4 +45,6 @@ markers = [
 line-length = 100
 # misaac's vendored CORAL overlay is kept byte-for-byte as the reference for our port
 # (docs/CORAL.md, docs/HYDRARNA.md), so it is never reformatted or fixed.
-extend-exclude = ["scripts/misaac"]
+# scripts/misaac: a colleague's original scripts, kept on this machine only and never part of
+# the repository. research_audit: another session's working notes.
+extend-exclude = ["scripts/misaac", "research_audit"]

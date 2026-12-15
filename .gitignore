@@ -9,8 +9,23 @@ __pycache__/
 # Environments
 .venv/
 .env
+.pixi/
 
-# Large / generated artifacts (keep the folders via .gitkeep)
+# Model weights, checkpoints and embeddings are never tracked, in Git or Git LFS.
+# Pretrained weights come from their official sources and our own trained
+# checkpoints from the Hugging Face Hub; see docs/WEIGHTS.md.
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.npy
+*.npz
+*.h5
+*.pkl
+*.parquet
+
+# Large or generated artefacts (the folders are kept with a .gitkeep)
 data/**
 !data/**/
 !data/**/.gitkeep
@@ -29,6 +44,10 @@ logs/*
 .vscode/
 .idea/
 
-# Notebooks (local only; keep the folder via .gitkeep)
-notebooks/*
-!notebooks/.gitkeep
+# Working notes of other sessions, not part of the release
+research_audit/
+
+# A colleague's original scripts, kept on this machine as the reference for our port but never
+# part of the repository: they are not ours to publish. The tests that compare against them
+# skip where they are absent (docs/REPRODUCIBILITY.md).
+scripts/misaac/

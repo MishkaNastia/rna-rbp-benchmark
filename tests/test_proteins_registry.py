@@ -1,6 +1,7 @@
-"""Task ``proteins`` against misaac's original scripts (kept in ``scripts/misaac``).
+"""Task ``proteins``: against the committed registry, and against misaac's original scripts.
 
-Each test runs the original and ours on the same inputs and compares the output files.
+The originals are not part of this repository (a colleague's code, not ours to publish), so the
+tests that compare with them are skipped where they are absent.
 """
 
 from __future__ import annotations
@@ -18,6 +19,12 @@ from src.proteins import registry
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINALS = ROOT / "scripts" / "misaac" / "protein_embedding"
+# A colleague's scripts, kept on this machine but never in the repository: the tests that compare
+# against them are skipped where they are absent. The committed registry below pins the same
+# outputs, so the checks that matter for reproduction still run.
+needs_originals = pytest.mark.skipif(
+    not ORIGINALS.is_dir(), reason="misaac's original scripts are not on this machine"
+)
 COMMITTED = ROOT / "metadata" / "rbp_registry"
 MAX_RESIDUES = 5
 
@@ -80,6 +87,8 @@ def manifest_dir(tmp_path: Path) -> Path:
 def resolved(tmp_path: Path, manifest_dir: Path, monkeypatch) -> tuple[Path, Path]:
     """Step resolve run by the original (``theirs``) and by us (``ours``), no network."""
     theirs, ours = tmp_path / "theirs", tmp_path / "ours"
+    if not ORIGINALS.is_dir():
+        pytest.skip("misaac's original scripts are not on this machine")
     script = original("prepare_rbp_proteins")
     for module in (script, registry):
         monkeypatch.setattr(module, "search_uniprot", fake_uniprot)
@@ -95,14 +104,22 @@ def resolved(tmp_path: Path, manifest_dir: Path, monkeypatch) -> tuple[Path, Pat
 
 
 @pytest.mark.parametrize("include_hg19", [False, True])
+def test_manifest_rows_have_the_rbpkit_shape(manifest_dir: Path, include_hg19: bool) -> None:
+    """One row per RBP and cell line, with hg19 manifests only when asked for."""
+    aliases = dict(load_config("proteins").proteins.aliases)
+    rows = registry.collect_manifest_rows(manifest_dir, include_hg19, aliases)
+    assert len(rows) == (7 if include_hg19 else 6)
+    assert {row["cell_line"] for row in rows} >= {"HepG2", "HeLa", "HEK293"}
+
+
+@needs_originals
+@pytest.mark.parametrize("include_hg19", [False, True])
 def test_manifest_rows_equal_the_original(manifest_dir: Path, include_hg19: bool) -> None:
     aliases = dict(load_config("proteins").proteins.aliases)
     script = original("prepare_rbp_proteins")
     assert aliases == script.ALIASES
     rows = registry.collect_manifest_rows(manifest_dir, include_hg19, aliases)
     assert rows == script.collect_manifest_rows(manifest_dir, include_hg19)
-    assert len(rows) == (7 if include_hg19 else 6)
-    assert {row["cell_line"] for row in rows} >= {"HepG2", "HeLa", "HEK293"}
 
 
 def test_resolve_writes_the_same_files_as_the_original(resolved) -> None:
@@ -139,11 +156,11 @@ def test_filter_writes_the_same_files_as_the_original(resolved, monkeypatch) -> 
 
 def test_committed_registry_is_valid() -> None:
     cfg = load_config("proteins", [f"proteins.registry_dir={COMMITTED}"])
-    assert {name: tuple(counts) for name, counts in cfg.proteins.expected.items()} == original(
-        "self_check_registry"
-    ).EXPECTED
     registry.validate_registry(cfg)
-    original("self_check_registry").validate(COMMITTED)
+    if ORIGINALS.is_dir():
+        check = original("self_check_registry")
+        assert {n: tuple(c) for n, c in cfg.proteins.expected.items()} == check.EXPECTED
+        check.validate(COMMITTED)
 
 
 @pytest.mark.parametrize(
@@ -154,7 +171,7 @@ def test_committed_registry_is_valid() -> None:
         (registry.UNRESOLVED, "\nTBRG4,", "\nQKI,"),  # selected and unresolved
     ],
 )
-def test_broken_registry_is_refused_like_the_original(tmp_path: Path, name, old, new) -> None:
+def test_broken_registry_is_refused(tmp_path: Path, name, old, new) -> None:
     shutil.copytree(COMMITTED, tmp_path / "registry")
     path = tmp_path / "registry" / name
     text = path.read_text(encoding="utf-8")
@@ -164,13 +181,14 @@ def test_broken_registry_is_refused_like_the_original(tmp_path: Path, name, old,
         assert old in text
         text = text.replace(old, new, 1)
     path.write_text(text, encoding="utf-8")
-    with pytest.raises(ValueError, match="rbp|ESM-2|rows") as theirs:
-        original("self_check_registry").validate(tmp_path / "registry")
     with pytest.raises(ValueError, match="rbp|ESM-2|rows") as ours:
         registry.validate_registry(
             load_config("proteins", [f"proteins.registry_dir={tmp_path / 'registry'}"])
         )
-    assert str(ours.value) == str(theirs.value)
+    if ORIGINALS.is_dir():
+        with pytest.raises(ValueError, match="rbp|ESM-2|rows") as theirs:
+            original("self_check_registry").validate(tmp_path / "registry")
+        assert str(ours.value) == str(theirs.value)
 
 
 def test_steps_run_in_order_and_unknown_steps_are_refused(resolved) -> None:

@@ -1,14 +1,15 @@
 # rna-rbp-benchmark conventions
 
-- Package `src` (`from src.models import ...`), Python >=3.10, full type hints, NumPy docstrings.
-- Env: `conda env create -f environment.yml && conda activate rna-rbp-benchmark`.
-- Checks before every commit: `ruff check . && ruff format --check . && pytest`.
+- Package `src` (`from src.data import ...`), Python >=3.10, full type hints, NumPy docstrings.
+- Env: `pixi install && pixi shell` (or `pixi run <task>`). The model steps need their own conda environments; see `docs/WEIGHTS.md` and `docs/CORAL.md`.
+- Checks before every commit: `pixi run check` (`ruff check . && ruff format --check . && pytest`).
 - All settings live in Hydra configs under `conf/`. No hard-coded paths or hyperparameters in `src/`; functions take values from `cfg`, paths come from `cfg.paths`.
 - Storage paths live only in `conf/paths/default.yaml`: everything is under `paths.root` (`RNA_BENCHMARK_ROOT`, default `/storage/research/dbmr_luisierlab/projects/rna_benchmark`), inputs (`clip_dir`, `protein_embedding_dir`, `models.<model>.{repo,checkpoint}`) and outputs (`sequences_dir`, `rbp_sequences_dir`, `sequence_report_dir`, `prediction_dir`, `results_dir`, `checkpoint_dir`). The dataset definition shared by all tasks (protocol, cell lines, replicates, splits, `split`, sequence `length`) and the example file go in `conf/data/`. Each task has its own config `conf/<task>.yaml`: `prepare.yaml` (make data), later e.g. `embed.yaml`, `evaluate.yaml`. It lists `paths` and `data` in its defaults and holds only that task's settings (e.g. `preprocessing:` in `prepare.yaml`). Notebooks get a task's config with `from src.config import load_config; cfg = load_config("prepare")`; no absolute paths in scripts or notebooks.
 - Entry points are scripts in `scripts/` (e.g. `python scripts/prepare_sequences.py`), never runnable modules in `src/`. Each uses `@hydra.main(..., config_name="<task>")` on `conf/`, the config of its task, and only calls a Hydra-free function in `src/` (e.g. `src.data.prepare.prepare_sequences(cfg)`) that does the work, so `src/` stays importable without a Hydra run and notebooks and tests call the same code.
 - Extensions: a new task is one `conf/<task>.yaml` + its function in `src/` + its script in `scripts/`; a new option of a shared group (a model, a metric) is one YAML in `conf/<group>/` + one module in `src/<group>/`. Experiments are `conf/experiment/*.yaml` with `# @package _global_`.
-- `data/`, `checkpoints/`, `outputs/`, `results/`, `logs/`, `notebooks/` are not tracked. Never commit data, weights or run outputs.
-- Tests run on CPU without real data or checkpoints. Notebooks only explore; reusable code moves to `src/`.
+- `data/`, `checkpoints/`, `outputs/`, `results/`, `logs/` are not tracked. Never commit data, weights or run outputs: no weights in Git or Git LFS, pretrained ones come from their official sources and ours from the Hugging Face Hub (`docs/WEIGHTS.md`, `scripts/download_trained_weights.sh`).
+- `notebooks/` **is** tracked: the numbered analysis notebooks are part of the release. Each one loads saved outputs, imports from `src/`, defines no pipeline code, and runs top to bottom in a fresh kernel. Clear the outputs and check that no absolute path is left before committing one.
+- Tests run on CPU without real data or checkpoints. No pipeline or analysis logic in a notebook: it imports from `src/`.
 - One commit per milestone. Never push without asking.
 - Log every question, decision, change, submitted job and issue in `docs/HANDOFF.md` (newest first, `YYYY-MM-DD HH:MM` timestamp, tag). Keep its "Open questions" list current.
 - Every time the user asks a question or makes a request, add a `docs/HANDOFF.md` entry at the end of the turn with the question (close to their words) and a short summary of the answer or what was done. Do this even for quick questions with no code changes.
