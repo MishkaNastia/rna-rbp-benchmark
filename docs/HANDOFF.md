@@ -65,6 +65,21 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 01:10 · Question · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
+- **Q:** "pourquoi les weights des music sont dans checkpoints et pas Models/MuSIC comme HydraRNA ? et pourquoi pas mettre aussi les epochs plutot dans checkpoints, parce que coral hydra met les epochs"
+- **A:** The shared project uses two locations and the split is meaningful, not arbitrary. `Models/<X>/weights|checkpoints/` holds **upstream-released** weights: `Models/HydraRNA/weights/HydraRNA_model.pt` (336 MB, the authors' pretrained model) and `Models/Coral/checkpoints/coral-epoch-9/adapter_model.safetensors` (211 MB, with its own `adapter_config.json` and README, a released HuggingFace artifact). The top-level `checkpoints/<run>/` holds weights **trained in the lab**: `coral_hydra_rna/componentwise_splits_60_80/fold_256/epoch-*.pt`. MuSIC publishes no weights at all -- the reason everything here had to be trained -- so all three of ours are lab-trained and belong in `checkpoints/music/`. Putting them under `Models/MuSIC/` would suggest they came from the authors, which is the same confusion the `model.py` notice was written to prevent.
+- **On per-epoch checkpoints: they do not exist, and this is a limitation rather than a filing choice.** Our loop writes `model_best.pth` when validation improves and **overwrites** `last.pth` at each epoch boundary, so intermediate states were never on disk; `coral_hydra_rna` keeps `epoch-2.pt` through `epoch-10.pt` because its loop saves every epoch (9 x 161 MB plus a 483 MB `resume.pt`). Recovering ours would mean retraining, roughly 9 h of GPU per model. What does exist per epoch is `history.json`, with train and validation loss and AUC for every epoch, which is what a learning curve needs; it is published.
+- **Changes:** `projects/rna_benchmark/results/music/README.md` (changed): states why the weights sit in `checkpoints/`, that no per-epoch weights exist and why, and -- new information that was missing and matters -- **which epoch each published checkpoint is**:
+
+  | model | epochs run | best epoch | val AUROC at best | at last epoch |
+  |---|---|---|---|---|
+  | `gpool_5k` | 12 | 9 | 0.6858 | 0.6623 |
+  | `centre_5k` | 16 | 11 | 0.7570 | 0.7291 |
+  | `centre_20k` | 15 | 14 | 0.7707 | 0.7522 |
+
+  The published `.pth` is the **best** epoch, not the last, and the gap is not negligible (0.7707 against 0.7522 for the 20 k run), so leaving it unstated was an ambiguity worth closing.
+- **Not done:** the three `last.pth` (162 MB each) were again left out -- worse than `model_best.pth` on all three runs, useful only for resuming training.
+
 ### 2026-12-16 00:55 · Change · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
 - **Q:** "fait bien ces deux prédictions et met tout bien en place comme la première prédiction. Et pourquoi il n'y a pas les weights de chaque music modèle ? et t'as dit qqpart dans projects/rna-benchmark/MuSIC que le model.py est modifié pour enlever le gpool avec le paramètre centre ? car ducoup c'est pas exactement le modèle d'internet."
 - **A:** The two missing prediction dumps were produced and published, and the re-score **reproduced every published metric to the last printed digit**. The weights were already published — in `checkpoints/music/`, not `results/`, which is where the rest of the lab puts them. The architecture change was documented, but only in a file that upstream's own `README.md` would outrank; it now has a notice named for the problem and a verified diff.
