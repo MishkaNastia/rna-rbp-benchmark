@@ -32,3 +32,6 @@ logs/*
 # Notebooks (local only; keep the folder via .gitkeep)
 notebooks/*
 !notebooks/.gitkeep
+
+# Generated figures (the committed CSVs under final_report/*/data are the source)
+final_report/*/figs/
