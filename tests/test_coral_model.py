@@ -23,7 +23,9 @@ def test_coral_config_composes() -> None:
     assert (
         cfg.paths.coral_runs_dir == f"{root}/predictions/coral/eclip_l201_test_attention_profiles"
     )
-    assert cfg.paths.coral_runs_dir != cfg.paths.coral_attention_dir  # never misaac's results
+    assert (
+        cfg.paths.coral_runs_dir != cfg.paths.coral_attention_dir
+    )  # never the collaborator's results
     assert cfg.predict.max_rna_tokens == 512
     assert (cfg.predict.batch_size, cfg.predict.rows_per_shard, cfg.predict.seed) == (4, 512, 42)
 
@@ -346,7 +348,7 @@ def test_precomputed_protein_states_replace_the_protein_encoder(
             hooked = [ours.bert.protein_encoder]
         hooks = [module.register_forward_hook(lambda *_: calls.append(1)) for module in hooked]
         try:
-            # The call of misaac's script: the protein batch holds only the mask.
+            # The call of the collaborator's script: the protein batch holds only the mask.
             found = ours(
                 rna_batch,
                 {"attention_mask": protein_batch["attention_mask"]},
@@ -363,7 +365,7 @@ def test_precomputed_protein_states_replace_the_protein_encoder(
 
 @pytest.mark.coral
 def test_cached_protein_states_give_the_same_predictions(models, example_batch) -> None:
-    """The saved QKI states (misaac's cache) against encoding QKI on the fly."""
+    """The saved QKI states (the collaborator's cache) against encoding QKI on the fly."""
     import torch
 
     _, _, ours = models

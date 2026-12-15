@@ -364,12 +364,10 @@ def gene_level_features(
         if len(e_qs):
             inside = (e_qs[None, :] <= starts[:, None]) & (e_qe[None, :] >= ends[:, None])
             out["exact"] = inside.any(1)
-    subjects = hits.loc[good, "subject"].to_numpy()
     best_cov = np.zeros(n)
     best_key = np.full(n, "", object)
     familiar_sets: list[list[str]] = [[] for _ in range(n)]
-    good_hits = hits[good]
-    for subject, part in good_hits.groupby(subjects, sort=False):
+    for subject, part in hits[good].groupby("subject", sort=False):
         pqs, pqe = part["qs"].to_numpy(np.int64), part["qe"].to_numpy(np.int64)
         if window:
             ms, me = merge_intervals(pqs, pqe)
@@ -470,28 +468,23 @@ def rbp_site_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
     # shorter than the window) get no row at that window level
     has_window = {"context": np.ones(len(sites), bool), "gene": np.ones(len(sites), bool)}
     for L in lengths:
+        level = f"window_{L}"
         index = (
             clip[L].reindex(sites["site_id"]).to_numpy(float)
             if L in clip
             else np.full(len(sites), np.nan)
         )
-        has_window[f"window_{L}"] = np.isfinite(index)
+        present = np.isfinite(index)
+        has_window[level] = present
         start = pos - np.nan_to_num(index).astype(np.int64)
-        end = np.where(has_window[f"window_{L}"], np.minimum(start + L, glen), start)
-        regions[f"window_{L}"] = (start, end)
-        if (~has_window[f"window_{L}"]).any():
-            log.info(
-                "%s: %d sites without a %d-nt window",
-                rbp,
-                int((~has_window[f"window_{L}"]).sum()),
-                L,
-            )
+        regions[level] = (start, np.where(present, np.minimum(start + L, glen), start))
+        if not present.all():
+            log.info("%s: %d sites without a %d-nt window", rbp, int((~present).sum()), L)
     hits = read_hits(cfg, sorted(sites["gene_id"].unique()))
-    pairs = pd.read_parquet(
-        training_tables(cfg)["pairs"], columns=["training", "rna_key", "protein_key", "label"]
-    )
-    rna_counts = pd.read_parquet(training_tables(cfg)["rna_counts"])
-    rna_sequences = pd.read_parquet(training_tables(cfg)["rnas"], columns=["key", "sequence"])
+    t = training_tables(cfg)
+    pairs = pd.read_parquet(t["pairs"], columns=["training", "rna_key", "protein_key", "label"])
+    rna_counts = pd.read_parquet(t["rna_counts"])
+    rna_sequences = pd.read_parquet(t["rnas"], columns=["key", "sequence"])
     rna_sequences = rna_sequences.set_index("key")["sequence"]
     window_seqs = {
         int(L): part.set_index("site_id")["sequence"]
@@ -528,15 +521,15 @@ def rbp_site_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
                 pairs_by_rna,
                 protein_keys,
             )
-            columns = {k: v.copy() for k, v in empty.items()}
-            for gene, rows in by_gene_sites.items():
+            columns = {name: array.copy() for name, array in empty.items()}
+            for gene, gene_rows in by_gene_sites.items():
                 gene_hits = hits_by_gene.get(gene)
                 if gene_hits is None:
                     continue
                 found = gene_level_features(
                     gene_hits,
-                    start_all[rows],
-                    end_all[rows],
+                    start_all[gene_rows],
+                    end_all[gene_rows],
                     level,
                     identity,
                     coverage,
@@ -545,7 +538,7 @@ def rbp_site_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
                     protein_keys,
                 )
                 for name, array in found.items():
-                    columns[name][rows] = array
+                    columns[name][gene_rows] = array
             frame = pd.DataFrame(
                 {
                     "site_id": sites["site_id"].to_numpy(),
@@ -560,13 +553,14 @@ def rbp_site_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
             for name in VERBATIM_FEATURES:
                 frame[name] = np.nan
             if level.startswith("window"):
-                rows = np.flatnonzero(has_window[level])
-                seqs = window_seqs[int(level.split("_")[1])].reindex(sites["site_id"].iloc[rows])
+                with_window = np.flatnonzero(has_window[level])
+                ids = sites["site_id"].iloc[with_window]
+                seqs = window_seqs[int(level.split("_")[1])].reindex(ids)
                 if seqs.isna().any():
                     raise KeyError(f"{rbp}: {int(seqs.isna().sum())} {level} sequences missing")
                 cov, verbatim = verbatim_coverage(seqs.tolist(), kmers, k)
-                frame.loc[frame.index[rows], "verbatim_cov"] = cov
-                frame.loc[frame.index[rows], "verbatim"] = verbatim
+                frame.loc[frame.index[with_window], "verbatim_cov"] = cov
+                frame.loc[frame.index[with_window], "verbatim"] = verbatim
             parts.append(frame[has_window[level]])
     return pd.concat(parts, ignore_index=True)
 

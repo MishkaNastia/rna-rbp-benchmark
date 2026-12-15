@@ -80,6 +80,18 @@ REPEAT_FAMILIES = (
 REGION_CLASSES = ("utr5", "cds", "utr3", "intron", "nc_exon")
 #: Motif columns, absent for an RBP without a motif in ``paths.rbp_motif_meme``.
 MOTIF_COLUMNS = ("motif_site_max", "n_motifs", "motif_max", "motif_hits_per_kb", "motif_distance")
+#: Stage-1 site columns :func:`rbp_features` reads and drops again before writing.
+_SITE_COLUMNS = (
+    "gene_id",
+    "pos_col",
+    "chrom_col",
+    "end_col",
+    "strand_col",
+    "cell_line",
+    "label",
+    "match_cell",
+    "region_col",
+)
 
 
 def site_features_dir(cfg: DictConfig) -> Path:
@@ -92,9 +104,9 @@ def site_features_file(cfg: DictConfig, rbp: str) -> Path:
     return site_features_dir(cfg) / "rbps" / f"{rbp}.parquet"
 
 
-# ---------------------------------------------------------------------------------------------
-# Motifs
-# ---------------------------------------------------------------------------------------------
+def _set_rows(frame: pd.DataFrame, column: str, rows: np.ndarray, values: Any) -> None:
+    """Write ``values`` into ``column`` at the integer row positions ``rows``."""
+    frame.iloc[rows, frame.columns.get_loc(column)] = values
 
 
 def read_meme(path: str | Path) -> dict[str, np.ndarray]:
@@ -167,11 +179,6 @@ def motif_track(codes: np.ndarray, motifs: dict[str, np.ndarray]) -> np.ndarray:
         centre = width // 2
         np.maximum(track[:, centre : centre + span], rel, out=track[:, centre : centre + span])
     return track
-
-
-# ---------------------------------------------------------------------------------------------
-# Sequence composition
-# ---------------------------------------------------------------------------------------------
 
 
 def kmer_counts(codes: np.ndarray, k: int) -> np.ndarray:
@@ -387,11 +394,6 @@ def subtract_intervals(
     return np.asarray(out_s, np.int64), np.asarray(out_e, np.int64)
 
 
-# ---------------------------------------------------------------------------------------------
-# Gene structure
-# ---------------------------------------------------------------------------------------------
-
-
 def to_gene(
     start: np.ndarray, end: np.ndarray, gene_start: int, gene_end: int, strand: str
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -462,11 +464,6 @@ def nearest_distance(points: np.ndarray, x: np.ndarray) -> np.ndarray:
     return np.minimum(left, right).astype(float)
 
 
-# ---------------------------------------------------------------------------------------------
-# Crosslinks
-# ---------------------------------------------------------------------------------------------
-
-
 def crosslink_files(cfg: DictConfig, rbp: str, cell_line: str) -> list[Path]:
     """Raw crosslink GFFs of every replicate of one RBP and cell line."""
     folder = (
@@ -509,11 +506,6 @@ def count_in(
         np.searchsorted(positions, high, side="right"),
     )
     return (j - i).astype(np.int64), cumulative[j] - cumulative[i]
-
-
-# ---------------------------------------------------------------------------------------------
-# Steps
-# ---------------------------------------------------------------------------------------------
 
 
 def prepare_paths(cfg: DictConfig) -> dict[str, Path]:
@@ -567,19 +559,9 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
     """Every feature of the module docstring for one RBP's sites, one row per site and length."""
     s = cfg.site_features
     tables = unify_tables(cfg)
-    columns = [
-        "site_id",
-        "gene_id",
-        "pos_col",
-        "chrom_col",
-        "end_col",
-        "strand_col",
-        "cell_line",
-        "label",
-        "match_cell",
-        "region_col",
-    ]
-    sites = pd.read_parquet(tables["sites"], columns=columns, filters=[("RBP", "==", rbp)])
+    sites = pd.read_parquet(
+        tables["sites"], columns=["site_id", *_SITE_COLUMNS], filters=[("RBP", "==", rbp)]
+    )
     windows = pd.read_parquet(
         rbp_tables(cfg, rbp)["windows"], columns=["site_id", "length", "clip_index"]
     )
@@ -655,15 +637,13 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
         p = pos[rows]
         ex_s, ex_e = st["exon"]
         in_s, in_e = st["intron"]
-        site.iloc[rows, site.columns.get_loc("exon_union_length")] = float((ex_e - ex_s).sum())
+        _set_rows(site, "exon_union_length", rows, float((ex_e - ex_s).sum()))
         both_s, both_e = np.r_[ex_s, in_s], np.r_[ex_e, in_e]
         order = np.argsort(both_s)
-        site.iloc[rows, site.columns.get_loc("region_length")] = containing_length(
-            both_s[order], both_e[order], p
-        )
+        _set_rows(site, "region_length", rows, containing_length(both_s[order], both_e[order], p))
         boundaries = np.unique(np.r_[ex_s, ex_e])
         boundaries = boundaries[(boundaries > 0) & (boundaries < int(gene["length"]))]
-        site.iloc[rows, site.columns.get_loc("splice_distance")] = nearest_distance(boundaries, p)
+        _set_rows(site, "splice_distance", rows, nearest_distance(boundaries, p))
         genomic = site["end_col"].to_numpy(np.int64)[rows]  # 1-based site position
         tx = tx_by_gene.get(gene_id)
         if tx is not None:
@@ -679,29 +659,26 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
             owner = np.zeros((len(ex), len(tx)))
             owner[np.arange(len(ex)), ex["transcript_id"].map(index).to_numpy()] = 1.0
             exonic = (in_exon.astype(float) @ owner) > 0
-            site.iloc[rows, site.columns.get_loc("site_exonic_any")] = exonic.any(1)
+            _set_rows(site, "site_exonic_any", rows, exonic.any(1))
             mature_at = exonic & region_exonic[rows][:, None]
             mature = tx["mature_length"].to_numpy(float)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)  # sites in no transcript
-                site.iloc[rows, site.columns.get_loc("site_transcript_span")] = np.nanmedian(
-                    np.where(holds, spans[None, :], np.nan), axis=1
-                )
-                site.iloc[rows, site.columns.get_loc("site_mature_length")] = np.nanmedian(
-                    np.where(mature_at, mature[None, :], np.nan), axis=1
-                )
+                median_span = np.nanmedian(np.where(holds, spans[None, :], np.nan), axis=1)
+                median_mature = np.nanmedian(np.where(mature_at, mature[None, :], np.nan), axis=1)
+            _set_rows(site, "site_transcript_span", rows, median_span)
+            _set_rows(site, "site_mature_length", rows, median_mature)
         rep = rep_by_gene.get(gene_id)
         if rep is not None and len(rep):
             r_s, r_e = rep["start"].to_numpy(np.int64), rep["end"].to_numpy(np.int64)
             hit = (r_s[None, :] <= p[:, None]) & (r_e[None, :] > p[:, None])
-            any_hit = hit.any(1)
-            site.iloc[rows, site.columns.get_loc("repeat_at_site")] = any_hit
             names = rep["name"].to_numpy()
             fam = np.array(
                 [repeat_family(names[h.argmax()], classes) if h.any() else "none" for h in hit],
                 object,
             )
-            site.iloc[rows, site.columns.get_loc("repeat_family")] = fam
+            _set_rows(site, "repeat_at_site", rows, hit.any(1))
+            _set_rows(site, "repeat_family", rows, fam)
     # --- crosslinks of the RBP per cell line
     site["xl_nearest"] = np.nan
     xl_by_cell = {}
@@ -726,9 +703,7 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
         )
         # left (strictly before) and right (strictly after) skip the site's own position
         dist = np.minimum(left, right)
-        site.iloc[rows, site.columns.get_loc("xl_nearest")] = np.where(
-            np.isfinite(dist), dist, np.nan
-        )
+        _set_rows(site, "xl_nearest", rows, np.where(np.isfinite(dist), dist, np.nan))
     # --- per length
     parts = []
     lengths = sorted(windows["length"].unique())
@@ -789,11 +764,8 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
             )
             splice[rows] = (k1 - k0) > 0
             present = np.zeros((len(rows), len(REGION_CLASSES)), bool)
-            present[:, 0] = overlaps(*st["utr5"], ra, rb)
-            present[:, 1] = overlaps(*st["cds"], ra, rb)
-            present[:, 2] = overlaps(*st["utr3"], ra, rb)
-            present[:, 3] = overlaps(*st["intron"], ra, rb)
-            present[:, 4] = overlaps(*st["nc_exon"], ra, rb)
+            for c, region in enumerate(REGION_CLASSES):
+                present[:, c] = overlaps(*st[region], ra, rb)
             regions[rows] = present.sum(1)
             rep = rep_by_gene.get(gene_id)
             if rep is not None and len(rep):
@@ -806,7 +778,7 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
         part["repeat_fraction"] = repeat_fraction
         if track is not None:
             # the window inside the longest window (both cut from the gene; shifted alike at its ends)
-            clip_long_part = clip_long[ok] if len(clip_long) == len(site) else None
+            clip_long_part = clip_long[ok]
             offset = (clip_long_part - clip).astype(np.int64)
             idx = offset[:, None] + np.arange(int(length))[None, :]
             rows_ok = np.flatnonzero(ok)
@@ -865,19 +837,7 @@ def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
                 overlap[r] = inter.max() / max(b[r] - a[r], 1)
         part["partner_overlap"] = overlap
         parts.append(part)
-    out = pd.concat(parts, ignore_index=True)
-    drop = [
-        "gene_id",
-        "pos_col",
-        "chrom_col",
-        "end_col",
-        "strand_col",
-        "cell_line",
-        "label",
-        "match_cell",
-        "region_col",
-    ]
-    return out.drop(columns=drop)
+    return pd.concat(parts, ignore_index=True).drop(columns=list(_SITE_COLUMNS))
 
 
 def site_features(cfg: DictConfig) -> Path:

@@ -1,11 +1,11 @@
 # Full-length HydraRNA CORAL variant
 
-misaac's variant (`docs/CORAL.md` §7) replaces CORAL's DNABERT-2 with a frozen RNA-FM. RNA-FM
+the collaborator's variant (`docs/CORAL.md` §7) replaces CORAL's DNABERT-2 with a frozen RNA-FM. RNA-FM
 reads at most 1,024 nucleotides, so he cuts an RNA into 1,001-nt windows, scores each window
 and pools the window scores of a pair. This variant replaces the RNA encoder with
 **HydraRNA**, which reads up to 10,240 nucleotides, so every RNA of CORAL's folds (at most
 5,999 nt) goes through in **one forward pass**: no windows, no pooling, one prediction per
-RNA–protein pair. Everything else is misaac's: the saved protein states of CORAL's
+RNA–protein pair. Everything else is the collaborator's: the saved protein states of CORAL's
 fine-tuned ESM-2, CORAL's protein projection, cross-attention, pooler and classifier, his
 initialization, loss and hyperparameters.
 
@@ -47,7 +47,7 @@ and its MHA (flash-attention, which asserts float16 or bfloat16) are CUDA-only a
 half-precision only, so it cannot run on a CPU or in the test suite.
 
 The encoder is frozen, so its output never changes during training. It is therefore run **once
-per unique RNA, in its own environment, and cached**, exactly as misaac did for CORAL's protein
+per unique RNA, in its own environment, and cached**, exactly as the collaborator did for CORAL's protein
 tower. This removes the version conflict, lets training run with no HydraRNA and no GPU on the
 RNA side, and for fold 256 costs 4,664 forward passes instead of 278,440 (27,844 pairs × 10
 epochs), about 60× less. Fold 256 (train and val together) holds 27,844 pairs over 4,664 unique
@@ -94,23 +94,20 @@ and fairseq is installed from a copy of the clone so the clone stays pristine.
 - Float16 because HydraRNA's kernels require half precision, so nothing is lost; read back as
   float32.
 
-The cache always keeps `<s>` and `</s>`, as misaac's RNA-FM path keeps RNA-FM's special tokens.
+The cache always keeps `<s>` and `</s>`, as the collaborator's RNA-FM path keeps RNA-FM's special tokens.
 Whether training reads them is `rna.use_special_tokens`, a reader setting: `false` drops them on
 read and **needs no new cache**. Asking for them from a cache written without them is refused.
 
-## Status
+## Result
 
-Steps done: the model side and the cache format (`src/coral_pipeline/hydra_rna.py`,
-`tests/test_coral_hydra_rna.py`); the HydraRNA clone, the verified checkpoint, the environment
-installer and the verification job.
+Trained for 10 epochs on fold `componentwise_splits_60_80`/256 with the RNA-FM variant's
+protocol (one pair per step, lr 1e-5, 5 % warm-up, bfloat16, seed 42). Best validation epoch 3:
+accuracy 0.7543, F1 0.7758, MCC 0.5182; later epochs overfit. The fold has no held-out test
+split, so these are validation-selected numbers from one fold. The checkpoint is
+`epoch-3.pt` (`docs/WEIGHTS.md`, `scripts/download_trained_weights.sh`).
 
-Still to come: run the two jobs above, then the caching job, then
-`src/coral_pipeline/train_hydra_rna.py` with the fold and training settings of
-`conf/coral_rna_fm.yaml` (10 epochs, one pair per step, lr 1e-5, 5 % warm-up, bfloat16, seed 42,
-fold `componentwise_splits_60_80`/256) and its scripts.
-
-Full-length memory is the open risk: CORAL's RNA self-attention is quadratic in the RNA, so the
-worst pair (5,999 RNA × 1,251 protein tokens) puts 0.86 GB in a single attention tensor in
-bfloat16, several per attention and twice over for the two cross layers, all kept for backward.
-CORAL's architecture stays unchanged; if an rtx4090 (24 GB) is not enough the answer is an h100
-or gradient checkpointing on the cross layers, decided from a measurement, not an estimate.
+Memory was the open risk: CORAL's RNA self-attention is quadratic in the RNA, so the worst pair
+(5,999 RNA × 1,251 protein tokens) puts 0.86 GB in a single attention tensor in bfloat16,
+several per attention and twice over for the two cross layers, all kept for backward. Measured
+with `scripts/probe_coral_hydra_rna.py`; the training job therefore asks for an h100, not an
+rtx4090. CORAL's architecture is unchanged.

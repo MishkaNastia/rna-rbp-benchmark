@@ -42,7 +42,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
-from omegaconf import DictConfig, OmegaConf
+from omegaconf import DictConfig
 
 from src.data.clip import split_path
 from src.failure_analysis.baseline import baseline_rbps, unify_tables
@@ -51,6 +51,7 @@ from src.failure_analysis.training import (
     sequence_key,
     training_tables,
     write_fasta,
+    write_training,
 )
 
 log = logging.getLogger(__name__)
@@ -88,11 +89,6 @@ class SimilarityError(RuntimeError):
     """An input is missing or inconsistent, or a search failed."""
 
 
-# ---------------------------------------------------------------------------------------------
-# Paths and helpers
-# ---------------------------------------------------------------------------------------------
-
-
 def similarity_dir(cfg: DictConfig) -> Path:
     """``<paths.failure_analysis_dir>/similarity``."""
     return Path(cfg.paths.failure_analysis_dir) / "similarity"
@@ -106,10 +102,6 @@ def work_dir(cfg: DictConfig) -> Path:
 def database_prefix(cfg: DictConfig, kind: str) -> Path:
     """BLAST database of the training ``rnas`` or ``proteins``."""
     return similarity_dir(cfg) / "blastdb" / kind
-
-
-def _settings_hash(settings: dict[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(settings, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def run_command(command: list[str]) -> None:
@@ -160,14 +152,15 @@ def read_blast_table(path: str | Path) -> pd.DataFrame:
     ``qs``/``qe`` and ``ss``/``se``: start and end on the query and subject (``ss < se`` also on
     the minus strand, with ``minus`` set).
     """
+    integers = ("length", "mismatch", "gapopen", "nident", "qlen", "slen")
+    integers += ("qstart", "qend", "sstart", "send")
     table = pd.read_csv(path, sep="\t", names=list(BLAST_COLUMNS), header=None)
     table = table.astype(
         {"qseqid": str, "sseqid": str, "pident": np.float32, "evalue": np.float64}
-        | {c: np.int64 for c in ("length", "mismatch", "gapopen", "nident", "qlen", "slen")}
-        | {c: np.int64 for c in ("qstart", "qend", "sstart", "send")}
+        | {c: np.int64 for c in integers}
         | {"bitscore": np.float32}
     )
-    out = pd.DataFrame(
+    return pd.DataFrame(
         {
             "query": table["qseqid"],
             "subject": table["sseqid"],
@@ -186,12 +179,6 @@ def read_blast_table(path: str | Path) -> pd.DataFrame:
             "slen": table["slen"],
         }
     )
-    return out
-
-
-# ---------------------------------------------------------------------------------------------
-# Databases
-# ---------------------------------------------------------------------------------------------
 
 
 def make_databases(cfg: DictConfig) -> dict[str, Path]:
@@ -216,17 +203,12 @@ def make_databases(cfg: DictConfig) -> dict[str, Path]:
         source = {"fasta": str(fasta), "sha256": hashlib.sha256(fasta.read_bytes()).hexdigest()}
         if not (stamp.is_file() and json.loads(stamp.read_text()) == source):
             run_command(
-                [str(s.makeblastdb), "-in", str(fasta), "-dbtype", dbtype, "-out", str(prefix)]
-                + ["-parse_seqids"]
+                [str(s.makeblastdb), "-in", str(fasta), "-dbtype", dbtype]
+                + ["-out", str(prefix), "-parse_seqids"]
             )
             stamp.write_text(json.dumps(source) + "\n")
         out[kind] = prefix
     return out
-
-
-# ---------------------------------------------------------------------------------------------
-# Proteins
-# ---------------------------------------------------------------------------------------------
 
 
 def eval_proteins(cfg: DictConfig) -> pd.DataFrame:
@@ -283,26 +265,12 @@ def search_proteins(cfg: DictConfig, proteins: pd.DataFrame, database: Path) -> 
         query, result = Path(tmp) / "query.fa", Path(tmp) / "hits.tsv"
         write_fasta(query, proteins["rbp"].tolist(), proteins["sequence"].tolist())
         run_command(
-            [
-                str(cfg.similarity.blastp),
-                "-query",
-                str(query),
-                "-db",
-                str(database),
-                "-evalue",
-                str(s.evalue),
-                "-max_target_seqs",
-                str(int(s.max_targets)),
-                "-num_threads",
-                str(int(cfg.similarity.threads)),
-                "-outfmt",
-                "6 " + " ".join(BLAST_COLUMNS),
-                "-out",
-                str(result),
-            ]
+            [str(cfg.similarity.blastp), "-query", str(query), "-db", str(database)]
+            + ["-evalue", str(s.evalue), "-max_target_seqs", str(int(s.max_targets))]
+            + ["-num_threads", str(int(cfg.similarity.threads))]
+            + ["-outfmt", "6 " + " ".join(BLAST_COLUMNS), "-out", str(result)]
         )
-        hits = read_blast_table(result) if result.stat().st_size else read_blast_table_empty()
-    return hits
+        return read_blast_table(result) if result.stat().st_size else read_blast_table_empty()
 
 
 def read_blast_table_empty() -> pd.DataFrame:
@@ -454,12 +422,51 @@ def protein_features(
     return pd.DataFrame(rows)
 
 
+def pfam_scan(
+    cfg: DictConfig,
+) -> tuple[dict[str, str], dict[str, list[tuple[str, float]]], set[str]]:
+    """CORAL's own HMMER scan of its 4,222 training proteins (``paths.coral_rbd_dir``).
+
+    Returns
+    -------
+    sequences : dict of str to str
+        Cleaned protein sequence of every scanned accession.
+    hits : dict of str to list of tuple
+        Per accession, each domain hit as its Pfam family and domain E-value.
+    rbd : set of str
+        The families of CORAL's RNA-binding-domain list.
+    """
+    root = Path(cfg.paths.coral_rbd_dir)
+    rbd = set(json.loads((root / "semiconservative_rbd2pfam.json").read_text()))
+    sequences: dict[str, str] = {}
+    name = None
+    parts: list[str] = []
+    with open(root / "scanned_proteins.fa", encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith(">"):
+                if name is not None:
+                    sequences[name] = clean_protein("".join(parts))
+                name, parts = line[1:].split()[0], []
+            else:
+                parts.append(line.strip())
+    if name is not None:
+        sequences[name] = clean_protein("".join(parts))
+    hits: dict[str, list[tuple[str, float]]] = {}
+    with open(root / "scanned_proteins.domtbl", encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("#"):
+                continue
+            f = line.split()
+            hits.setdefault(f[3], []).append((f[0], float(f[12])))
+    return sequences, hits, rbd
+
+
 def protein_domains(cfg: DictConfig, proteins: pd.DataFrame) -> pd.DataFrame:
     """Pfam domains of the evaluation RBPs found in CORAL's own Pfam scan.
 
-    CORAL scanned its 4,222 proteins with HMMER (``paths.coral_rbd_dir/scanned_proteins.*``);
-    an evaluation RBP is annotated if its accession or exact sequence is among them, and is
-    left unannotated otherwise (no Pfam library is installed to scan the rest).
+    An evaluation RBP is annotated if its accession or exact sequence is among the scanned
+    proteins (:func:`pfam_scan`), and is left unannotated otherwise (no Pfam library is
+    installed to scan the rest).
 
     Returns
     -------
@@ -468,35 +475,13 @@ def protein_domains(cfg: DictConfig, proteins: pd.DataFrame) -> pd.DataFrame:
         CORAL's RBD list), ``n_rbd_domains`` (RBD domain hits with domain E-value below
         ``similarity.protein.domain_evalue``).
     """
-    root = Path(cfg.paths.coral_rbd_dir)
-    rbd = set(json.loads((root / "semiconservative_rbd2pfam.json").read_text()))
-    scanned: dict[str, str] = {}
-    name = None
-    parts: list[str] = []
-    with open(root / "scanned_proteins.fa", encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith(">"):
-                if name is not None:
-                    scanned[name] = clean_protein("".join(parts))
-                name, parts = line[1:].split()[0], []
-            else:
-                parts.append(line.strip())
-    if name is not None:
-        scanned[name] = clean_protein("".join(parts))
+    scanned, hits, rbd = pfam_scan(cfg)
     by_sequence = {seq: acc for acc, seq in scanned.items()}
     threshold = float(cfg.similarity.protein.domain_evalue)
-    hits: dict[str, list[tuple[str, float]]] = {}
-    with open(root / "scanned_proteins.domtbl", encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith("#"):
-                continue
-            f = line.split()
-            hits.setdefault(f[3], []).append((f[0], float(f[12])))
     rows = []
     for protein in proteins.itertuples(index=False):
         acc = protein.uniprot if protein.uniprot in scanned else by_sequence.get(protein.sequence)
-        found = [(fam, e) for fam, e in hits.get(acc, [])] if acc else []
-        good = [fam for fam, e in found if e < threshold]
+        good = [fam for fam, e in hits.get(acc, []) if e < threshold] if acc else []
         rows.append(
             {
                 "rbp": protein.rbp,
@@ -508,11 +493,6 @@ def protein_domains(cfg: DictConfig, proteins: pd.DataFrame) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows)
-
-
-# ---------------------------------------------------------------------------------------------
-# Evaluation genes
-# ---------------------------------------------------------------------------------------------
 
 
 def clip_files(cfg: DictConfig) -> list[Path]:
@@ -714,9 +694,10 @@ def prepare_genes(cfg: DictConfig, overwrite: bool = False) -> dict[str, Path]:
     s = cfg.similarity
     tables = gene_tables(cfg)
     n_chunks = int(s.rna.chunks)
+    sites_file = unify_tables(cfg)["sites"]
     settings = {
-        "sites": str(unify_tables(cfg)["sites"]),
-        "sites_mtime": unify_tables(cfg)["sites"].stat().st_mtime,
+        "sites": str(sites_file),
+        "sites_mtime": sites_file.stat().st_mtime,
         "rmsk": str(cfg.paths.rmsk_gtf),
         "keep_unmasked": s.rna.keep_unmasked,
         "chunks": n_chunks,
@@ -726,7 +707,7 @@ def prepare_genes(cfg: DictConfig, overwrite: bool = False) -> dict[str, Path]:
         done = all(chunk_fasta(cfg, k).is_file() for k in range(n_chunks))
         if old.get("settings") == settings and done:
             return tables
-    sites = pd.read_parquet(unify_tables(cfg)["sites"], columns=["gene_id"])
+    sites = pd.read_parquet(sites_file, columns=["gene_id"])
     gene_ids = set(sites["gene_id"].astype(str).unique())
     genes, sequences = collect_genes(cfg, gene_ids)
     repeats = gene_repeats(genes, read_repeats(cfg.paths.rmsk_gtf, s.rna.keep_unmasked))
@@ -765,11 +746,6 @@ def prepare_genes(cfg: DictConfig, overwrite: bool = False) -> dict[str, Path]:
     return tables
 
 
-# ---------------------------------------------------------------------------------------------
-# RNA search
-# ---------------------------------------------------------------------------------------------
-
-
 def rna_hits_file(cfg: DictConfig, index: int) -> Path:
     """Alignments of one gene chunk (``similarity/rna_hits/chunk_<index>.parquet``)."""
     return similarity_dir(cfg) / "rna_hits" / f"chunk_{index:03d}.parquet"
@@ -778,30 +754,13 @@ def rna_hits_file(cfg: DictConfig, index: int) -> Path:
 def blastn_command(cfg: DictConfig, query: Path, database: Path, out: Path) -> list[str]:
     """The BLASTN command of the RNA search (``similarity.rna``)."""
     s = cfg.similarity
-    return [
-        str(s.blastn),
-        "-task",
-        str(s.rna.task),
-        "-query",
-        str(query),
-        "-db",
-        str(database),
-        "-strand",
-        str(s.rna.strand),
-        "-lcase_masking",
-        "-dust",
-        "yes",
-        "-evalue",
-        str(s.rna.evalue),
-        "-max_target_seqs",
-        str(int(s.rna.max_targets)),
-        "-num_threads",
-        str(int(s.threads)),
-        "-outfmt",
-        "6 " + " ".join(BLAST_COLUMNS),
-        "-out",
-        str(out),
-    ]
+    return (
+        [str(s.blastn), "-task", str(s.rna.task), "-query", str(query), "-db", str(database)]
+        + ["-strand", str(s.rna.strand), "-lcase_masking", "-dust", "yes"]
+        + ["-evalue", str(s.rna.evalue), "-max_target_seqs", str(int(s.rna.max_targets))]
+        + ["-num_threads", str(int(s.threads))]
+        + ["-outfmt", "6 " + " ".join(BLAST_COLUMNS), "-out", str(out)]
+    )
 
 
 def search_rna_chunk(cfg: DictConfig, index: int, overwrite: bool = False) -> Path:
@@ -844,8 +803,6 @@ def search_rna_chunk(cfg: DictConfig, index: int, overwrite: bool = False) -> Pa
 
 def prepare_training(cfg: DictConfig, overwrite: bool = False) -> dict[str, Path]:
     """Training tables (:func:`src.failure_analysis.training.write_training`) and databases."""
-    from src.failure_analysis.training import write_training
-
     tables = write_training(cfg, overwrite=overwrite)
     tables |= {f"db_{k}": v for k, v in make_databases(cfg).items()}
     return tables
@@ -867,19 +824,16 @@ def protein_step(cfg: DictConfig) -> dict[str, Path]:
         pd.read_parquet(tables["protein_counts"]),
         pd.read_parquet(tables["proteins"]),
     )
-    domains = protein_domains(cfg, proteins)
-    paths = {
-        "eval_proteins": out / "eval_proteins.parquet",
-        "hits": out / "hits.parquet",
-        "alignments": out / "alignments.parquet",
-        "features": out / "features.parquet",
-        "domains": out / "domains.parquet",
+    written = {
+        "eval_proteins": proteins,
+        "hits": hits,
+        "alignments": alignments,
+        "features": features,
+        "domains": protein_domains(cfg, proteins),
     }
-    proteins.to_parquet(paths["eval_proteins"], index=False)
-    hits.to_parquet(paths["hits"], index=False)
-    alignments.to_parquet(paths["alignments"], index=False)
-    features.to_parquet(paths["features"], index=False)
-    domains.to_parquet(paths["domains"], index=False)
+    paths = {name: out / f"{name}.parquet" for name in written}
+    for name, table in written.items():
+        table.to_parquet(paths[name], index=False)
     return paths
 
 
@@ -887,16 +841,6 @@ def ensure_tool(name: str) -> None:
     """Raise :class:`SimilarityError` if the executable ``name`` is not on the PATH."""
     if shutil.which(name) is None:
         raise SimilarityError(f"{name} not found: load BLAST+ first (scripts/slurm/*similarity*)")
-
-
-def settings_summary(cfg: DictConfig) -> dict[str, Any]:
-    """The ``similarity`` settings, resolved, for manifests."""
-    return OmegaConf.to_container(cfg.similarity, resolve=True)  # type: ignore[return-value]
-
-
-# ---------------------------------------------------------------------------------------------
-# Steps
-# ---------------------------------------------------------------------------------------------
 
 
 def similarity(cfg: DictConfig) -> Path:

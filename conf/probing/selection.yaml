@@ -1,5 +1,5 @@
 # Step 1 of the linear probing experiment: RBP selection and split checks
-# (results/probing/selection.py, run by scripts/probing/select_rbps.py).
+# (src/probing/selection.py, run by scripts/probing/select_rbps.py).
 #
 # The settings every step shares (paths, cell line, replicate, splits, window length, number of
 # RBPs, seed) are in conf/probing/config.yaml; this file holds only step 1's.

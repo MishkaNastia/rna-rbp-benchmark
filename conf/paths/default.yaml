@@ -77,7 +77,7 @@ coral_attention_dir: ${paths.coral_results_dir}/eclip_l${data.length}_${data.spl
 coral_runs_dir: ${paths.prediction_dir}/coral/eclip_l${data.length}_${data.split}_attention_profiles
 
 # Frozen RNA-FM CORAL variant (conf/coral_rna_fm.yaml). Inputs, read only: the protein states
-# of CORAL's folds and misaac's finished training run (epoch-<N>.pt, metrics.csv).
+# of CORAL's folds and the collaborator's finished training run (epoch-<N>.pt, metrics.csv).
 coral_fold_states_dir: ${paths.coral_dir}/protein_embedding/rna_fm_coral
 coral_rna_fm_reference_dir: ${paths.coral_results_dir}/rna_fm_coral
 # Our own training runs: <split>/fold_<n>/ in each.
@@ -89,7 +89,7 @@ coral_rna_fm_results_dir: ${paths.results_dir}/coral_rna_fm
 coral_rna_fm_context_dir: ${paths.prediction_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
 coral_rna_fm_context_results_dir: ${paths.results_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
 # Earlier runs on the same eCLIP test sites, which that comparison reads (one <RBP>/ folder
-# each): misaac's CORAL (DNABERT-2) runs on the 201- and 1001-nt windows and his RNA-FM CORAL
+# each): the collaborator's CORAL (DNABERT-2) runs on the 201- and 1001-nt windows and his RNA-FM CORAL
 # run on the 1001-nt windows.
 coral_attention_l201_dir: ${paths.coral_results_dir}/eclip_l201_${data.split}_attention_profiles
 coral_attention_l1001_dir: ${paths.coral_results_dir}/eclip_l1001_${data.split}_attention_profiles
@@ -116,13 +116,23 @@ gencode_gtf: ${oc.env:RNA_BENCHMARK_GENCODE,${paths.external}/annotation/hg38/GE
 # Failure-mode analysis of the CORAL variants (conf/failure_analysis.yaml): one subfolder per
 # stage (unify/, ...). Its inputs, read only, are the variants' scores on the eCLIP test sites:
 # the pretrained CORAL (DNABERT-2, coral-epoch-9) at every window length, {length} filled in by
-# src/failure_analysis (one <RBP>/ folder of part-*.parquet each), and misaac's frozen DNABERT-2
+# src/failure_analysis (one <RBP>/ folder of part-*.parquet each), and the collaborator's frozen DNABERT-2
 # and RiNALMo variants (fold 256) on the 1001-nt windows, like coral_rna_fm_eclip_l1001_dir (one
 # <RBP>/scores.parquet each).
 failure_analysis_dir: ${paths.results_dir}/failure_analysis
 coral_attention_length_dir: ${paths.coral_results_dir}/eclip_l{length}_${data.split}_attention_profiles
 coral_frozen_dnabert2_eclip_l1001_dir: ${paths.coral_results_dir}/frozen_dnabert2_coral_eclip_l1001_${data.split}
 coral_frozen_rinalmo_eclip_l1001_dir: ${paths.coral_results_dir}/frozen_rinalmo_mega_coral_eclip_l1001_${data.split}
+
+# Performance-heterogeneity analysis (conf/heterogeneity.yaml, docs/HETEROGENEITY.md): why the
+# variants' AUROC differs between RBPs, RNAs, regions and configurations. Its inputs, read only,
+# are failure_analysis_dir (P2-P5 results), clip_dir (the rbpkit build reports) and the CORAL
+# protein-state caches. data/ holds its own intermediate tables, tables/ the T*.csv results,
+# figures/ the F*.{png,pdf}; logs/ is the stdout of the original run, kept as a record.
+heterogeneity_dir: ${paths.results_dir}/heterogeneity
+heterogeneity_data_dir: ${paths.heterogeneity_dir}/data
+heterogeneity_tables_dir: ${paths.heterogeneity_dir}/tables
+heterogeneity_figures_dir: ${paths.heterogeneity_dir}/figures
 
 # ==============================
 # HYDRA

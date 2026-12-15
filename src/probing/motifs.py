@@ -6,7 +6,7 @@ sum to 1, and L2 spreading weight over correlated columns).
 
 For each RBP, on its train windows only:
 
-1. Every window's overlapping k-mers are coded as in :func:`src.probing.baselines.kmer_frequencies`
+1. Every window's overlapping k-mers are coded as in :func:`src.probing.baselines.kmer_index`
    (letters as base-4 digits) and counted per gene, class and zone. Zones: ``all`` k-mers;
    ``site``, the k-mers covering a position within ``near_site`` nt of the crosslinked
    nucleotide; ``flank``, the others.
@@ -31,9 +31,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import yaml
 from scipy import stats
 
-from src.probing.baselines import ALPHABET, encode_letters
+from src.probing.baselines import ALPHABET, kmer_index
 
 MOTIF_CONFIG_FILE = Path(__file__).resolve().parents[2] / "conf" / "probing" / "motifs.yaml"
 ZONES = ("all", "site", "flank")
@@ -44,37 +45,15 @@ TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
 
 def load_motif_config(cfg: Mapping[str, Any], path: str | Path = MOTIF_CONFIG_FILE) -> dict:
     """Read the settings and fill in ``motifs_dir`` from the shared config's paths."""
-    import yaml
-
     with open(path, encoding="utf-8") as handle:
         settings = yaml.safe_load(handle)
     settings["motifs_dir"] = settings["motifs_dir"].format(**cfg["paths"])
     return settings
 
 
-# ---------------------------------------------------------------- counting
-
-
 def kmer_names(k: int) -> list[str]:
     """Names of the ``4**k`` k-mers in column order (AA…A first, UU…U last), RNA letters."""
     return ["".join(letters) for letters in product(RNA_ALPHABET, repeat=k)]
-
-
-def kmer_index(seqs: Sequence[str], k: int) -> np.ndarray:
-    """Column of every overlapping k-mer, ``[n, L - k + 1]`` int64.
-
-    Entry ``[w, s]`` is the k-mer starting at position ``s`` of window ``w``, its letters read
-    as base-4 digits (A 0, C 1, G 2, T 3), the coding of
-    :func:`src.probing.baselines.kmer_frequencies`.
-    """
-    codes = encode_letters(seqs).astype(np.int64)
-    starts = codes.shape[1] - k + 1
-    if starts < 1:
-        raise ValueError(f"windows shorter than k={k}")
-    index = np.zeros((codes.shape[0], starts), dtype=np.int64)
-    for offset in range(k):
-        index = index * len(ALPHABET) + codes[:, offset : offset + starts]
-    return index
 
 
 def offsets_from_site(clip_index: np.ndarray, starts: int) -> np.ndarray:
@@ -142,9 +121,6 @@ def zone_counts(
     return out
 
 
-# ---------------------------------------------------------------- statistics
-
-
 def log2_enrichment(positive: np.ndarray, negative: np.ndarray, pseudocount: float) -> np.ndarray:
     """log2 of each k-mer's frequency among the positives over that among the negatives.
 
@@ -202,9 +178,6 @@ def zone_statistics(
     }
 
 
-# ---------------------------------------------------------------- positional profiles
-
-
 def positional_counts(
     index: np.ndarray,
     labels: np.ndarray,
@@ -229,9 +202,6 @@ def positional_counts(
     counts = np.bincount((cell * n_kmers + index)[keep], minlength=2 * n_offsets * n_kmers)
     windows = np.bincount(cell[keep], minlength=2 * n_offsets)
     return counts.reshape(2, n_offsets, n_kmers), windows.reshape(2, n_offsets)
-
-
-# ---------------------------------------------------------------- one RBP
 
 
 def analyse_rbp(
@@ -319,9 +289,6 @@ def analyse_rbp(
     return table, positional, info
 
 
-# ---------------------------------------------------------------- across RBPs
-
-
 def add_specific(enrichment: pd.DataFrame) -> pd.DataFrame:
     """Add ``specific_<zone>``: the enrichment minus its median over the other RBPs."""
     out = enrichment.copy()
@@ -337,16 +304,22 @@ def add_specific(enrichment: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _significant_counts(rows: pd.DataFrame, zone: str, fdr: float) -> tuple[int, int]:
+    """Rows significantly enriched and significantly depleted in one zone (``q < fdr``)."""
+    significant = rows[f"q_{zone}"] < fdr
+    log2 = rows[f"log2_{zone}"]
+    return int((significant & (log2 > 0)).sum()), int((significant & (log2 < 0)).sum())
+
+
 def shared_kmers(enrichment: pd.DataFrame, fdr: float) -> pd.DataFrame:
     """Per k-mer across RBPs: median enrichment and RBPs enriched / depleted, per zone."""
     rows = []
     for kmer, group in enrichment.groupby("kmer", sort=False):
         row: dict[str, Any] = {"kmer": kmer, "rbps": len(group)}
         for zone in ZONES:
-            significant = group[f"q_{zone}"] < fdr
             row[f"median_{zone}"] = float(group[f"log2_{zone}"].median())
-            row[f"enriched_{zone}"] = int((significant & (group[f"log2_{zone}"] > 0)).sum())
-            row[f"depleted_{zone}"] = int((significant & (group[f"log2_{zone}"] < 0)).sum())
+            enriched, depleted = _significant_counts(group, zone, fdr)
+            row[f"enriched_{zone}"], row[f"depleted_{zone}"] = enriched, depleted
         rows.append(row)
     return pd.DataFrame(rows).sort_values("median_all", ascending=False, ignore_index=True)
 
@@ -376,18 +349,14 @@ def rbp_summary(
             for key in ("rbp", "windows_pos", "windows_neg", "genes", "centred_windows")
         }
         for zone in ("all", "flank"):
-            significant = mine[f"q_{zone}"] < fdr
-            row[f"enriched_{zone}"] = int((significant & (mine[f"log2_{zone}"] > 0)).sum())
-            row[f"depleted_{zone}"] = int((significant & (mine[f"log2_{zone}"] < 0)).sum())
+            enriched, depleted = _significant_counts(mine, zone, fdr)
+            row[f"enriched_{zone}"], row[f"depleted_{zone}"] = enriched, depleted
             row[f"max_log2_{zone}"] = float(mine[f"log2_{zone}"].max())
             row[f"max_specific_{zone}"] = float(mine[f"specific_{zone}"].max())
             # spread of the 4^k enrichments: how far the RBP's k-mer use departs from its negatives'
             row[f"sd_log2_{zone}"] = float(mine[f"log2_{zone}"].std(ddof=1))
         rows.append(row)
     return pd.DataFrame(rows).sort_values("rbp", ignore_index=True)
-
-
-# ---------------------------------------------------------------- figures
 
 
 def _running_mean(values: np.ndarray, width: int) -> np.ndarray:
@@ -567,9 +536,6 @@ def plot_profile_grid(
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     fig.savefig(path, dpi=150)
     plt.close(fig)
-
-
-# ---------------------------------------------------------------- report
 
 
 def write_report(

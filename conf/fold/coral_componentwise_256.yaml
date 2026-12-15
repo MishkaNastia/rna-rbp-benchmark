@@ -1,7 +1,7 @@
 # @package fold
 
 # The fold of CORAL's own dataset that every CORAL variant of this repo trains on, so the
-# variants differ only in the RNA encoder. misaac's RNA-FM run used exactly this one
+# variants differ only in the RNA encoder. the collaborator's RNA-FM run used exactly this one
 # (results/coral_rna_fm/componentwise_splits_60_80/fold_256/arguments.txt: split
 # componentwise_splits_60_80, fold 256); his copy of train.csv and val.csv is byte-identical
 # to ours (verified 2026-12-12, docs/HYDRARNA.md).
@@ -15,5 +15,5 @@ split: componentwise_splits_60_80
 number: 256
 dir: ${paths.models.coral.datasets}/${fold.split}/fold_${fold.number}   # train.csv, val.csv
 # Protein states of every protein of the fold (CORAL's fine-tuned ESM-2, not projected),
-# written once by misaac's cache job and shared by all variants.
+# written once by the collaborator's cache job and shared by all variants.
 protein_states: ${paths.coral_fold_states_dir}/${fold.split}_fold_${fold.number}_esm2_states.pt

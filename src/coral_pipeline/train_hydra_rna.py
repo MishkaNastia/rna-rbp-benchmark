@@ -1,6 +1,6 @@
 """Train and evaluate the full-length HydraRNA CORAL variant on one fold of CORAL's dataset.
 
-misaac's protocol, value for value (``results/coral_rna_fm/.../arguments.txt``): 10 epochs, one
+the collaborator's protocol, value for value (``results/coral_rna_fm/.../arguments.txt``): 10 epochs, one
 pair per optimizer step, AdamW at 1e-5, 5 % linear warm-up, bfloat16 autocast, seed 42, the
 same fold. The only differences are the ones the model forces:
 
@@ -13,7 +13,7 @@ Reused from :mod:`src.coral_pipeline.train_rna_fm`: ``run_epoch`` (and through i
 metrics columns. Only the batch
 loss and the setup differ, so the two variants share their training loop.
 
-A training run is resumable: besides misaac's per-epoch ``epoch-<N>.pt`` (trainable weights
+A training run is resumable: besides the collaborator's per-epoch ``epoch-<N>.pt`` (trainable weights
 only, his format, so the two runs stay comparable), a ``resume.pt`` holds the optimizer,
 scheduler and epoch, which a requeued job picks up. ``resume.pt`` is not a result and is not
 needed to evaluate a checkpoint.
@@ -221,7 +221,7 @@ def train_hydra_rna(cfg: DictConfig) -> Path:
                 for name, parameter in model.named_parameters()
                 if parameter.requires_grad
             }
-            # misaac's format: the trainable weights and the settings, nothing else.
+            # the collaborator's format: the trainable weights and the settings, nothing else.
             torch.save(
                 {"trainable_state_dict": state, "arguments": arguments},
                 checkpoint_dir / f"epoch-{epoch}.pt",

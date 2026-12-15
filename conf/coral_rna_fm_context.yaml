@@ -1,7 +1,7 @@
 # RNA-FM context experiment (src/coral_pipeline/rna_fm_context.py, docs/CORAL.md section 9):
 # does RNA-FM's encoding of the whole 1001-nt window help the trained RNA-FM CORAL variant
 # score the 201 nt around an eCLIP site? Each test site is scored three ways, with the same
-# cross-attention, pooling and classifier (misaac's epoch 4) and the saved protein states:
+# cross-attention, pooling and classifier (the collaborator's epoch 4) and the saved protein states:
 #   context       the 201 nucleotide states around the site, cut from RNA-FM's encoding of the
 #                 1001-nt window
 #   window        the same 201-nt window encoded alone, without its <cls>/<eos>
@@ -52,7 +52,7 @@ compare:
     - [context, window]                     # does RNA-FM's view of the whole window help?
     - [context, whole_window]               # what cutting to 201 states loses
     - [window, whole_window]
-    - [whole_window, rna_fm_l1001_misaac]   # same model and input as misaac's run: about 0
+    - [whole_window, rna_fm_l1001_misaac]   # same model and input as the collaborator's run: about 0
     - [context, dnabert2_l201]              # against the original CORAL on the same 201 nt
     - [window, dnabert2_l201]
     - [whole_window, dnabert2_l1001]

@@ -50,4 +50,4 @@ research_audit/
 # A colleague's original scripts, kept on this machine as the reference for our port but never
 # part of the repository: they are not ours to publish. The tests that compare against them
 # skip where they are absent (docs/REPRODUCIBILITY.md).
-scripts/misaac/
+scripts/originals/

@@ -1,7 +1,7 @@
 """RNA-FM context experiment: does encoding the whole window help score the site?
 
 For each eCLIP site, the trained RNA-FM CORAL variant (:mod:`src.coral_pipeline.rna_fm`,
-misaac's checkpoint) encodes the site's window of ``data.length`` nt, made in memory from the
+the collaborator's checkpoint) encodes the site's window of ``data.length`` nt, made in memory from the
 rbpkit split file exactly as ``prepare`` makes it. Its head (cross-attention, pooling,
 classifier) then scores, against the saved protein states of the RBP:
 
@@ -10,7 +10,7 @@ classifier) then scores, against the saved protein states of the RBP:
 - ``window``: the same nucleotides encoded alone (the window ``prepare`` makes at
   ``slice_length``), with RNA-FM's ``<cls>`` and ``<eos>`` left out like in ``context``;
 - whole window (scores only): every state of the window, ``<cls>`` and ``<eos>`` included,
-  as the model was trained and as misaac's eCLIP run scored it.
+  as the model was trained and as the collaborator's eCLIP run scored it.
 
 Output per source file, in ``<paths.coral_rna_fm_context_dir>/<cell_line>/<RBP>/rep<N>/``:
 ``context/`` and ``window/`` with ``part-XXXXXX.parquet`` (the site columns of the DNABERT-2
@@ -120,7 +120,7 @@ def _tokens(
 
 
 def _margin(logits: torch.Tensor) -> torch.Tensor:
-    """Class 1 minus class 0, as misaac's margin, then float32 on the CPU."""
+    """Class 1 minus class 0, as the collaborator's margin, then float32 on the CPU."""
     return (logits[:, 1] - logits[:, 0]).float().cpu()
 
 
@@ -269,7 +269,7 @@ def arm_columns(scores: dict[str, np.ndarray], arm: str, profile_dtype: str) -> 
     """Score and profile columns of one arm, named as in the DNABERT-2 runs where they match.
 
     ``interaction_probability`` is the sigmoid of ``margin``; ``prediction`` is ``margin >= 0``,
-    as in misaac's metrics. The ``context`` arm also gets the whole-window scores.
+    as in the collaborator's metrics. The ``context`` arm also gets the whole-window scores.
     """
     margin = torch.from_numpy(scores[f"{arm}_margin"])
     protein_to_rna, rna_to_protein = (

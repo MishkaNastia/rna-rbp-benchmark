@@ -164,7 +164,7 @@ def ambiguous_summary(sites: pd.DataFrame) -> pd.DataFrame:
         }
     table = pd.DataFrame(rows).T
     ints = ["sites", "windows with N", "N letters", "N at the site"]
-    return table.astype({col: "int64" for col in ints} | {"% windows with N": "float64"})
+    return table.astype(dict.fromkeys(ints, "int64") | {"% windows with N": "float64"})
 
 
 def clip_position_distribution(sites: pd.DataFrame) -> pd.DataFrame:

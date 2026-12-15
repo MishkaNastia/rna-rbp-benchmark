@@ -27,6 +27,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import yaml
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
@@ -35,14 +36,11 @@ from sklearn.preprocessing import StandardScaler
 from src.probing.baselines import kmer_frequencies, onehot
 
 PROBE_CONFIG_FILE = Path(__file__).resolve().parents[2] / "conf" / "probing" / "probe.yaml"
-BASELINES = ("onehot", "kmer4")
 VECTORS = ("target", "mean")
 
 
 def load_probe_config(cfg: Mapping[str, Any], path: str | Path = PROBE_CONFIG_FILE) -> dict:
     """Read steps 4-5's settings and fill in the paths of the shared config."""
-    import yaml
-
     with open(path, encoding="utf-8") as handle:
         settings = yaml.safe_load(handle)
     for key in ("results_dir", "summary_dir"):
@@ -255,27 +253,22 @@ def run_probe(
     refit = None
     if not record["converged"]:
         model, refit = fit(z["train"], y["train"], 10.0**exponent, settings["refit_max_iter"], tol)
-        sweep = pd.concat(
+        refit_row = pd.DataFrame(
             [
-                sweep,
-                pd.DataFrame(
-                    [
-                        {
-                            "C": 10.0**exponent,
-                            "exponent": exponent,
-                            "extension": False,
-                            "refit": True,
-                            "train_auroc": roc_auc_score(y["train"], score(model, z["train"])),
-                            "val_auroc": roc_auc_score(y["val"], score(model, z["val"])),
-                            "n_iter": refit["n_iter"],
-                            "converged": refit["converged"],
-                            "seconds": refit["seconds"],
-                        }
-                    ]
-                ),
-            ],
-            ignore_index=True,
+                {
+                    "C": 10.0**exponent,
+                    "exponent": exponent,
+                    "extension": False,
+                    "refit": True,
+                    "train_auroc": roc_auc_score(y["train"], score(model, z["train"])),
+                    "val_auroc": roc_auc_score(y["val"], score(model, z["val"])),
+                    "n_iter": refit["n_iter"],
+                    "converged": refit["converged"],
+                    "seconds": refit["seconds"],
+                }
+            ]
         )
+        sweep = pd.concat([sweep, refit_row], ignore_index=True)
     converged = record["converged"] or bool(refit and refit["converged"])
     test_scores = score(model, z["test"]) if converged else None
     grid = sorted(settings["C_exponents"])

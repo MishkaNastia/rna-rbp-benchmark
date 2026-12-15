@@ -7,7 +7,8 @@ scratch, with the rules written out again in plain Python and pandas, so they ne
 
 - :mod:`src.verify.rebuild`: every row, excluded site and summary count, rebuilt from the
   source split files;
-- :mod:`src.verify.genome`: every window compared with the reference genome;
+- :mod:`src.verify.genome`: every window compared with the reference genome, and rbpkit's own
+  gene rows compared with it (:func:`~src.verify.genome.check_gene_sequences`);
 - :mod:`src.verify.values`: every column of every row holds a sensible value;
 - :mod:`src.verify.run`: :func:`~src.verify.run.verify_sequences`, the task ``verify``
   (``conf/verify.yaml``, ``scripts/verify_sequences.py``).

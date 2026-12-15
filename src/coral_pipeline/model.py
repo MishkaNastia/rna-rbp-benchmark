@@ -5,7 +5,7 @@ submodules and the weights are the original ones. Only the two ``forward`` metho
 repeated here, in the original layout, because they gain optional arguments; every added or
 changed line carries a marker, so the methods can be compared line by line with the original:
 
-- ``# + misaac``: addition taken from misaac's modified CORAL copy (``protein_hidden_states``).
+- ``# + collaborator``: addition taken from the collaborator's modified CORAL copy (``protein_hidden_states``).
 - ``# + ours``: our own addition (``rna_hidden_states``).
 
 Unmarked lines are the original CORAL text.
@@ -73,7 +73,7 @@ class Coral(OriginalCoral):
 
     Changes compared with the original, in ``forward``:
 
-    - ``protein_hidden_states`` (misaac; optional, ``[batch, protein_tokens, 640]``): output of
+    - ``protein_hidden_states`` (the collaborator; optional, ``[batch, protein_tokens, 640]``): output of
       the protein encoder computed earlier, **not projected**. When given, the protein encoder
       is not run and ``protein_batch`` only needs ``attention_mask``. The projection to 768 is
       still applied here, once.
@@ -87,7 +87,7 @@ class Coral(OriginalCoral):
     # The body keeps the original layout so it can be compared line by line with model.py.
     # fmt: off
     def forward(self, rna_batch, protein_batch, output_attentions=False,
-                protein_hidden_states=None,  # + misaac
+                protein_hidden_states=None,  # + collaborator
                 rna_hidden_states=None):  # + ours
         """Original ``Coral.forward`` (model.py:554-584) with optional precomputed inputs."""
         if rna_hidden_states is None:  # + ours
@@ -96,14 +96,14 @@ class Coral(OriginalCoral):
             _check_hidden_states(rna_hidden_states, rna_batch["attention_mask"],  # + ours
                                  self.projection.out_features, "rna")  # + ours
 
-        if protein_hidden_states is None:  # + misaac
+        if protein_hidden_states is None:  # + collaborator
             protein_hidden_states = self.protein_encoder(
                 input_ids=protein_batch["input_ids"],
                 attention_mask=protein_batch["attention_mask"]
             ).last_hidden_state
-        else:  # + misaac
-            _check_hidden_states(protein_hidden_states, protein_batch["attention_mask"],  # + misaac
-                                 self.projection.in_features, "protein")  # + misaac
+        else:  # + collaborator
+            _check_hidden_states(protein_hidden_states, protein_batch["attention_mask"],  # + collaborator
+                                 self.projection.in_features, "protein")  # + collaborator
 
         protein_hidden_states = self.projection(protein_hidden_states)
 
@@ -141,7 +141,7 @@ class CoralPretraining(OriginalCoralPretraining):
       ``Coral`` (model.py:607-608), its class is switched to our ``Coral``. Our subclass adds
       no parameters and no submodules, so the parameter names, and with them the checkpoint
       keys, stay exactly the same; only the methods looked up on ``self.bert`` change.
-    - ``forward``: ``protein_hidden_states`` (misaac) and ``rna_hidden_states`` (ours) are
+    - ``forward``: ``protein_hidden_states`` (a collaborator) and ``rna_hidden_states`` (ours) are
       accepted and handed to ``self.bert``. Everything after that call is the original text.
     """
 
@@ -154,12 +154,12 @@ class CoralPretraining(OriginalCoralPretraining):
     def forward(self, rna_batch, protein_batch, matched_labels=None, soft_matched_labels=None,
                 task_mask_lm=True, task_matched=True, output_attentions=False,
                 mlm_scaling_factor=1, return_logit_margin=False,
-                protein_hidden_states=None,  # + misaac
+                protein_hidden_states=None,  # + collaborator
                 rna_hidden_states=None):  # + ours
         """Original ``CoralPretraining.forward`` (model.py:617-696) with precomputed inputs."""
 
         bert_outputs = self.bert(rna_batch, protein_batch, output_attentions=output_attentions,
-                                 protein_hidden_states=protein_hidden_states,  # + misaac
+                                 protein_hidden_states=protein_hidden_states,  # + collaborator
                                  rna_hidden_states=rna_hidden_states)  # + ours
 
         (rna_output, protein_output), pooled_output = bert_outputs[0], bert_outputs[1]

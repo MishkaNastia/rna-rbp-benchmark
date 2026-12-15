@@ -43,8 +43,13 @@ and the folders to put them in rather than fetching them.
 Two things are **not** ours to publish:
 
 - `checkpoints/coral_rna_fm/componentwise_splits_60_80/fold_256/epoch-4.pt`, the frozen RNA-FM
-  CORAL head, was trained by a colleague (it was the reference our port was checked against).
-  It is on this machine but is not published here.
+  CORAL head, was trained by a collaborator (it is the reference our port was checked against).
+  It is on this machine but is not published here. Its best fold-256 validation metrics were
+  accuracy 0.8032, F1 0.8198, MCC 0.6170 — validation-selected results from one fold, not a
+  multi-fold or test claim. sha256: `epoch-4.pt`
+  `b0c65ca6767781bf6be0ada7b78c5167985bfc1d205b5e4cabeac151e5111d97`, its `metrics.csv`
+  `b7e6e76572cdd5048993ecc65825af21a0cf14d4b1c63f10be8974dd36637d23`, its `arguments.txt`
+  `60c0dfe8f145014c321eb46089cf8a745479db533ebe86a1b0b1855de2dcebfb`.
 - The frozen DNABERT-2 and RiNALMo-mega heads, and the released-CORAL eCLIP scores, are also
   that colleague's runs.
 

@@ -11,7 +11,7 @@ pytestmark = pytest.mark.coral
 
 RBP = "QKI"
 HEADS = 12
-MISAAC_LIMIT = 512  # RNA tokens, the limit of misaac's runs
+ORIGINAL_RUN_LIMIT = 512  # RNA tokens, the limit of the collaborator's runs
 SEQUENCES = [
     "ACGTACGGTTAGCTAGGCTAACGTTAGCACTAAC" * 5,
     "ACTAACGGATTCAGGCTTAA",
@@ -77,9 +77,9 @@ def test_token_limit_is_a_setting_not_a_model_limit(setup) -> None:
     long_sequence = "".join(random.Random(0).choices("ACGT", k=3500))
     sequences = [SEQUENCES[1], long_sequence]
     long_tokens = len(rna_tokenizer(long_sequence)["input_ids"])
-    assert long_tokens > MISAAC_LIMIT
+    assert long_tokens > ORIGINAL_RUN_LIMIT
 
-    limited = score_sequences(model, rna_tokenizer, sequences, protein, 2, MISAAC_LIMIT)
+    limited = score_sequences(model, rna_tokenizer, sequences, protein, 2, ORIGINAL_RUN_LIMIT)
     assert limited["kept"] == [0]
     assert limited["skipped"] == [1]
     assert limited["skipped_token_counts"] == [long_tokens]
@@ -92,8 +92,8 @@ def test_token_limit_is_a_setting_not_a_model_limit(setup) -> None:
     assert unlimited["probabilities"][0] == pytest.approx(limited["probabilities"][0], abs=1e-5)
 
 
-def test_first_windows_equal_misaac_saved_results(setup) -> None:
-    """Our scores of real L201 QKI windows against misaac's finished run (read only)."""
+def test_first_windows_equal_the_collaborators_saved_results(setup) -> None:
+    """Our scores of real L201 QKI windows against the collaborator's finished run (read only)."""
     import numpy as np
     import pyarrow.parquet as pq
 
@@ -103,7 +103,7 @@ def test_first_windows_equal_misaac_saved_results(setup) -> None:
     rows = 16
     saved = pq.ParquetFile(f"{cfg.paths.coral_attention_dir}/{RBP}/part-000000.parquet")
     saved = next(saved.iter_batches(batch_size=rows)).to_pydict()
-    scores = score_sequences(model, rna_tokenizer, saved["seq"], protein, 4, MISAAC_LIMIT)
+    scores = score_sequences(model, rna_tokenizer, saved["seq"], protein, 4, ORIGINAL_RUN_LIMIT)
     assert scores["kept"] == list(range(rows))
     probability_gap = np.abs(
         np.array(scores["probabilities"]) - np.array(saved["interaction_probability"])
@@ -113,7 +113,7 @@ def test_first_windows_equal_misaac_saved_results(setup) -> None:
         for key in ("protein_to_rna", "rna_to_protein")
         for ours, theirs in zip(scores[key], saved[f"{key}_profile"], strict=True)
     )
-    print(f"max |ours - misaac|: probability {probability_gap:.2e}, profile {profile_gap:.2e}")
+    print(f"max |ours - theirs|: probability {probability_gap:.2e}, profile {profile_gap:.2e}")
     assert scores["predictions"] == saved["prediction"]
     assert scores["rna_token_counts"] == saved["rna_token_count"]
     assert probability_gap < 1e-4
@@ -155,7 +155,9 @@ def test_predict_windows_writes_shards_and_resumes(setup, tmp_path) -> None:
     scored = pa.concat_tables(pq.read_table(part) for part in parts)
     assert scored.num_rows == rows - 1
     kept_columns = [column for column in OUTPUT_COLUMNS if column in table.column_names]
-    assert scored.column_names[: len(kept_columns)] == kept_columns  # misaac's column order
+    assert (
+        scored.column_names[: len(kept_columns)] == kept_columns
+    )  # the collaborator's column order
     types = {field.name: str(field.type) for field in scored.schema}
     assert types["interaction_probability"] == "float"
     assert types["prediction"] == "int8"
@@ -167,13 +169,13 @@ def test_predict_windows_writes_shards_and_resumes(setup, tmp_path) -> None:
     assert len(first["rna_to_protein_profile"][0]) == HEADS * first["protein_token_count"][0]
     skipped = pq.read_table(output_dir / "skipped_overlength" / "part-000001.parquet")
     assert skipped["seq"].to_pylist() == [long_sequence]
-    assert skipped["max_position_embeddings"].to_pylist() == [MISAAC_LIMIT]
+    assert skipped["max_position_embeddings"].to_pylist() == [ORIGINAL_RUN_LIMIT]
     complete = json.loads((output_dir / "complete.json").read_text())
     assert complete["source_rows"] == rows
     assert complete["scored_rows"] == rows - 1
     assert complete["skipped_overlength_rows"] == 1
     metadata = json.loads((output_dir / "metadata.json").read_text())
-    assert metadata["max_rna_tokens"] == MISAAC_LIMIT
+    assert metadata["max_rna_tokens"] == ORIGINAL_RUN_LIMIT
     assert len(metadata["coral_commit"]) == len(metadata["adapter_sha256"]) - 24
 
     modified = {part: part.stat().st_mtime_ns for part in parts}

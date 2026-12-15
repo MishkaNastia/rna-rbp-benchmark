@@ -36,15 +36,15 @@ testpaths = ["tests"]
 # RNA-FM CORAL tests need the coral-rna-fm environment and RNA-FM: `pytest -m coral_rna_fm`.
 addopts = "-m 'not realdata and not coral and not coral_rna_fm'"
 markers = [
-    "coral_rna_fm: loads RNA-FM, the fold's protein states and misaac's checkpoint (coral-rna-fm environment, about 10 min on a login node CPU, 8 GB)",
+    "coral_rna_fm: loads RNA-FM, the fold's protein states and the collaborator's checkpoint (coral-rna-fm environment, about 10 min on a login node CPU, 8 GB)",
     "coral: loads the real CORAL weights (CORAL environment, about 1 min on CPU, 3 GB)",
     "realdata: runs the pipeline on real rbpkit files and checks against the genome (UBELIX, 1-2 min, 3 GB)",
 ]
 
 [tool.ruff]
 line-length = 100
-# misaac's vendored CORAL overlay is kept byte-for-byte as the reference for our port
-# (docs/CORAL.md, docs/HYDRARNA.md), so it is never reformatted or fixed.
-# scripts/misaac: a colleague's original scripts, kept on this machine only and never part of
-# the repository. research_audit: another session's working notes.
-extend-exclude = ["scripts/misaac", "research_audit"]
+# scripts/originals: a collaborator's original scripts and their vendored CORAL overlay, kept on
+# this machine only and never part of the repository, so they are never reformatted or fixed.
+# research_audit: another session's working notes. docs/CORAL_FAILURE.md: its code blocks are a
+# verbatim record of commands that were run, so they are not reformatted.
+extend-exclude = ["scripts/originals", "research_audit", "docs/CORAL_FAILURE.md"]

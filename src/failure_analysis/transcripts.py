@@ -14,11 +14,36 @@ from __future__ import annotations
 
 import gzip
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+_GENE = re.compile(r'gene_id "([^"]+)"')
+_TRANSCRIPT = re.compile(r'transcript_id "([^"]+)"')
+
+
+def _records(
+    gtf: str | Path, gene_ids: Iterable[str], features: tuple[str, ...]
+) -> Iterator[tuple[str, str, str, int, int]]:
+    """Yield ``(feature, gene_id, attributes, start, end)`` of the wanted features and genes.
+
+    ``start`` and ``end`` are the GTF's own 1-based inclusive coordinates.
+    """
+    wanted = set(gene_ids)
+    opener = gzip.open if str(gtf).endswith(".gz") else open
+    with opener(gtf, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("#"):
+                continue
+            fields = line.split("\t", 8)
+            if len(fields) < 9 or fields[2] not in features:
+                continue
+            gene = _GENE.search(fields[8])
+            if gene is None or gene.group(1) not in wanted:
+                continue
+            yield fields[2], gene.group(1), fields[8], int(fields[3]), int(fields[4])
 
 
 def read_transcripts(gtf: str | Path, gene_ids: Iterable[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -37,29 +62,16 @@ def read_transcripts(gtf: str | Path, gene_ids: Iterable[str]) -> tuple[pd.DataF
         ``transcripts``: ``gene_id``, ``transcript_id``, ``start``, ``end`` (1-based,
         inclusive). ``exons``: ``transcript_id``, ``start``, ``end``.
     """
-    wanted = set(gene_ids)
-    gene_pattern = re.compile(r'gene_id "([^"]+)"')
-    transcript_pattern = re.compile(r'transcript_id "([^"]+)"')
-    opener = gzip.open if str(gtf).endswith(".gz") else open
     transcripts, exons = [], []
-    with opener(gtf, "rt", encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith("#"):
-                continue
-            fields = line.split("\t", 8)
-            if len(fields) < 9 or fields[2] not in ("transcript", "exon"):
-                continue
-            gene = gene_pattern.search(fields[8])
-            if gene is None or gene.group(1) not in wanted:
-                continue
-            transcript = transcript_pattern.search(fields[8])
-            if transcript is None:
-                continue
-            row = (transcript.group(1), int(fields[3]), int(fields[4]))
-            if fields[2] == "transcript":
-                transcripts.append((gene.group(1), *row))
-            else:
-                exons.append(row)
+    for feature, gene, attributes, start, end in _records(gtf, gene_ids, ("transcript", "exon")):
+        transcript = _TRANSCRIPT.search(attributes)
+        if transcript is None:
+            continue
+        row = (transcript.group(1), start, end)
+        if feature == "transcript":
+            transcripts.append((gene, *row))
+        else:
+            exons.append(row)
     return (
         pd.DataFrame(transcripts, columns=["gene_id", "transcript_id", "start", "end"]),
         pd.DataFrame(exons, columns=["transcript_id", "start", "end"]),
@@ -82,21 +94,7 @@ def read_cds(gtf: str | Path, gene_ids: Iterable[str]) -> pd.DataFrame:
         ``gene_id``, ``start``, ``end`` (1-based, inclusive; the stop codon is not part of the
         CDS in GENCODE), one row per CDS record (isoforms repeat shared CDS).
     """
-    wanted = set(gene_ids)
-    gene_pattern = re.compile(r'gene_id "([^"]+)"')
-    opener = gzip.open if str(gtf).endswith(".gz") else open
-    rows = []
-    with opener(gtf, "rt", encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith("#"):
-                continue
-            fields = line.split("\t", 8)
-            if len(fields) < 9 or fields[2] != "CDS":
-                continue
-            gene = gene_pattern.search(fields[8])
-            if gene is None or gene.group(1) not in wanted:
-                continue
-            rows.append((gene.group(1), int(fields[3]), int(fields[4])))
+    rows = [(gene, start, end) for _, gene, _, start, end in _records(gtf, gene_ids, ("CDS",))]
     return pd.DataFrame(rows, columns=["gene_id", "start", "end"])
 
 

@@ -4,9 +4,9 @@ Run from the repository root in the project (pixi) environment::
 
     python scripts/probing/build_extension_sites.py --group 0
 
-Same rules and checks as the first 15's table (``scripts/select_sites.py``), for the group's
-RBPs instead of a random draw. Writes ``<output_dir>/extension/sites/group_<k>/``; the first
-15's table is not touched.
+Same rules and checks as the first 15's table (``scripts/probing/select_sites.py``), for the
+group's RBPs instead of a random draw. Writes ``<output_dir>/extension/sites/group_<k>/``;
+the first 15's table is not touched.
 """
 
 import argparse
@@ -25,6 +25,7 @@ from src.probing.extension import (
     group_config,
     load_extension,
 )
+from src.probing.selection import load_selection_config
 from src.probing.sites import write_site_table
 
 
@@ -39,8 +40,9 @@ def main() -> None:
 
     cfg = load_config(args.config)
     ext = load_extension(cfg, args.extension)
-    selection = json.loads((REPO / "linear_probing" / "selection" / "selection.json").read_text())
-    selected = (REPO / "linear_probing" / "selected_rbps.txt").read_text().split()
+    sel = load_selection_config()
+    selection = json.loads((REPO / sel["output_dir"] / "selection.json").read_text())
+    selected = (REPO / sel["selected_file"]).read_text().split()
     check_groups(ext, selection["eligible"], selected)
     gcfg = group_config(cfg, ext, args.group)
     rbps = ext["groups"][args.group]

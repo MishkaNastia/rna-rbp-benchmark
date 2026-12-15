@@ -1,14 +1,14 @@
 """Score the prepared windows of one RBP with CORAL and its saved protein states.
 
-This is misaac's ``scripts/misaac/coral/predict_window_attention_profiles.py`` moved into the
+This is a collaborator's ``predict_window_attention_profiles.py`` moved into the
 package: the same tokenization, batches, model call, attention profiles, output columns and
 file layout, so the results can be compared file by file.
 
 Origin of the code below:
 
-- ``profile_array``, ``write_shard``, ``write_skipped_shard``: misaac's, unchanged.
-- ``score_sequences``: the inner loop of misaac's ``main``, unchanged logic.
-- ``predict_windows``: the rest of misaac's ``main``. Ours: the values come from ``cfg``; the
+- ``profile_array``, ``write_shard``, ``write_skipped_shard``: the collaborator's, unchanged.
+- ``score_sequences``: the inner loop of the collaborator's ``main``, unchanged logic.
+- ``predict_windows``: the rest of the collaborator's ``main``. Ours: the values come from ``cfg``; the
   model and the protein states come from :mod:`src.coral_pipeline.loading` and
   :mod:`src.coral_pipeline.proteins`; the RNA token limit is the setting
   ``predict.max_rna_tokens`` instead of the encoder's ``max_position_embeddings``;
@@ -125,7 +125,7 @@ def write_skipped_shard(
     payload.update(
         {
             "rna_token_count": pa.array(token_counts, type=pa.int16()),
-            # misaac's column names, kept for comparison; the limit is predict.max_rna_tokens.
+            # the collaborator's column names, kept for comparison; the limit is predict.max_rna_tokens.
             "max_position_embeddings": pa.array([max_rna_tokens] * count, type=pa.int16()),
             "skip_reason": pa.array(["rna_token_count_exceeds_max_position_embeddings"] * count),
         }

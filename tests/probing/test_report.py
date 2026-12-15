@@ -1,4 +1,5 @@
-"""Tests of step 5 (weighted AUROC, gene bootstrap, t-intervals, Holm, contrasts, report).
+"""Tests of step 5 (weighted AUROC, gene bootstrap, t-intervals, Holm, Fisher z, partial
+Spearman, variance decomposition, contrasts, report).
 
 CPU only, without real data: probes are written as small synthetic result folders.
 """
@@ -11,6 +12,7 @@ import matplotlib
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 from sklearn.metrics import roc_auc_score
 
 from src.probing import report as R
@@ -93,6 +95,106 @@ def test_holm():
     adjusted = R.holm([0.01, 0.04, 0.03, np.nan])
     assert adjusted[:3].tolist() == pytest.approx([0.03, 0.06, 0.06])
     assert np.isnan(adjusted[3])
+
+
+def test_fisher_interval_brackets_rho_and_stays_in_range():
+    out = R.fisher_interval(0.6, 63)
+    half = 1.96 * np.sqrt(1.06 / 60)
+    assert out["ci_low"] == pytest.approx(np.tanh(np.arctanh(0.6) - half))
+    assert out["ci_high"] == pytest.approx(np.tanh(np.arctanh(0.6) + half))
+    assert out["ci_low"] < 0.6 < out["ci_high"]
+    # symmetric around 0 and never outside (-1, 1), however strong the correlation
+    zero = R.fisher_interval(0.0, 63)
+    assert zero["ci_low"] == pytest.approx(-zero["ci_high"])
+    strong = R.fisher_interval(0.99, 10)
+    assert -1 < strong["ci_low"] < strong["ci_high"] < 1
+    # a wider interval with fewer pairs
+    assert R.fisher_interval(0.6, 20)["ci_high"] > out["ci_high"]
+
+
+def test_rank_residuals_removes_the_controls():
+    rng = np.random.default_rng(0)
+    control = rng.normal(size=40)
+    frame = pd.DataFrame(
+        {
+            "control": control,
+            "follows": control * 3 + 1,  # a monotone function of the control: nothing is left
+            "free": rng.normal(size=40),
+            "name": [f"r{i}" for i in range(40)],  # dropped, not numeric
+        }
+    )
+    residuals = R.rank_residuals(frame, ["control"])
+    assert list(residuals.columns) == ["control", "follows", "free"]
+    assert residuals["control"].abs().max() == pytest.approx(0.0, abs=1e-9)
+    assert residuals["follows"].abs().max() == pytest.approx(0.0, abs=1e-9)
+    assert residuals["free"].abs().max() > 1
+    # residuals of a least-squares fit: mean 0 and uncorrelated with the control's ranks
+    assert residuals["free"].mean() == pytest.approx(0.0, abs=1e-9)
+    assert np.corrcoef(residuals["free"], frame["control"].rank())[0, 1] == pytest.approx(
+        0.0, abs=1e-9
+    )
+
+
+def test_partial_spearman_matches_spearman_without_controls():
+    rng = np.random.default_rng(1)
+    frame = pd.DataFrame({"x": rng.normal(size=30), "y": rng.normal(size=30)})
+    frame["y"] += 0.8 * frame["x"]
+    residuals = R.rank_residuals(frame, [])
+    out = R.partial_spearman(residuals["x"], residuals["y"], 0)
+    expected = stats.spearmanr(frame["x"], frame["y"])
+    assert out["rho"] == pytest.approx(expected.statistic)
+    assert out["p"] == pytest.approx(expected.pvalue, rel=1e-6)
+    assert out["df"] == 28
+
+
+def test_partial_spearman_drops_a_correlation_that_is_only_the_control():
+    rng = np.random.default_rng(2)
+    control = rng.normal(size=80)
+    frame = pd.DataFrame(
+        {
+            "control": control,
+            "x": control + 0.2 * rng.normal(size=80),
+            "y": control + 0.2 * rng.normal(size=80),
+        }
+    )
+    residuals = R.rank_residuals(frame, ["control"])
+    out = R.partial_spearman(residuals["x"], residuals["y"], 1)
+    assert stats.spearmanr(frame["x"], frame["y"]).statistic > 0.9
+    assert abs(out["rho"]) < 0.3 and out["p"] > 0.05
+    assert out["df"] == 77
+
+
+def test_variance_decomposition_splits_the_total():
+    rng = np.random.default_rng(3)
+    rows, columns = 63, 10
+    row_effect = rng.normal(0, 1.0, (rows, 1))
+    column_effect = rng.normal(0, 0.3, (1, columns))
+    table = pd.DataFrame(
+        5 + row_effect + column_effect + rng.normal(0, 0.05, (rows, columns)),
+        index=[f"rbp{i}" for i in range(rows)],
+        columns=[f"fs{j}" for j in range(columns)],
+    )
+    out = R.variance_decomposition(table).set_index("source")
+    assert list(out.index) == ["rbp", "feature_set", "residual", "total"]
+    assert out.loc[["rbp", "feature_set", "residual"], "sum_sq"].sum() == pytest.approx(
+        out.loc["total", "sum_sq"]
+    )
+    assert out.loc[["rbp", "feature_set", "residual"], "share"].sum() == pytest.approx(1.0)
+    assert out.loc["rbp", "df"] == 62 and out.loc["feature_set", "df"] == 9
+    assert out.loc["residual", "df"] == 558 and out.loc["total", "df"] == 629
+    assert out.loc["rbp", "share"] > out.loc["feature_set", "share"] > out.loc["residual", "share"]
+    assert out.loc["rbp", "mean_sq"] == pytest.approx(out.loc["rbp", "sum_sq"] / 62)
+    # an additive table without noise is explained by the two factors alone
+    exact = pd.DataFrame(row_effect + column_effect)
+    assert R.variance_decomposition(exact).set_index("source").loc["residual", "share"] == (
+        pytest.approx(0.0, abs=1e-12)
+    )
+
+
+def test_variance_decomposition_refuses_missing_values():
+    table = pd.DataFrame({"a": [1.0, 2.0], "b": [3.0, np.nan]})
+    with pytest.raises(ValueError, match="missing"):
+        R.variance_decomposition(table)
 
 
 def test_contrast_list_counts():

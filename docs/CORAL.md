@@ -95,12 +95,12 @@ is residue `i - 1`.
 Originals: `Coral.forward` (`coral/model.py:554-584`: RNA encoder, protein encoder, projection,
 cross encoder, pooler) and `CoralPretraining.forward` (`coral/model.py:617-696`: backbone,
 heads, softmax). Our two `forward` methods are the original text plus two optional arguments.
-Every added line is marked in the code: `# + misaac` (taken from misaac's modified CORAL copy)
+Every added line is marked in the code: `# + collaborator` (taken from the collaborator's modified CORAL copy)
 or `# + ours`; unmarked lines are the original.
 
 | Argument | From | Shape | Effect |
 |---|---|---|---|
-| `protein_hidden_states` | misaac | `[batch, protein_tokens, 640]`, **not projected** | the protein encoder is not run; `protein_batch` only needs `attention_mask` |
+| `protein_hidden_states` | the collaborator | `[batch, protein_tokens, 640]`, **not projected** | the protein encoder is not run; `protein_batch` only needs `attention_mask` |
 | `rna_hidden_states` | ours | `[batch, rna_tokens, 768]` | the RNA encoder is not run; `rna_batch` only needs `attention_mask` |
 
 Both exist on the full model `model(...)` and on the backbone `model.bert(...)`.
@@ -124,7 +124,7 @@ interaction_probability = probabilities[:, 1]
   padded RNA positions do not influence the real positions or the pooled output.
 - States with a wrong shape, hidden size or device raise `ValueError`.
 - Left at `None`, both calls are identical to the original (`tests/test_coral_model.py`).
-- Differences from misaac's copy: he edited CORAL's `model.py` in place and added an
+- Differences from the collaborator's copy: he edited CORAL's `model.py` in place and added an
   `encode_proteins` method; here the clone is untouched and the original encoder call stays
   inline. His call `model(rna_batch, {"attention_mask": mask}, output_attentions=True,
   protein_hidden_states=states)` works unchanged. `protein_batch` has no `None` default here.
@@ -158,7 +158,7 @@ predictions, probabilities = model(
   that are not `[tokens, hidden]`, a FASTA sequence whose sha256 differs from the saved one,
   saved token IDs that differ from a fresh tokenization.
 - The tensors are on the CPU and unbatched; the caller moves and repeats them.
-- Origin: the FASTA reader is CORAL's `read_fasta`; the checks are those of misaac's
+- Origin: the FASTA reader is CORAL's `read_fasta`; the checks are those of the collaborator's
   `predict_window_attention_profiles.py` (lines 194-219); the sha256 check is ours.
 
 ## 5. Scoring the windows of one RBP (`src/coral_pipeline/predict.py`)
@@ -169,14 +169,14 @@ python scripts/predict_coral.py predict.rbp=QKI data.length=401 predict.max_rna_
 python scripts/predict_coral.py predict.rbp=QKI --cfg job --resolve  # check the config only
 ```
 
-This is misaac's `scripts/misaac/coral/predict_window_attention_profiles.py` as a task of this
+This is a collaborator's `predict_window_attention_profiles.py` as a task of this
 repository: same tokenization, batches, model call, profiles, columns and file layout.
 
 - Input: `<paths.rbp_sequences_dir>/<RBP>/<data.split>.parquet`.
 - Output: `<paths.coral_runs_dir>/<RBP>/` with `part-XXXXXX.parquet` (input columns,
   `interaction_probability`, `prediction`, `protein_to_rna_profile`, `rna_to_protein_profile`,
   `rna_token_count`, `protein_token_count`, `attention_heads`), `skipped_overlength/`,
-  `processed_shards/`, `metadata.json`, `complete.json`. misaac's finished runs are in
+  `processed_shards/`, `metadata.json`, `complete.json`. the collaborator's finished runs are in
   `paths.coral_attention_dir`; nothing is written there.
 - An interrupted run continues after its last finished shard; a finished run does nothing.
 
@@ -188,10 +188,10 @@ repository: same tokenization, batches, model call, profiles, columns and file l
 | `max_rna_tokens` | 512 | windows with more RNA tokens are skipped; `null` = no limit |
 | `seed` | 42 | random seed |
 
-`max_rna_tokens` is an experimental restriction, not a model limit. 512 is the value misaac's
+`max_rna_tokens` is an experimental restriction, not a model limit. 512 is the value the collaborator's
 runs took from DNABERT-2's `max_position_embeddings`, but DNABERT-2 uses relative positions
 (ALiBi): a 600-token RNA is scored when the limit is `null` (tested). The real limits are GPU
-memory and CORAL's training range (RNAs below 6000 nt). The files keep misaac's names for the
+memory and CORAL's training range (RNAs below 6000 nt). The files keep the collaborator's names for the
 limit (`max_position_embeddings`, `rna_max_position_embeddings`) so they compare directly;
 `metadata.json` also has it as `max_rna_tokens`.
 
@@ -219,7 +219,7 @@ python scripts/cache_coral_protein_states.py protein_states.output=<new file>.pt
 Encodes every protein of `protein_states.fasta` (default `paths.rbp_fasta`) with CORAL's
 fine-tuned ESM-2 and writes the file layout that `load_protein_states` reads, plus a
 `<output>.json` summary. It is the `main` of the `cache_finetuned_protein_embeddings.py` that
-misaac added to his CORAL copy, with the values from `cfg.protein_states` (`batch_size` 4,
+the collaborator added to his CORAL copy, with the values from `cfg.protein_states` (`batch_size` 4,
 `max_protein_length` 1250, `seed` 42). The default output is the existing file
 (`paths.coral_protein_states`); an existing file is never overwritten, so name another one.
 The protein sequences themselves come from the task `proteins`
@@ -227,11 +227,10 @@ The protein sequences themselves come from the task `proteins`
 
 ## 7. Frozen RNA-FM variant (`src/coral_pipeline/rna_fm.py`, `train_rna_fm.py`)
 
-A second model, trained from scratch on CORAL's own dataset, not on our eCLIP windows. It is
-misaac's RNA-FM overlay (`scripts/misaac/coral/rna_fm_overlay/`, described in
-`docs/CORAL_RNA_FM_TRAINING.md`) moved into the package; his files stay unchanged as the
-reference. Only the RNA-FM backbone is ported: the modules of his two other backbones
-(`dnabert2`, `rinalmo-mega`) are not in his commit.
+A second model, trained from scratch on CORAL's own dataset, not on our eCLIP windows. It is a
+collaborator's RNA-FM overlay of the CORAL repository, ported into this package; the original
+overlay is theirs and is not redistributed here. Only the RNA-FM backbone is ported: their two
+other backbones (`dnabert2`, `rinalmo-mega`) were not part of what they shared.
 
 | part | what it is | trained |
 |---|---|---|
@@ -252,13 +251,12 @@ margin; a pair is predicted as interacting when it is at least 0.
 Environment (separate from `coral`, because `multimolecule` needs a newer PyTorch):
 
 ```bash
-conda env create -n coral-rna-fm -f scripts/misaac/coral/rna_fm_overlay/environment_rna_fm.yml
-conda run -n coral-rna-fm pip install hydra-core   # for the entry scripts
+conda env create -f envs/coral-rna-fm.yml     # see docs/WEIGHTS.md for the weights it reads
 ```
 
 The CORAL clone is not installed into it; `add_coral_repo` puts it on the import path.
 RNA-FM is read from `paths.hf_cache_dir`, pinned to the commit `model.rna_fm_revision`
-(`7d6e73ad…`, the snapshot misaac's run used), so a change on the Hugging Face hub does not
+(`7d6e73ad…`, the snapshot the collaborator's run used), so a change on the Hugging Face hub does not
 change the model.
 
 Inputs (`conf/coral_rna_fm.yaml`, `conf/paths/default.yaml`):
@@ -267,11 +265,11 @@ Inputs (`conf/coral_rna_fm.yaml`, `conf/paths/default.yaml`):
   default `componentwise_splits_60_80`, fold 256: 24,100 and 3,744 pairs, RNAs of 15 to
   5,999 nt, half of the pairs positive). Columns `RNA_id`, `Protein_id`, `labels`, `RNA_seqs`,
   `Prot_seqs`.
-- `fold.protein_states`: the states of the fold's 2,380 proteins, written by misaac's cache
+- `fold.protein_states`: the states of the fold's 2,380 proteins, written by the collaborator's cache
   job (`paths.coral_fold_states_dir`, 2.4 GB). `load_fold_protein_states` refuses a file that
   was not made with `model.protein_encoder`, that is projected or of another size, that lacks
   a protein of the fold, or whose states were computed from another sequence (SHA-256 of
-  `Prot_seqs`). The file records the LoRA adapter only by its path, in misaac's CORAL copy;
+  `Prot_seqs`). The file records the LoRA adapter only by its path, in the collaborator's CORAL copy;
   that adapter file has the same SHA-256 as ours (`paths.models.coral.checkpoint`).
 
 Training and validation:
@@ -279,7 +277,7 @@ Training and validation:
 ```bash
 # coral-rna-fm env, from the repo root (src is not installed in that env, hence PYTHONPATH)
 PYTHONPATH=. python scripts/train_coral_rna_fm.py          # 10 epochs, fold 256
-PYTHONPATH=. python scripts/evaluate_coral_rna_fm.py       # validation pairs, misaac's epoch 4
+PYTHONPATH=. python scripts/evaluate_coral_rna_fm.py       # validation pairs, the collaborator's epoch 4
 sbatch scripts/slurm/train_coral_rna_fm.sbatch             # about 33 min per epoch (rtx4090)
 sbatch --time=00:30:00 scripts/slurm/train_coral_rna_fm.sbatch evaluate
 ```
@@ -287,12 +285,12 @@ sbatch --time=00:30:00 scripts/slurm/train_coral_rna_fm.sbatch evaluate
 `train_rna_fm(cfg)` writes `epoch-<N>.pt` after every epoch to
 `<paths.coral_rna_fm_checkpoint_dir>/<split>/fold_<n>/` and `metrics.csv` (loss, accuracy, F1,
 MCC per epoch and phase) and `arguments.txt` to `<paths.coral_rna_fm_results_dir>/<split>/fold_<n>/`.
-A checkpoint has misaac's format, `{"trainable_state_dict", "arguments"}`: only the trained
+A checkpoint has the collaborator's format, `{"trainable_state_dict", "arguments"}`: only the trained
 weights, so a run cannot be resumed and the job uses the normal queue. `evaluate_rna_fm(cfg)`
-loads `evaluate.checkpoint` (default: misaac's selected epoch 4 in
+loads `evaluate.checkpoint` (default: the collaborator's selected epoch 4 in
 `paths.coral_rna_fm_reference_dir`) and returns the validation row.
 
-Differences from misaac's script: values from the config; checkpoints and results in two
+Differences from the collaborator's script: values from the config; checkpoints and results in two
 folders under our paths; `arguments.txt` is YAML; no progress bar; the protein states are
 checked once before training.
 
@@ -304,7 +302,7 @@ whole RNA in one pass, so there are no windows and no pooling. See `docs/HYDRARN
 ## 9. RNA-FM context experiment (`src/coral_pipeline/rna_fm_context.py`, `rna_fm_context_compare.py`)
 
 Does RNA-FM's view of the surrounding sequence help? For each eCLIP test site, the frozen
-RNA-FM of the trained CORAL–RNA-FM checkpoint (section 7, misaac's epoch 4) encodes the
+RNA-FM of the trained CORAL–RNA-FM checkpoint (section 7, the collaborator's epoch 4) encodes the
 1001-nt window once. The head (cross-attention, pooler, classifier) then scores three inputs
 against the saved eCLIP protein states (section 4):
 
@@ -355,7 +353,7 @@ Output: `<paths.coral_rna_fm_context_dir>/<cell_line>/<RBP>/rep<N>/` contains:
 
 | Setting (`context.`) | Default | Meaning |
 |---|---|---|
-| `checkpoint` | `${evaluate.checkpoint}` | trained head and projections (misaac's epoch 4) |
+| `checkpoint` | `${evaluate.checkpoint}` | trained head and projections (the collaborator's epoch 4) |
 | `slice_length` | 201 | nt around the site given to the cross-attention |
 | `file_index` | null | one source file (an array task); null = all selected files |
 | `batch_size` | 32 | windows per model call (peak 10 GiB with the longest protein) |
@@ -371,7 +369,7 @@ and earlier runs on `site_id`, so every metric of an RBP uses the same sites. A 
 slice that differs from the prepared sets (of the file's cell line and replicate), or a reference
 label that differs from the scored site's, stops it. The earlier runs
 (`compare.references`, folders in `conf/paths/default.yaml`) are the original CORAL on the 201-
-and 1001-nt windows and misaac's RNA-FM run on the 1001-nt windows; a missing folder stops the
+and 1001-nt windows and the collaborator's RNA-FM run on the 1001-nt windows; a missing folder stops the
 comparison, and an RBP that one of them lacks is compared without it (with a warning). Two
 subsets are compared: all sites, and the centred sites, where the window is not shifted. For
 each:
@@ -500,3 +498,21 @@ sites in 1,727 genes, all 140 files (job 24939127). Mean AUROC over 98 RBPs: `wi
 the window. Per-RBP effects are large in both directions (τ = 0.034) and correlate across cell
 lines (Spearman 0.53). Every condition ranks eCLIP sites below chance on average, as RNA-FM and DNABERT-2 CORAL
 do. Result tables, figures and the report scripts: `<paths.coral_hydra_rna_context_results_dir>/<experiment>/`.
+
+## 11. Analyses that this repository cannot reproduce
+
+Two early attention analyses were run with a collaborator's own scripts, which are not part of
+this repository and are not redistributed:
+
+- **Crosslink-site localization of the attention profiles.** For every cross-attention head, it
+  mapped DNABERT-2 BPE token offsets back to nucleotides and asked whether attention density at
+  the candidate nucleotide separates observed eCLIP crosslinks from matched controls, reporting
+  per-RBP, macro-RBP and pooled AUROC/AUPRC plus a calibration table. The AUROCs quoted in
+  `docs/CORAL_FAILURE.md` come from that script. The attention profiles it consumes *are*
+  reproducible here (section 5), and `rna_offset_mapping` in `src/coral_pipeline/tokenization.py`
+  is the token-to-nucleotide map it needs, but the analysis itself has no successor in this
+  package.
+- **The released-CORAL eCLIP scores, and the frozen DNABERT-2 and RiNALMo-mega heads**, were run
+  by that collaborator. Our port reproduces their CORAL scores for QKI to within 5e-9 in
+  probability (`pytest -m coral tests/test_coral_predict.py`), so section 5 can regenerate them,
+  but the files themselves are theirs.

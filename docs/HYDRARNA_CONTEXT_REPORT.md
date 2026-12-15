@@ -109,7 +109,7 @@ Wilcoxon signed-rank test. Subsets: all sites; **centred** (the largest window o
 fits without a shift, i.e. the site is far from both gene ends); **isolated** (positives with
 no other positive of the file within 512 nt, plus all negatives). Strata: gene length and
 region. References on exactly the same sites (inner join on `site_id`, labels checked): RNA-FM
-CORAL with the 201 nt alone and cut from its 1,001-nt encoding (misaac's epoch 4), and the
+CORAL with the 201 nt alone and cut from its 1,001-nt encoding (the collaborator's epoch 4), and the
 original DNABERT-2 CORAL on the 201-nt and 1,001-nt windows.
 
 **Pre-specified comparisons.** Primary: `full_context − window_201` (Experiment 1);
@@ -437,7 +437,7 @@ context length, by subset and cell line), `difference_distribution.png`,
   in both cell lines count once in the means.
 - **Genes with N.** 19 Experiment 2 genes contain N, which is in HydraRNA's vocabulary and was
   passed as its own token; sites in or near such stretches were not removed.
-- **References.** RNA-FM CORAL (misaac's epoch 4) and DNABERT-2 CORAL were trained on the same
+- **References.** RNA-FM CORAL (the collaborator's epoch 4) and DNABERT-2 CORAL were trained on the same
   kind of data and are near chance too; they show where HydraRNA-CORAL stands, not what a good
   eCLIP model would score.
 

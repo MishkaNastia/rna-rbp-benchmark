@@ -21,7 +21,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 from omegaconf import OmegaConf
 
-from src.data.checks import check_files_unchanged, check_sequence_files
+from src.data.checks import _per_file, check_files_unchanged, check_sequence_files
 from src.data.clip import RBPKIT_COLUMNS
 from src.data.discover import parse_split_path
 from src.data.identifiers import SITE_ID_FIELDS
@@ -138,12 +138,7 @@ def check_sequence_set(
         )
     )
     excluded_per_file = excluded.groupby(_FILE_KEYS).size() if len(excluded) else pd.Series()
-    expected_excluded = {
-        (c, r, int(rep), s): int(n)
-        for c, r, rep, s, n in summary[
-            ["cell_line", "rbp", "replicate", "split", "sites without window (removed)"]
-        ].itertuples(index=False)
-    }
+    expected_excluded = _per_file(summary, "sites without window (removed)")
     found_excluded = {
         (c, r, int(rep), s): int(n) for (c, r, rep, s), n in excluded_per_file.items()
     }
@@ -260,7 +255,7 @@ def check_across_lengths(
         # the outer merge makes columns float; matched rows have no missing values
         offset = (both["clip_index_l"] - both["clip_index_s"]).astype("int64")
         nested = all(
-            0 <= o and seq_l[o : o + short] == seq_s
+            o >= 0 and seq_l[o : o + short] == seq_s
             for o, seq_s, seq_l in zip(offset, both["seq_s"], both["seq_l"], strict=True)
         )
         checks.update(

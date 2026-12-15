@@ -1,6 +1,6 @@
 # Full-length HydraRNA CORAL variant (src/coral_pipeline/hydra_rna.py): CORAL's cross-attention
 # over a frozen HydraRNA RNA encoder and the saved states of CORAL's fine-tuned ESM-2.
-# Trains on exactly the dataset, split and fold of misaac's RNA-FM run: the same shared
+# Trains on exactly the dataset, split and fold of the collaborator's RNA-FM run: the same shared
 # conf/fold/ group, so the two cannot drift apart. The training settings come with the trainer.
 defaults:
   - paths: default
@@ -25,13 +25,13 @@ model:
 # error, never a truncation.
 rna:
   max_length: 10240
-  # The cache always stores HydraRNA's <s>/</s> states, as misaac's RNA-FM path keeps them.
+  # The cache always stores HydraRNA's <s>/</s> states, as the collaborator's RNA-FM path keeps them.
   # use_special_tokens decides whether training reads them, and can change without re-caching.
   use_special_tokens: true
   # One folder per fold, built once by scripts/hydrarna/cache_hydra_rna_states.py.
   states: ${paths.coral_hydra_rna_states_dir}/${fold.split}_fold_${fold.number}
 
-# misaac's protocol, value for value (results/coral_rna_fm/.../arguments.txt). The shared
+# the collaborator's protocol, value for value (results/coral_rna_fm/.../arguments.txt). The shared
 # values are checked against his file in tests/test_coral_hydra_rna.py, so they cannot drift.
 # No window_length or window_stride: an RNA is never cut.
 train:

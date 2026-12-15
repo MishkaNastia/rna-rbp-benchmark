@@ -27,6 +27,7 @@ features (:mod:`src.failure_analysis.similarity_sites`), P2's per-experiment met
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from pathlib import Path
@@ -42,9 +43,9 @@ from src.failure_analysis import metrics as m
 from src.failure_analysis.baseline import baseline_dir, baseline_rbps, run_ids, unify_tables
 from src.failure_analysis.features import features_dir, run_arms
 from src.failure_analysis.features_combine import _by_run, _ci, _markdown, pooled_strata
-from src.failure_analysis.similarity import gene_tables, similarity_dir
+from src.failure_analysis.similarity import gene_tables, pfam_scan, similarity_dir
 from src.failure_analysis.similarity_sites import sites_file
-from src.failure_analysis.training import arm_training, training_tables
+from src.failure_analysis.training import arm_training, sequence_key, training_tables
 from src.failure_analysis.transcripts import read_transcripts
 
 log = logging.getLogger(__name__)
@@ -61,10 +62,9 @@ RBP_METRICS = (
     "mean_margin_neg",
     "margin_gap",
 )
-#: Protein features correlated with the metrics (log1p for counts).
-#: P2 metrics shown in the report's per-RBP tables (all of RBP_METRICS are in the CSVs)
+#: P2 metrics shown in the report's per-RBP tables (all of RBP_METRICS are in the CSVs).
 REPORT_METRICS = ("auroc", "concordance_cell", "predicted_positive", "tpr", "tnr", "mean_margin")
-
+#: Protein features correlated with the metrics (log1p for counts).
 PROTEIN_FEATURES = {
     "max_identity": None,
     "closest_identity": None,
@@ -445,8 +445,6 @@ def training_statistics(cfg: DictConfig) -> dict[str, pd.DataFrame]:
     composition = {}
     path = Path(cfg.paths.failure_analysis_dir) / "site_features" / "composition_models.json"
     if path.is_file():
-        import json
-
         composition = {k: v["cv_auroc"] for k, v in json.loads(path.read_text()).items()}
     families = _protein_families(cfg)
     rows, source_rows, family_rows = [], [], []
@@ -522,36 +520,12 @@ def training_statistics(cfg: DictConfig) -> dict[str, pd.DataFrame]:
 def _protein_families(cfg: DictConfig) -> pd.DataFrame:
     """``key`` (sequence key), ``family``: one row per RBD Pfam family of each protein of
     CORAL's scan (``none`` if it has no RBD hit below ``similarity.protein.domain_evalue``)."""
-    import json
-
-    from src.failure_analysis.training import clean_protein, sequence_key
-
-    root = Path(cfg.paths.coral_rbd_dir)
-    rbd = set(json.loads((root / "semiconservative_rbd2pfam.json").read_text()))
-    sequences: dict[str, str] = {}
-    name, parts = None, []
-    with open(root / "scanned_proteins.fa", encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith(">"):
-                if name is not None:
-                    sequences[name] = clean_protein("".join(parts))
-                name, parts = line[1:].split()[0], []
-            else:
-                parts.append(line.strip())
-    if name is not None:
-        sequences[name] = clean_protein("".join(parts))
+    sequences, hits, rbd = pfam_scan(cfg)
     threshold = float(cfg.similarity.protein.domain_evalue)
-    found: dict[str, set[str]] = {acc: set() for acc in sequences}
-    with open(root / "scanned_proteins.domtbl", encoding="utf-8") as handle:
-        for line in handle:
-            if line.startswith("#"):
-                continue
-            f = line.split()
-            if f[3] in found and f[0] in rbd and float(f[12]) < threshold:
-                found[f[3]].add(f[0])
     rows = []
     for acc, seq in sequences.items():
-        for family in sorted(found[acc]) or ["none"]:
+        families = {fam for fam, e in hits.get(acc, []) if fam in rbd and e < threshold}
+        for family in sorted(families) or ["none"]:
             rows.append({"key": sequence_key(seq), "family": family})
     return pd.DataFrame(rows).drop_duplicates()
 
@@ -706,7 +680,7 @@ def training_report(stats: dict[str, pd.DataFrame], cfg: DictConfig) -> list[str
         )
     )
     summary.index.name = "statistic"
-    lines = [
+    return [
         "## CORAL's training data (stage 7.1, no model involved)",
         "",
         (
@@ -736,7 +710,6 @@ def training_report(stats: dict[str, pd.DataFrame], cfg: DictConfig) -> list[str
         _markdown(stats["families"].groupby("training", sort=False).head(top)),
         "",
     ]
-    return lines
 
 
 def combine_similarity(cfg: DictConfig) -> Path:
@@ -770,62 +743,37 @@ def combine_similarity(cfg: DictConfig) -> Path:
     joined = joined[
         [by_arm[arms[r]] == t for r, t in zip(joined["run"], joined["training"], strict=True)]
     ]
-    fig.rbp_scatter(
-        joined,
-        "max_identity",
-        "auroc",
-        runs,
-        labels,
-        colors,
-        figures,
-        "protein_identity_auroc",
-        "max identity to a training protein (%)",
-        "AUROC (mean of cell lines)",
-        0.5,
-    )
     joined = joined.assign(
         log_family_pos=np.log1p(joined["family_n_pos"]),
         log_family_neg=np.log1p(joined["family_n_neg"]),
     )
-    fig.rbp_scatter(
-        joined,
-        "log_family_pos",
-        "predicted_positive",
-        runs,
-        labels,
-        colors,
-        figures,
-        "training_positives_predicted_positive",
-        "log(1 + positive training pairs of similar proteins)",
-        "fraction predicted positive",
-        None,
+    similar_pairs = "log(1 + positive training pairs of similar proteins)"
+    auroc_label = "AUROC (mean of cell lines)"
+    identity_label = "max identity to a training protein (%)"
+    fraction_label = "positive share of similar proteins' training pairs"
+    # x, y, figure name, x label, y label and the horizontal reference line
+    scatters: tuple[tuple[str, str, str, str, str, float | None], ...] = (
+        ("max_identity", "auroc", "protein_identity_auroc", identity_label, auroc_label, 0.5),
+        (
+            "log_family_pos",
+            "predicted_positive",
+            "training_positives_predicted_positive",
+            similar_pairs,
+            "fraction predicted positive",
+            None,
+        ),
+        ("log_family_pos", "auroc", "training_positives_auroc", similar_pairs, auroc_label, 0.5),
+        (
+            "family_pos_fraction",
+            "mean_margin",
+            "training_ratio_margin",
+            fraction_label,
+            "mean margin",
+            None,
+        ),
     )
-    fig.rbp_scatter(
-        joined,
-        "log_family_pos",
-        "auroc",
-        runs,
-        labels,
-        colors,
-        figures,
-        "training_positives_auroc",
-        "log(1 + positive training pairs of similar proteins)",
-        "AUROC (mean of cell lines)",
-        0.5,
-    )
-    fig.rbp_scatter(
-        joined,
-        "family_pos_fraction",
-        "mean_margin",
-        runs,
-        labels,
-        colors,
-        figures,
-        "training_ratio_margin",
-        "positive share of similar proteins' training pairs",
-        "mean margin",
-        None,
-    )
+    for x, y, name, xlabel, ylabel, hline in scatters:
+        fig.rbp_scatter(joined, x, y, runs, labels, colors, figures, name, xlabel, ylabel, hline)
     if not joint.empty:
         fig.pooled_strata(
             joint,

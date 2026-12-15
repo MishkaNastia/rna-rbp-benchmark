@@ -422,14 +422,15 @@ def check_rebuild(rbp_dir: str | Path, report_dir: str | Path) -> list[Check]:
     named_like_a_set = bool(re.fullmatch(r"L\d+", rbp_dir.name)) or (
         report_dir.parent.parent.name == "reports"
     )
-    if not (default_names or where_written) and not named_like_a_set:
+    folders_ok = default_names or where_written
+    if not folders_ok and not named_like_a_set:
         log.warning(
             "not where the run wrote it (%s, %s): moved or copied?", saved_rbp_dir, saved_report
         )
     checks.add(
         f"folders fit L{length}, split {split} of config.yaml (default names, or where the run "
         "wrote them)",
-        default_names or where_written or not named_like_a_set,
+        folders_ok or not named_like_a_set,
         f"{rbp_dir.name}/ and {'/'.join(report_dir.parts[-3:])}/, written to {saved_rbp_dir} "
         f"and {saved_report}",
     )
@@ -550,12 +551,7 @@ def check_rebuild(rbp_dir: str | Path, report_dir: str | Path) -> list[Check]:
                 readable = False
                 names = f"not readable as Parquet: {type(err).__name__}: {str(err)[:100]}"
             readable = readable and names == OUTPUT_COLUMNS
-        if not readable:
-            if path.is_file():
-                checks.add(
-                    f"{rbp}: readable, with the 19 output columns in order", False, str(names)
-                )
-        else:
+        if readable:
             # every row group, read without the pandas metadata: the rows stored, not the footer
             got_all = parquet.read().to_pandas(ignore_metadata=True)
             n_rows = len(got_all)
@@ -579,6 +575,8 @@ def check_rebuild(rbp_dir: str | Path, report_dir: str | Path) -> list[Check]:
             keys = zip(got_all["cell_line"], got_all["RBP"], got_all["replicate"], got_all["split"])
             for i, key in enumerate(keys):
                 positions[key].append(i)
+        elif path.is_file():
+            checks.add(f"{rbp}: readable, with the 19 output columns in order", False, str(names))
         for row, source, meta in entries:
             label = f"{meta['cell_line']} {rbp} rep{meta['replicate']} {meta['split']}"
             key = (meta["cell_line"], rbp, meta["replicate"], meta["split"])

@@ -56,7 +56,23 @@ def _row_kind(flags: object) -> str:
         return "empty"
     if all(flags):
         return "positive"
-    return "negative" if not any(flags) else "mixed"
+    if not any(flags):
+        return "negative"
+    return "mixed"
+
+
+def _all_true(values: pa.Array | pa.ChunkedArray) -> bool:
+    """Whether a boolean Arrow array is true everywhere (an empty array counts as true)."""
+    return pc.all(values).as_py() is not False
+
+
+def _per_file(summary: pd.DataFrame, column: str) -> dict[tuple[str, str, int, str], int]:
+    """One count column of a per-file summary, keyed by (cell line, RBP, replicate, split)."""
+    keys = ["cell_line", "rbp", "replicate", "split"]
+    return {
+        (c, r, int(rep), s): int(n)
+        for c, r, rep, s, n in summary[[*keys, column]].itertuples(index=False)
+    }
 
 
 def check_input_rows(rows: pd.DataFrame) -> dict[str, bool]:
@@ -487,16 +503,10 @@ def check_processed_files(
         }
     length = 2 * window + 1
     keys = ["cell_line", "RBP", "replicate", "split"]
-    found = {key: n for key, n in sites.groupby(keys, sort=False).size().items()}
-    per_file = summary[["cell_line", "rbp", "replicate", "split", "final sites"]]
-    expected = {(c, r, int(rep), s): int(n) for c, r, rep, s, n in per_file.itertuples(index=False)}
+    found = sites.groupby(keys, sort=False).size().to_dict()
     positives = sites.groupby(keys, sort=False)["label"].sum()
-    expected_positives = {
-        (c, r, int(rep), s): int(n)
-        for c, r, rep, s, n in summary[
-            ["cell_line", "rbp", "replicate", "split", "positives"]
-        ].itertuples(index=False)
-    }
+    expected = _per_file(summary, "final sites")
+    expected_positives = _per_file(summary, "positives")
     return {
         "one summary row per input file, in order": summary["path"].tolist() == expected_paths,
         "all step checks passed in every file": bool(
@@ -634,43 +644,26 @@ def check_sequence_files(
         for batch in parquet.iter_batches(batch_size=batch_size):
             table = pa.Table.from_batches([batch])
             flags["nulls"] &= all(column.null_count == 0 for column in table.columns)
-            flags["rbp"] &= pc.all(pc.equal(table["RBP"], rbp)).as_py() is not False
+            flags["rbp"] &= _all_true(pc.equal(table["RBP"], rbp))
             meta = table.select([*keys, "label"]).to_pandas()
             rows_per_file.update(meta.groupby(keys).size().to_dict())
             positives_per_file.update(meta.groupby(keys)["label"].sum().to_dict())
             clip = table["clip_index"]
-            flags["length"] &= pc.all(pc.equal(table["length"], length)).as_py() is not False
-            flags["window"] &= pc.all(pc.equal(table["window"], window)).as_py() is not False
-            flags["seq"] &= (
-                pc.all(pc.equal(pc.utf8_length(table["seq"]), length)).as_py() is not False
-            )
-            flags["letters"] &= (
-                pc.all(pc.match_substring_regex(table["seq"], "^[ACGTN]+$")).as_py() is not False
-            )
-            flags["clip"] &= (
-                pc.all(pc.and_(pc.greater_equal(clip, 0), pc.less(clip, length))).as_py()
-                is not False
-            )
-            flags["label"] &= (
-                pc.all(
-                    pc.equal(table["label"], pc.cast(table["is_crosslinked"], pa.int64()))
-                ).as_py()
-                is not False
+            flags["length"] &= _all_true(pc.equal(table["length"], length))
+            flags["window"] &= _all_true(pc.equal(table["window"], window))
+            flags["seq"] &= _all_true(pc.equal(pc.utf8_length(table["seq"]), length))
+            flags["letters"] &= _all_true(pc.match_substring_regex(table["seq"], "^[ACGTN]+$"))
+            flags["clip"] &= _all_true(pc.and_(pc.greater_equal(clip, 0), pc.less(clip, length)))
+            flags["label"] &= _all_true(
+                pc.equal(table["label"], pc.cast(table["is_crosslinked"], pa.int64()))
             )
             expected_seq_ids = pc.binary_join_element_wise(table["site_id"], suffix, "")
-            flags["seq_id"] &= (
-                pc.all(pc.equal(table["seq_id"], expected_seq_ids)).as_py() is not False
-            )
+            flags["seq_id"] &= _all_true(pc.equal(table["seq_id"], expected_seq_ids))
             site_ids.append(table["site_id"])
 
     distinct = pc.count_distinct(pa.chunked_array(site_ids, pa.string())).as_py() if site_ids else 0
-    per_file = summary[["cell_line", "rbp", "replicate", "split", "final sites", "positives"]]
-    expected_rows = {
-        (c, r, int(rep), s): int(n) for c, r, rep, s, n, _ in per_file.itertuples(index=False)
-    }
-    expected_pos = {
-        (c, r, int(rep), s): int(p) for c, r, rep, s, _, p in per_file.itertuples(index=False)
-    }
+    expected_rows = _per_file(summary, "final sites")
+    expected_pos = _per_file(summary, "positives")
     return {
         "one file per RBP of the summary": sorted(files) == sorted(set(summary["rbp"])),
         "schema = final schema (no missing values allowed)": flags["schema"],

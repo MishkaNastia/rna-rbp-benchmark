@@ -1,17 +1,17 @@
 """Saved protein encoder states for CORAL inference.
 
-The states file (``paths.coral_protein_states``) was written by misaac's
-``scripts/misaac/coral/cache_protein_embeddings.py``: for each RBP the output of CORAL's
+The states file (``paths.coral_protein_states``) was written by a collaborator's
+``cache_protein_embeddings.py``: for each RBP the output of CORAL's
 fine-tuned ESM-2 encoder, not projected, with the token IDs it was computed from.
 
 Origin of the code below:
 
 - FASTA reading: CORAL's ``read_fasta`` (``coral/data.py:67``), reused.
-- Checks and tokenizer call: misaac's ``predict_window_attention_profiles.py`` (lines 194-219),
+- Checks and tokenizer call: the collaborator's ``predict_window_attention_profiles.py`` (lines 194-219),
   where they are inline in ``main``.
 - Sequence hash check and the function itself: ours.
 - ``save_protein_states``: ``main`` of the ``cache_finetuned_protein_embeddings.py`` that
-  misaac added to his CORAL copy (not in upstream), writing the same file layout. Ours: the
+  the collaborator added to his CORAL copy (not in upstream), writing the same file layout. Ours: the
   values come from ``cfg``, the model from :func:`src.coral_pipeline.loading.load_model`, and
   an existing output file is never overwritten.
 """

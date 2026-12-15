@@ -1,6 +1,6 @@
 # Frozen RNA-FM CORAL variant (src/coral_pipeline/rna_fm.py, train_rna_fm.py): training and
 # validation on one fold of CORAL's own dataset (python scripts/train_coral_rna_fm.py).
-# Defaults are those of misaac's run (scripts/misaac/coral/rna_fm_overlay, docs/CORAL.md).
+# Defaults are those of the collaborator's run (scripts/originals/coral/rna_fm_overlay, docs/CORAL.md).
 defaults:
   - paths: default
   - data: default   # not used by this task; paths/default.yaml refers to it
@@ -10,7 +10,7 @@ defaults:
 model:
   repo: ${paths.models.coral.repo}               # original CORAL clone: cross-attention, pooler
   rna_fm: multimolecule/rnafm                    # frozen RNA encoder, read from paths.hf_cache_dir
-  rna_fm_revision: 7d6e73ad3b48e042b378f9a788a56ccb4d573a27  # Hugging Face commit, as misaac's run
+  rna_fm_revision: 7d6e73ad3b48e042b378f9a788a56ccb4d573a27  # Hugging Face commit, as the collaborator's run
   protein_encoder: facebook/esm2_t30_150M_UR50D  # encoder the saved protein states must come from
   protein_hidden_size: 640                       # size of the saved protein states
   hidden_size: 768                               # CORAL's cross-attention size
@@ -32,7 +32,7 @@ train:
   seed: 42
 
 # python scripts/evaluate_coral_rna_fm.py: validation pairs scored with one checkpoint.
-# The default is misaac's selected epoch.
+# The default is the collaborator's selected epoch.
 evaluate:
   checkpoint: ${paths.coral_rna_fm_reference_dir}/${fold.split}/fold_${fold.number}/epoch-4.pt
 

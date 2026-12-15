@@ -1,4 +1,4 @@
-"""RNA-FM CORAL variant against misaac's original modules.
+"""RNA-FM CORAL variant against the collaborator's original modules.
 
 The originals are not part of this repository (a colleague's code, not ours to publish). Where
 they are not on the machine, this whole module is skipped; the port they verify is described in
@@ -8,7 +8,7 @@ Most tests run the original and ours on the same inputs and compare the results.
 tests need only PyTorch (skipped where it is not installed). The tests of the model's head
 (ours, not in the original) use a small random model and need the CORAL clone (skipped
 without it). Those marked ``coral_rna_fm`` need the ``coral-rna-fm`` environment, RNA-FM, the
-fold's protein states and misaac's epoch-4 checkpoint: ``pytest -m coral_rna_fm``.
+fold's protein states and the collaborator's epoch-4 checkpoint: ``pytest -m coral_rna_fm``.
 """
 
 from __future__ import annotations
@@ -31,17 +31,19 @@ os.environ.setdefault("HF_HOME", CFG.paths.hf_cache_dir)  # read when transforme
 
 from src.coral_pipeline import rna_fm
 
-ORIGINALS = Path(__file__).resolve().parents[1] / "scripts/misaac/coral/rna_fm_overlay/src/coral"
+ORIGINALS = Path(__file__).resolve().parents[1] / "scripts/originals/coral/rna_fm_overlay/src/coral"
 # The originals are a colleague's code: kept on this machine, never in the repository, so these
 # parity tests are skipped wherever they are absent (see docs/REPRODUCIBILITY.md).
 if not ORIGINALS.is_dir():
-    pytest.skip("misaac's original modules are not on this machine", allow_module_level=True)
+    pytest.skip(
+        "the collaborator's original modules are not on this machine", allow_module_level=True
+    )
 
-# misaac's files import each other relatively: give them a package of their own.
-sys.modules["misaac_coral"] = types.ModuleType("misaac_coral")
-sys.modules["misaac_coral"].__path__ = [str(ORIGINALS)]
-long_rna = importlib.import_module("misaac_coral.long_rna")
-rna_fm_data = importlib.import_module("misaac_coral.rna_fm_data")
+# the collaborator's files import each other relatively: give them a package of their own.
+sys.modules["original_coral"] = types.ModuleType("original_coral")
+sys.modules["original_coral"].__path__ = [str(ORIGINALS)]
+long_rna = importlib.import_module("original_coral.long_rna")
+rna_fm_data = importlib.import_module("original_coral.rna_fm_data")
 
 
 @pytest.mark.parametrize(
@@ -247,8 +249,8 @@ def tiny_batch() -> tuple[dict, torch.Tensor, torch.Tensor]:
 
 
 def test_forward_equals_the_original_on_a_small_model(tiny_model: rna_fm.RNAFMCoral) -> None:
-    sys.modules["misaac_coral.model"] = importlib.import_module("coral.model")
-    original = importlib.import_module("misaac_coral.rna_fm_model").build_rna_fm_coral(
+    sys.modules["original_coral.model"] = importlib.import_module("coral.model")
+    original = importlib.import_module("original_coral.rna_fm_model").build_rna_fm_coral(
         TinyRNAEncoder(),
         protein_encoder_checkpoint="",
         protein_hidden_size=PROTEIN_HIDDEN,
@@ -316,7 +318,7 @@ def test_protein_states_that_do_not_fit_are_refused(tiny_model: rna_fm.RNAFMCora
             tiny_model.head(states, rna_batch["attention_mask"], bad_mask, bad_states)
 
 
-# ---- real RNA-FM, the fold's protein states and misaac's checkpoint --------------------------
+# ---- real RNA-FM, the fold's protein states and the collaborator's checkpoint --------------------------
 
 N_PAIRS = 6
 
@@ -326,7 +328,7 @@ def cfg():
     from src.coral_pipeline.loading import add_coral_repo
 
     add_coral_repo(CFG.model.repo)
-    sys.modules["misaac_coral.model"] = importlib.import_module("coral.model")
+    sys.modules["original_coral.model"] = importlib.import_module("coral.model")
     # The first RNA-FM load of a process draws other random numbers than later ones (in the
     # library, for the original too): load once, so that both models are built alike.
     rna_fm.load_rna_fm(CFG.model.rna_fm, CFG.model.hidden_size, CFG.model.rna_fm_revision)
@@ -365,9 +367,9 @@ def build_ours(cfg):
 
 def build_theirs(cfg):
     torch.manual_seed(cfg.train.seed)
-    source = importlib.import_module("misaac_coral.rna_fm_hf").load_huggingface_rna_fm()
-    encoder = importlib.import_module("misaac_coral.rna_fm").FrozenRNAFMEncoder(source)
-    return importlib.import_module("misaac_coral.rna_fm_model").build_rna_fm_coral(
+    source = importlib.import_module("original_coral.rna_fm_hf").load_huggingface_rna_fm()
+    encoder = importlib.import_module("original_coral.rna_fm").FrozenRNAFMEncoder(source)
+    return importlib.import_module("original_coral.rna_fm_model").build_rna_fm_coral(
         encoder, protein_encoder_checkpoint=cfg.model.protein_encoder, load_protein_encoder=False
     )
 
@@ -396,7 +398,7 @@ def margins_theirs(model, batch):
 
 @pytest.mark.coral_rna_fm
 def test_model_equals_the_original(cfg, pairs, states) -> None:
-    """Same initial weights, same scores with misaac's checkpoint, same training steps."""
+    """Same initial weights, same scores with the collaborator's checkpoint, same training steps."""
     from src.coral_pipeline.train_rna_fm import load_trainable_state
 
     ours, theirs = build_ours(cfg), build_theirs(cfg)
@@ -415,7 +417,7 @@ def test_model_equals_the_original(cfg, pairs, states) -> None:
     assert torch.equal(batch_ours["rna_batch"]["input_ids"], batch_theirs["rna_batch"]["input_ids"])
     assert batch_ours["chunk_to_pair"].bincount().max() > 1  # an RNA longer than one window
 
-    # misaac's selected checkpoint in both
+    # the collaborator's selected checkpoint in both
     checkpoint = torch.load(cfg.evaluate.checkpoint, map_location="cpu", weights_only=True)
     load_trainable_state(ours, cfg.evaluate.checkpoint)
     theirs.load_state_dict(checkpoint["trainable_state_dict"], strict=False)

@@ -107,6 +107,18 @@ def _save(fig: Figure, out: Path, name: str) -> list[Path]:
     return paths
 
 
+def _xerr(rows: pd.DataFrame, x: np.ndarray) -> list[np.ndarray]:
+    """Error-bar lengths from the ``low`` and ``high`` columns (zero where either is missing)."""
+    low = rows["low"].to_numpy(float) if "low" in rows else np.full(len(x), np.nan)
+    high = rows["high"].to_numpy(float) if "high" in rows else np.full(len(x), np.nan)
+    return [np.nan_to_num(x - low), np.nan_to_num(high - x)]
+
+
+def _offsets(n: int, spread: float) -> np.ndarray:
+    """``n`` positions spread symmetrically around 0 (all 0 for a single series)."""
+    return np.linspace(-spread, spread, n) if n > 1 else np.zeros(1)
+
+
 def run_colors(runs: Sequence[str], reference: Sequence[str]) -> dict[str, str]:
     """Fixed colours: the compared runs take slots 1-3 in order, reference runs are gray."""
     colors, slot = {}, 0
@@ -714,7 +726,7 @@ def pooled_strata(
     rows = [(f, s) for f, s in zip(keys["feature"], keys["stratum"], strict=True)]
     height = 0.9 + 0.22 * len(rows)
     fig, ax = _subplots(figsize=(5.6, height))
-    offsets = np.linspace(-0.3, 0.3, max(len(runs), 1)) if len(runs) > 1 else np.zeros(1)
+    offsets = _offsets(len(runs), 0.3)
     position = {key: len(rows) - 1 - i for i, key in enumerate(rows)}
     for k, run in enumerate(runs):
         mine = part[part["run"] == run]
@@ -776,7 +788,7 @@ def continuous_forest(
     fig, axes = _subplots(
         1, len(panels), figsize=(2.6 * len(panels) + 1.6, 0.6 + 0.28 * len(features)), squeeze=False
     )
-    offsets = np.linspace(-0.25, 0.25, max(len(runs), 1)) if len(runs) > 1 else np.zeros(1)
+    offsets = _offsets(len(runs), 0.25)
     for p, stat in enumerate(panels):
         ax = axes[0][p]
         mine = part[part["statistic"] == stat]
@@ -784,12 +796,10 @@ def continuous_forest(
             rows = mine[mine["run"] == run].set_index("feature").reindex(features)
             y = np.arange(len(features))[::-1] + offsets[k]
             x = rows["mean"].to_numpy(float)
-            low = rows["low"].to_numpy(float) if "low" in rows else np.full(len(x), np.nan)
-            high = rows["high"].to_numpy(float) if "high" in rows else np.full(len(x), np.nan)
             ax.errorbar(
                 x,
                 y,
-                xerr=[np.nan_to_num(x - low), np.nan_to_num(high - x)],
+                xerr=_xerr(rows, x),
                 fmt="o",
                 ms=3,
                 lw=1,
@@ -858,9 +868,7 @@ def rbp_scatter(
     return _save(fig, out, name)
 
 
-# ---------------------------------------------------------------------------------------------
-# P5 (pairs_combine)
-# ---------------------------------------------------------------------------------------------
+# The figures below belong to P5 (:mod:`src.failure_analysis.pairs_combine`).
 
 
 @_styled
@@ -948,17 +956,7 @@ def category_bars(
     ax = axes[1]
     excess = get["excess"]
     x = excess["mean"].to_numpy(float)
-    low = excess["low"].to_numpy(float) if "low" in excess else np.full(len(x), np.nan)
-    high = excess["high"].to_numpy(float) if "high" in excess else np.full(len(x), np.nan)
-    ax.errorbar(
-        x,
-        y,
-        xerr=[np.nan_to_num(x - low), np.nan_to_num(high - x)],
-        fmt="o",
-        ms=3,
-        lw=1,
-        color=SERIES[0],
-    )
+    ax.errorbar(x, y, xerr=_xerr(excess, x), fmt="o", ms=3, lw=1, color=SERIES[0])
     ax.axvline(0, color=AXIS, lw=0.8, zorder=0)
     ax.set_yticks(y, [])
     ax.set_xlabel("observed - expected")
@@ -990,7 +988,7 @@ def binned_lines(
     cols = min(4, len(variables))
     rows = int(np.ceil(len(variables) / cols))
     fig, axes = _subplots(rows, cols, figsize=(2.3 * cols, 2.0 * rows + 0.4), squeeze=False)
-    offsets = np.linspace(-0.15, 0.15, len(runs)) if len(runs) > 1 else np.zeros(1)
+    offsets = _offsets(len(runs), 0.15)
     for k, variable in enumerate(variables):
         ax = axes[k // cols][k % cols]
         part = pooled[pooled["binned"] == variable]
@@ -1053,7 +1051,7 @@ def effect_forest(
         else:
             palette = [SEQUENTIAL(v) for v in np.linspace(0.25, 1.0, len(levels))]
         varies = part.groupby("term")["interaction"].any().reindex(terms).fillna(False)
-        offsets = np.linspace(-0.3, 0.3, len(levels)) if len(levels) > 1 else np.zeros(1)
+        offsets = _offsets(len(levels), 0.3)
         position = dict(zip(terms, np.arange(len(terms))[::-1], strict=True))
         for j, level in enumerate(levels):
             mine = [t for t in terms if varies[t] or j == 0]

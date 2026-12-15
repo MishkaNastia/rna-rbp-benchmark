@@ -1,4 +1,4 @@
-"""Step 1: draw the RBPs and check their splits (``results/probing/selection.yaml``).
+"""Step 1: draw the RBPs and check their splits (``conf/probing/selection.yaml``).
 
 Candidates are the RBPs with a dataset folder of the configured cell line,
 ``<clip_dir>/<protocol>_<cell_line>/<RBP>/``. An RBP is eligible when, for every split, both
@@ -39,6 +39,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import yaml
 
+from src.probing.leakage import nearest_distance
 from src.probing.sites import SELECTION_METHOD, draw_rbps
 
 SELECTION_CONFIG_FILE = Path(__file__).resolve().parents[2] / "conf" / "probing" / "selection.yaml"
@@ -84,16 +85,7 @@ class Selection:
 
 
 def load_selection_config(path: str | Path = SELECTION_CONFIG_FILE) -> dict[str, Any]:
-    """Read step 1's settings.
-
-    Parameters
-    ----------
-    path : str or Path, default ``results/probing/selection.yaml``
-
-    Returns
-    -------
-    dict
-    """
+    """Read step 1's settings (``conf/probing/selection.yaml`` by default)."""
     with open(path, encoding="utf-8") as handle:
         return yaml.safe_load(handle)
 
@@ -154,15 +146,12 @@ def count_windows(windows: pd.DataFrame) -> dict[str, int]:
 
 def split_ok(row: Mapping[str, Any], min_positives: int, min_negatives: int) -> bool:
     """Whether a split meets the criterion in both sources (missing counts fail)."""
-    for source in ("rbpkit", "window"):
-        if not row[f"{source}_file_exists"]:
-            return False
-        if not (
-            row[f"{source}_positives"] >= min_positives
-            and row[f"{source}_negatives"] >= min_negatives
-        ):
-            return False
-    return True
+    return all(
+        row[f"{source}_file_exists"]
+        and row[f"{source}_positives"] >= min_positives
+        and row[f"{source}_negatives"] >= min_negatives
+        for source in ("rbpkit", "window")
+    )
 
 
 def eligible_rbps(counts: pd.DataFrame, splits: Sequence[str]) -> list[str]:
@@ -256,18 +245,7 @@ def nearby_sites(first: pd.DataFrame, second: pd.DataFrame, length: int) -> dict
         site of ``first``; ``shared_sequence`` and ``shared_sequence_positives``: windows of
         ``second`` that overlap a window of ``first``.
     """
-    distance = np.full(len(second), np.iinfo(np.int64).max, dtype=np.int64)
-    keys = ["chrom_col", "strand_col"]
-    reference = {key: frame["start_col"].to_numpy() for key, frame in first.groupby(keys)}
-    for key, rows in second.groupby(keys).indices.items():
-        sites = reference.get(key)
-        if sites is None:
-            continue
-        sites = np.sort(sites)
-        query = second["start_col"].to_numpy()[rows]
-        right = np.searchsorted(sites, query).clip(0, len(sites) - 1)
-        left = (right - 1).clip(0, len(sites) - 1)
-        distance[rows] = np.minimum(np.abs(sites[right] - query), np.abs(sites[left] - query))
+    distance = nearest_distance(first, second)
     positive = second["label"].to_numpy() == 1
     same, near = distance == 0, distance < length
     return {

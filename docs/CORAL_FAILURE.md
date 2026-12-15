@@ -220,7 +220,7 @@ eCLIP GFF (raw crosslink sites, per RBP × cell line × replicate)
 
 ### 2.2 Key files, with the lines that matter
 
-CORAL code root: `/storage/research/dbmr_luisierlab/temp/misaac/code/CS-433-RNA-LM/coral/`
+CORAL code root: `/storage/research/dbmr_luisierlab/temp/the collaborator/code/CS-433-RNA-LM/coral/`
 
 | File | Lines | Role |
 |---|---|---|
@@ -246,7 +246,7 @@ Job scripts (all under `jobs/`): `coral_eclip_attention_profiles.sbatch` (array 
 0.5, 1000 bootstrap replicates), `coral_eclip_attention_localization.sbatch`,
 `cache_all_rbp_finetuned_esm2.sbatch`.
 
-Environment: `/storage/research/dbmr_luisierlab/temp/misaac/code/CS-433-RNA-LM/.conda/envs/coral`
+Environment: `/storage/research/dbmr_luisierlab/temp/the collaborator/code/CS-433-RNA-LM/.conda/envs/coral`
 (Python 3.10, torch 2.6.0, transformers 4.57.3, peft 0.18.0, tokenizers 0.22.1; **no** `flash_attn`).
 
 ### 2.3 Inference configuration as actually run
@@ -357,7 +357,7 @@ use. LoRA config: `r = 16`, `α = 8` (scale 0.5), dropout 0; 44 target modules, 
 - **Missing** adapter keys raise a warning (`peft_model.py:589`, "Found missing adapter keys").
 
 **[M]** I grepped all 98 inference logs
-(`/storage/research/dbmr_luisierlab/temp/misaac/logs/coral-attn-24632321_{0..97}.err`): **no missing-key
+(`/storage/research/dbmr_luisierlab/temp/the collaborator/logs/coral-attn-24632321_{0..97}.err`): **no missing-key
 warning appears**. Combined with §4.2 (non-trivial LayerNorm γ) and §1.2 (predictions reproduce),
 the 28 trained LayerNorms are in fact loaded.
 
@@ -389,14 +389,14 @@ the merged `state_dict` against a stored reference would catch any future silent
 **[M]** Verification chain:
 
 1. The cache input FASTA
-   (`/storage/research/dbmr_luisierlab/temp/misaac/results/protein_embedding/data/rbp_proteins_esm2_input.fasta`)
+   (`/storage/research/dbmr_luisierlab/temp/the collaborator/results/protein_embedding/data/rbp_proteins_esm2_input.fasta`)
    is **byte-identical** (`cmp` exit 0) to the FASTA the inference job used
    (`/storage/research/dbmr_luisierlab/projects/rna_benchmark/protein_embedding_esm2raw/data/rbp_proteins_esm2_input.fasta`).
 2. The inference script re-tokenises that FASTA and asserts the cached token IDs match **[C]**.
 3. **E5:** PTBP1 windows scored with the cached states vs a fresh forward pass through the merged
    protein tower: **max |Δlogit| = 1.9 × 10⁻⁶**.
 4. An earlier project smoke test
-   (`/storage/research/dbmr_luisierlab/temp/misaac/results/coral_cache_smoke/AGGF1_HepG2_rep1_test/`)
+   (`/storage/research/dbmr_luisierlab/temp/the collaborator/results/coral_cache_smoke/AGGF1_HepG2_rep1_test/`)
    reported a cached-vs-normal max probability difference of ~2 × 10⁻⁷ **[R]**.
 
 The embeddings are *not* vanilla ESM-2 — the LoRA adaptation is included. **Hypothesis ruled out.**
@@ -571,7 +571,7 @@ itself (§12 and §14 do), but it shapes what any model — CORAL or a replaceme
 
 ### 7.1 How negatives are generated
 
-**[C]** rbpkit (`/storage/research/dbmr_luisierlab/temp/misaac/code/rbpkit/src/rbpkit/`), with the
+**[C]** rbpkit (`/storage/research/dbmr_luisierlab/temp/the collaborator/code/rbpkit/src/rbpkit/`), with the
 parameters recorded in `docs/DATA.md` (`seed 42`, `split_by gene`, `splits 80/10/10`,
 `max_pos 150000`, `positive_selection random`, `min_score null`, `match_per_gene true`,
 `match_per_gene_region true`, `match_center_base true`, `match_region_position 10`,
@@ -832,7 +832,7 @@ degree, and whether RNAInter entries are full transcripts or isolated fragments.
 Exactly what would be required (**[P]**, not run):
 
 ```bash
-cd /storage/research/dbmr_luisierlab/temp/misaac/code/CS-433-RNA-LM/coral
+cd /storage/research/dbmr_luisierlab/temp/the collaborator/code/CS-433-RNA-LM/coral
 bash scripts/download_data.sh          # resolves concept DOI 10.5281/zenodo.19730809 → v3
                                         # writes data/datasets/<split>/fold_<seed>/{train,val}.csv
 md5sum data/datasets.tar.gz             # expect d1761be0571da37992f59d5ac1c5ed97 (before extraction)
@@ -1446,7 +1446,7 @@ missing information**. No number in this report is estimated, extrapolated or im
 
 All diagnostics ran as short SLURM jobs that printed to stdout and wrote nothing to disk. Python was
 invoked with `-I -B` (isolated, no bytecode) from
-`/storage/research/dbmr_luisierlab/temp/misaac/code/CS-433-RNA-LM/.conda/envs/coral/bin/python`.
+`/storage/research/dbmr_luisierlab/temp/the collaborator/code/CS-433-RNA-LM/.conda/envs/coral/bin/python`.
 I verified afterwards with `find … -newermt` that no `.pyc` or other file was created in the
 environment or in either read-only tree.
 
@@ -1500,7 +1500,7 @@ Data sources read (never written):
 - protein states `…/CORAL/protein_embedding/coral_finetuned_esm2_states.pt(.json)`
 - genome `/storage/research/dbmr_luisierlab/group/genomics/annotation/hg38/GENCODE/GRCh38.p14.genome.fa(.fai)`
 - raw crosslinks `/storage/research/dbmr_luisierlab/group/genomics/CLIP_for_raphaelle/hg38/eCLIP/{HepG2,K652}/*.unique.single_end.xl.sum.gff`
-- CORAL code, checkpoint and logs under `/storage/research/dbmr_luisierlab/temp/misaac/`
+- CORAL code, checkpoint and logs under `/storage/research/dbmr_luisierlab/temp/the collaborator/`
 
 ---
 

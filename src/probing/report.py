@@ -1,4 +1,4 @@
-"""Step 5 of the linear probing experiment: evaluation and statistics of the 150 probes.
+"""Step 5 of the linear probing experiment: evaluation and statistics of the probes.
 
 Reads ``<results_dir>/<RBP>/<feature set>/{metrics.json, predictions.parquet}`` (step 4) and
 writes tables, figures and ``report.md`` to ``<summary_dir>``:
@@ -37,16 +37,15 @@ MODELS = {
     "hydra_rna": "HydraRNA",
 }
 BASELINE_NAMES = {"onehot": "one-hot", "kmer4": "4-mer"}
-# Categorical slots 1-4 of the dataviz reference palette (validated: adjacent CVD dE >= 11.8,
-# normal-vision dE >= 23.8; contrast below 3:1 for three, so every mark is also named).
-MODEL_COLORS = {
-    "dnabert2": "#257de0",
-    "rna_fm": "#f47230",
-    "rinalmo_mega": "#00b894",
-    "hydra_rna": "#f2a600",
-}
-BASELINE_COLOR = "#666666"
-TEXT, TEXT_2, GRID = "#191919", "#666666", "#e6e6e6"
+# The palette lives in src/analysis/style.py so that a model has the same colour in every
+# figure of the project; these names are kept for the plot functions below.
+from src.analysis.style import (
+    BASELINE_COLOR,
+    GRID,
+    MODEL_COLORS,
+    TEXT,
+    TEXT_2,
+)
 
 
 def label(feature_set: str) -> str:
@@ -61,9 +60,6 @@ def color(feature_set: str) -> str:
     """Colour of a feature set: its model's, grey for the baselines."""
     model = feature_set.rpartition("_")[0]
     return MODEL_COLORS.get(model, BASELINE_COLOR)
-
-
-# ---------------------------------------------------------------- reading
 
 
 def collect(
@@ -89,9 +85,9 @@ def collect(
     rows, predictions, missing = [], {}, []
     for rbp in rbps:
         for feature_set in feature_sets:
-            folders = [Path(d) / rbp / feature_set for d in dirs]
-            folder = next((f for f in folders if (f / "metrics.json").exists()), folders[0])
-            if not (folder / "metrics.json").exists():
+            folders = (Path(d) / rbp / feature_set for d in dirs)
+            folder = next((f for f in folders if (f / "metrics.json").exists()), None)
+            if folder is None:
                 missing.append((rbp, feature_set))
                 continue
             m = json.loads((folder / "metrics.json").read_text())
@@ -133,9 +129,6 @@ def sweep_counts(path: Path) -> dict[str, int]:
         "sweep_fits": len(sweep),
         "sweep_not_converged": int((~sweep["converged"].astype(bool)).sum()),
     }
-
-
-# ---------------------------------------------------------------- gene bootstrap
 
 
 def gene_counts(genes: np.ndarray, resamples: int, rng: np.random.Generator) -> np.ndarray:
@@ -252,9 +245,6 @@ def interval(values: np.ndarray, prefix: str, level: float = 0.95) -> dict[str, 
     return {f"{prefix}_low": float(low), f"{prefix}_high": float(high)}
 
 
-# ---------------------------------------------------------------- across RBPs
-
-
 def t_interval(values: Sequence[float], level: float = 0.95) -> dict[str, float]:
     """Mean, SD and t-interval of values over RBPs (df = n - 1)."""
     x = np.asarray(values, dtype=np.float64)
@@ -277,6 +267,134 @@ def holm(p_values: Sequence[float]) -> np.ndarray:
         running = max(running, min(1.0, (m - rank) * p[index]))
         adjusted[index] = running
     return adjusted
+
+
+def fisher_interval(rho: float, n: int, z: float = 1.96) -> dict[str, float]:
+    """Confidence interval of a Spearman correlation from Fisher's z transform.
+
+    The standard error of ``arctanh(rho)`` is ``sqrt(1.06 / (n - 3))`` for Spearman's rho
+    (Fieller's approximation), against ``sqrt(1 / (n - 3))`` for Pearson's r.
+
+    Parameters
+    ----------
+    rho : float
+        The observed Spearman correlation.
+    n : int
+        The number of pairs it was computed from.
+    z : float, default 1.96
+        The normal quantile of the interval, 1.96 for 95 %.
+
+    Returns
+    -------
+    dict
+        ``ci_low`` and ``ci_high``, back-transformed with ``tanh``, hence within -1 and 1.
+    """
+    half_width = z * float(np.sqrt(1.06 / (n - 3)))
+    return {
+        "ci_low": float(np.tanh(np.arctanh(rho) - half_width)),
+        "ci_high": float(np.tanh(np.arctanh(rho) + half_width)),
+    }
+
+
+def rank_residuals(frame: pd.DataFrame, controls: Sequence[str]) -> pd.DataFrame:
+    """Rank every numeric column and remove what the control columns explain.
+
+    Each numeric column of ``frame`` is replaced by its ranks and regressed by least squares
+    on an intercept and the ranks of ``controls``; the residuals are returned. A Pearson
+    correlation between two of them is a partial Spearman correlation given the controls
+    (:func:`partial_spearman`).
+
+    Parameters
+    ----------
+    frame : pandas.DataFrame
+        One row per unit (here per RBP). Non-numeric columns are dropped.
+    controls : sequence of str
+        Numeric columns of ``frame`` to remove from all of them.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The residual ranks, with the rows and the numeric columns of ``frame``. The control
+        columns are kept too; their residuals are 0 up to rounding.
+    """
+    ranks = frame.select_dtypes("number").rank()
+    design = np.column_stack([np.ones(len(ranks)), ranks[list(controls)].to_numpy()])
+    coefficients = np.linalg.lstsq(design, ranks.to_numpy(), rcond=None)[0]
+    return ranks - design @ coefficients
+
+
+def partial_spearman(
+    x_residuals: Sequence[float], y_residuals: Sequence[float], n_controls: int
+) -> dict[str, float]:
+    """Partial Spearman correlation of two residual-rank columns, with its t-test.
+
+    Parameters
+    ----------
+    x_residuals, y_residuals : sequence of float
+        Two columns of :func:`rank_residuals`, from the same frame.
+    n_controls : int
+        How many control columns were removed; the test has ``n - 2 - n_controls`` degrees of
+        freedom.
+
+    Returns
+    -------
+    dict
+        ``rho`` (the correlation of the residuals), ``p`` (two-sided t-test) and ``df``.
+    """
+    x = np.asarray(x_residuals, dtype=np.float64)
+    y = np.asarray(y_residuals, dtype=np.float64)
+    df = len(x) - 2 - n_controls
+    rho = float(np.corrcoef(x, y)[0, 1])
+    t = rho * np.sqrt(df / (1 - rho**2))
+    return {"rho": rho, "p": float(2 * stats.t.sf(abs(t), df)), "df": df}
+
+
+def variance_decomposition(
+    values: pd.DataFrame, row_name: str = "rbp", column_name: str = "feature_set"
+) -> pd.DataFrame:
+    """Split the variance of a complete two-way table between its rows, columns and residual.
+
+    An additive two-way decomposition without replication: the sum of squares of the row
+    means, of the column means and of what is left (the interaction, which cannot be told
+    apart from noise with one value per cell).
+
+    Parameters
+    ----------
+    values : pandas.DataFrame
+        One value per cell, rows by columns, with no missing value (here the 63 RBPs by the
+        10 feature sets).
+    row_name, column_name : str
+        Names of the two factors in the returned ``source`` column.
+
+    Returns
+    -------
+    pandas.DataFrame
+        One row per source (the two factors, the residual and the total) with ``df``,
+        ``sum_sq``, ``share`` of the total sum of squares and ``mean_sq``.
+
+    Raises
+    ------
+    ValueError
+        If ``values`` has a missing value.
+    """
+    if values.isna().to_numpy().any():
+        raise ValueError("variance_decomposition needs a table without missing values")
+    table = values.to_numpy(dtype=np.float64)
+    n_rows, n_columns = table.shape
+    grand = table.mean()
+    total = float(((table - grand) ** 2).sum())
+    rows = float(n_columns * ((table.mean(axis=1) - grand) ** 2).sum())
+    columns = float(n_rows * ((table.mean(axis=0) - grand) ** 2).sum())
+    sources = [
+        (row_name, n_rows - 1, rows),
+        (column_name, n_columns - 1, columns),
+        ("residual", (n_rows - 1) * (n_columns - 1), total - rows - columns),
+        ("total", n_rows * n_columns - 1, total),
+    ]
+    out = pd.DataFrame(sources, columns=["source", "df", "sum_sq"])
+    out["share"] = out["sum_sq"] / total
+    out["mean_sq"] = out["sum_sq"] / out["df"]
+    return out
 
 
 def contrast_list(feature_sets: Sequence[str]) -> list[dict[str, str]]:
@@ -346,14 +464,14 @@ def contrasts(
             row["t_p"] = row["wilcoxon_p"] = float("nan")
         row["rbps_a_better"] = int((d > 0).sum())
         row["rbps_b_better"] = int((d < 0).sum())
-        excludes = {"a": 0, "b": 0}
+        favours_a = favours_b = 0
         for rbp in both.index:
             diff = draws[rbp][a]["full"] - draws[rbp][b]["full"]
             ci = interval(diff, "ci", level)
             if ci["ci_low"] > 0:
-                excludes["a"] += 1
+                favours_a += 1
             elif ci["ci_high"] < 0:
-                excludes["b"] += 1
+                favours_b += 1
             by_rbp.append(
                 {
                     "family": c["family"],
@@ -364,8 +482,8 @@ def contrasts(
                     **ci,
                 }
             )
-        row["rbps_ci_favours_a"] = excludes["a"]
-        row["rbps_ci_favours_b"] = excludes["b"]
+        row["rbps_ci_favours_a"] = favours_a
+        row["rbps_ci_favours_b"] = favours_b
         summary.append(row)
     summary = pd.DataFrame(summary)
     if len(summary):
@@ -373,9 +491,6 @@ def contrasts(
         for rows in summary.groupby("family").groups.values():
             summary.loc[rows, "holm_p"] = holm(summary.loc[rows, "t_p"])
     return summary, pd.DataFrame(by_rbp)
-
-
-# ---------------------------------------------------------------- figures
 
 
 def _style(ax, xlabel: str) -> None:
@@ -560,21 +675,24 @@ def plot_forest(
 
 
 def plot_leakage(per_rbp: pd.DataFrame, leak: pd.DataFrame, path: Path) -> None:
-    """Change in test AUROC when the shared-sequence windows are removed."""
-    table = leak.assign(a=leak["feature_set"], a_label=leak["feature_set"].map(label))
-    dots = per_rbp.assign(a=per_rbp["feature_set"], difference=per_rbp["clean_change"])
+    """Change in test AUROC when the shared-sequence windows are removed.
+
+    ``leak`` is :func:`summarise`'s leakage table (``feature_set``, ``label``, ``mean`` and its
+    t-interval), one row per feature set; the dots are the RBPs' ``clean_change``.
+    """
     import matplotlib.pyplot as plt
 
-    rows = table.reset_index(drop=True).iloc[::-1]
+    rows = leak.reset_index(drop=True).iloc[::-1]
     fig, ax = plt.subplots(figsize=(7.2, 0.4 * len(rows) + 1.3))
     rng = np.random.default_rng(0)
     for y, (_, r) in enumerate(rows.iterrows()):
-        d = dots.loc[dots["a"] == r["a"], "difference"]
+        feature_set = r["feature_set"]
+        d = per_rbp.loc[per_rbp["feature_set"] == feature_set, "clean_change"]
         ax.scatter(
             d,
             y + rng.uniform(-0.12, 0.12, len(d)),
             s=14,
-            color=color(r["a"]),
+            color=color(feature_set),
             alpha=0.45,
             linewidths=0,
             zorder=2,
@@ -591,13 +709,13 @@ def plot_leakage(per_rbp: pd.DataFrame, leak: pd.DataFrame, path: Path) -> None:
             [r["mean"]],
             [y],
             s=50,
-            color=color(r["a"]),
+            color=color(feature_set),
             zorder=4,
             edgecolors="white",
             linewidths=1.5,
         )
     ax.axvline(0, color=TEXT_2, linewidth=0.9)
-    ax.set_yticks(range(len(rows)), list(rows["a_label"]), color=TEXT, fontsize=8.5)
+    ax.set_yticks(range(len(rows)), list(rows["label"]), color=TEXT, fontsize=8.5)
     _style(ax, "Test AUROC without shared-sequence windows − full test AUROC")
     ax.set_title(
         "Leakage sensitivity: windows overlapping a train window removed",
@@ -608,9 +726,6 @@ def plot_leakage(per_rbp: pd.DataFrame, leak: pd.DataFrame, path: Path) -> None:
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
-
-
-# ---------------------------------------------------------------- the report
 
 
 def summarise(
@@ -666,6 +781,9 @@ def summarise(
     check = per_rbp.merge(probes[["rbp", "feature_set", "test_auroc"]], on=first)
     if not np.allclose(check["auroc"], check["test_auroc"]):
         raise ValueError("test AUROC from predictions differs from metrics.json")
+    if subsets:
+        subset_of = {rbp: name for name, members in subsets.items() for rbp in members}
+        per_rbp["subset"] = per_rbp["rbp"].map(subset_of)
     per_rbp.to_csv(out / "auroc_per_rbp.csv", index=False)
 
     means = []
@@ -694,10 +812,15 @@ def summarise(
     for fs in feature_sets:
         part = per_rbp[per_rbp["feature_set"] == fs]
         if len(part):
-            row = {"feature_set": fs, "label": label(fs), **t_interval(part["clean_change"], level)}
-            row["mean_clean_auroc"] = float(part["auroc_clean"].mean())
-            row["rbps_lower_when_clean"] = int((part["clean_change"] < 0).sum())
-            leak.append(row)
+            leak.append(
+                {
+                    "feature_set": fs,
+                    "label": label(fs),
+                    **t_interval(part["clean_change"], level),
+                    "mean_clean_auroc": float(part["auroc_clean"].mean()),
+                    "rbps_lower_when_clean": int((part["clean_change"] < 0).sum()),
+                }
+            )
     leak = pd.DataFrame(leak)
     leak.to_csv(out / "leakage.csv", index=False)
     removed = per_rbp.drop_duplicates("rbp")[
@@ -778,9 +901,6 @@ def summarise(
     (out / "summary.json").write_text(json.dumps(info, indent=2) + "\n")
     by_subset = None
     if subsets:
-        subset_of = {rbp: name for name, members in subsets.items() for rbp in members}
-        per_rbp["subset"] = per_rbp["rbp"].map(subset_of)
-        per_rbp.to_csv(out / "auroc_per_rbp.csv", index=False)
         subset_means, subset_contrasts = [], []
         for name, members in subsets.items():
             part = per_rbp[per_rbp["rbp"].isin(members)]
@@ -948,16 +1068,17 @@ def write_markdown(
             f"{_fmt(r['t_high'], 4)} | {_fmt(r['mean_clean_auroc'])} | "
             f"{r['rbps_lower_when_clean']}/{r['n']} |"
         )
+    has_step1 = "step1_shared_sequence" in removed
     lines += [
         "",
         "| RBP | test windows | removed | removed positives | share |"
-        + (" step 1 count |" if "step1_shared_sequence" in removed else ""),
-        "|---|---|---|---|---|" + ("---|" if "step1_shared_sequence" in removed else ""),
+        + (" step 1 count |" if has_step1 else ""),
+        "|---|---|---|---|---|" + ("---|" if has_step1 else ""),
     ]
     for _, r in removed.iterrows():
         extra = (
             f" {int(r['step1_shared_sequence'])} |"
-            if "step1_shared_sequence" in removed and not pd.isna(r["step1_shared_sequence"])
+            if has_step1 and not pd.isna(r["step1_shared_sequence"])
             else ""
         )
         lines.append(

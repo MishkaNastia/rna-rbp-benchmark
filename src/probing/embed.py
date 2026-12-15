@@ -42,9 +42,6 @@ HASH_COLUMNS = ["site_id", "seq", "clip_index", "label"]
 VECTORS = ("target", "mean")
 
 
-# ---------------------------------------------------------------- config and site table
-
-
 def load_embed_config(cfg: Mapping[str, Any], path: str | Path = EMBED_CONFIG_FILE) -> dict:
     """Read step 2's settings and fill in the paths of the shared config.
 
@@ -53,10 +50,6 @@ def load_embed_config(cfg: Mapping[str, Any], path: str | Path = EMBED_CONFIG_FI
     cfg : dict
         :func:`src.probing.config.load_config`; its ``paths`` fill the ``{...}`` fields.
     path : str or Path, default ``conf/probing/embed.yaml``
-
-    Returns
-    -------
-    dict
     """
 
     def fill(value: Any) -> Any:
@@ -119,9 +112,6 @@ def to_alphabet(seqs: Sequence[str], alphabet: str) -> list[str]:
     raise ValueError(f"unknown alphabet {alphabet!r}")
 
 
-# ---------------------------------------------------------------- writing
-
-
 class EmbeddingStore:
     """``target.npy`` and ``mean.npy`` as float32 memmaps, with a resume point.
 
@@ -178,7 +168,7 @@ class EmbeddingStore:
 
     def commit(self, rows_done: int) -> None:
         """Flush the arrays, then record ``rows_done`` (written atomically)."""
-        for array in getattr(self, "arrays", {}).values():
+        for array in self.arrays.values():
             array.flush()
         temporary = self.progress.with_suffix(".tmp")
         temporary.write_text(json.dumps({"identity": self.identity, "rows_done": rows_done}))
@@ -187,15 +177,15 @@ class EmbeddingStore:
 
     def nonfinite(self, chunk: int = 65536) -> dict[str, int]:
         """Number of NaN or infinite values in each array."""
-        counts = {}
-        for name, array in self.arrays.items():
-            counts[name] = int(
+        return {
+            name: int(
                 sum(
                     np.count_nonzero(~np.isfinite(array[i : i + chunk]))
                     for i in range(0, len(array), chunk)
                 )
             )
-        return counts
+            for name, array in self.arrays.items()
+        }
 
 
 def embed_sites(
@@ -288,9 +278,6 @@ def embed_sites(
         "check_windows": checked,
         "check_max_abs_diff": diff,
     }
-
-
-# ---------------------------------------------------------------- encoders (PyTorch)
 
 
 def _file_sha256(path: Path) -> str | None:

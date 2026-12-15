@@ -68,6 +68,11 @@ class Design:
     raw: pd.DataFrame
 
 
+def _unscaled(term: str, kind: str) -> dict[str, Any]:
+    """A :class:`Design` scale row for a column that is used as it is (no mean or SD)."""
+    return {"term": term, "kind": kind, "mean": np.nan, "sd": np.nan}
+
+
 def build_design(
     frame: pd.DataFrame,
     continuous: list[str],
@@ -137,7 +142,7 @@ def build_design(
                 continue
             name = f"{column}={level}"
             columns[name] = (values == level).astype(float)
-            scale_rows.append({"term": name, "kind": "indicator", "mean": np.nan, "sd": np.nan})
+            scale_rows.append(_unscaled(name, "indicator"))
     if factor is not None:
         name, levels = factor
         values = data[name].astype(str).to_numpy()
@@ -150,20 +155,11 @@ def build_design(
         for level in levels[1:]:
             indicator = (values == level).astype(float)
             columns[f"{name}={level}"] = indicator
-            scale_rows.append(
-                {"term": f"{name}={level}", "kind": "indicator", "mean": np.nan, "sd": np.nan}
-            )
+            scale_rows.append(_unscaled(f"{name}={level}", "indicator"))
             for term in interactions:
                 for part in partners[term]:
                     columns[f"{part}:{name}={level}"] = columns[part] * indicator
-                    scale_rows.append(
-                        {
-                            "term": f"{part}:{name}={level}",
-                            "kind": "interaction",
-                            "mean": np.nan,
-                            "sd": np.nan,
-                        }
-                    )
+                    scale_rows.append(_unscaled(f"{part}:{name}={level}", "interaction"))
     X = pd.DataFrame(columns)
     raw_columns = [c for c in [*continuous, *categorical] if c in data]
     if factor is not None:
@@ -182,9 +178,7 @@ def build_design(
 
 def collinearity(X: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     """Variance inflation factor of each column and its most correlated partner."""
-    sub = X[columns]
-    corr = np.corrcoef(sub.to_numpy(), rowvar=False)
-    corr = np.atleast_2d(corr)
+    corr = np.atleast_2d(np.corrcoef(X[columns].to_numpy(), rowvar=False))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
@@ -321,10 +315,9 @@ def coefficient_table(
     """Estimate, SE, interval, odds ratio and Wald p of each coefficient (intercept first)."""
     se = np.sqrt(np.diag(covariance))
     z = stats.norm.ppf(0.5 + confidence / 2)
-    terms = ["intercept", *names]
-    table = pd.DataFrame(
+    return pd.DataFrame(
         {
-            "term": terms,
+            "term": ["intercept", *names],
             "estimate": beta,
             "se": se,
             "low": beta - z * se,
@@ -333,7 +326,6 @@ def coefficient_table(
             "p": m.wald_p(beta, se),
         }
     )
-    return table
 
 
 def combined_effects(
@@ -356,11 +348,10 @@ def combined_effects(
         for level in levels:
             vector = np.zeros(len(beta))
             vector[index[term]] = 1
+            # without an interaction the term has the same effect at every level
             interaction = f"{term}:{factor}={level}"
             if interaction in index:
                 vector[index[interaction]] = 1
-            elif level != levels[0]:
-                pass  # no interaction with this term: the same effect at every level
             estimate = float(vector @ beta)
             se = float(np.sqrt(max(vector @ covariance @ vector, 0)))
             rows.append(
@@ -378,16 +369,14 @@ def combined_effects(
     return pd.DataFrame(rows)
 
 
-def _binary_rows(
-    X: np.ndarray, y: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def _binary_rows(X: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """A fractional outcome as two weighted binary rows (only where it is fractional)."""
     whole = (y == 0) | (y == 1)
     frac = ~whole
     rows = np.r_[np.flatnonzero(whole), np.flatnonzero(frac), np.flatnonzero(frac)]
     labels = np.r_[y[whole], np.ones(frac.sum()), np.zeros(frac.sum())]
     weights = np.r_[np.ones(whole.sum()), y[frac], 1 - y[frac]]
-    return X[rows], labels.astype(int), weights, rows
+    return X[rows], labels.astype(int), weights
 
 
 def _log_loss(y: np.ndarray, p: np.ndarray) -> float:
@@ -407,7 +396,7 @@ def l2_logistic(X: np.ndarray, y: np.ndarray, c: float) -> Any:
     """L2-penalised logistic regression (scikit-learn, lbfgs) on a fractional outcome."""
     from sklearn.linear_model import LogisticRegression
 
-    Xb, yb, wb, _ = _binary_rows(X, y)
+    Xb, yb, wb = _binary_rows(X, y)
     model = LogisticRegression(C=c, max_iter=500, tol=1e-6)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -458,10 +447,9 @@ def choose_penalty(
     X: np.ndarray, y: np.ndarray, groups: np.ndarray, grid: list[float], folds: int, seed: int
 ) -> tuple[float, pd.DataFrame]:
     """The ``C`` of ``grid`` with the lowest out-of-fold log loss (folds grouped by ``groups``)."""
-    rows = []
-    for c in grid:
-        rows.append({"C": float(c)} | grouped_cv(X, y, groups, float(c), folds, seed))
-    table = pd.DataFrame(rows)
+    table = pd.DataFrame(
+        [{"C": float(c)} | grouped_cv(X, y, groups, float(c), folds, seed) for c in grid]
+    )
     best = float(table.loc[table["log_loss"].idxmin(), "C"])
     return best, table
 
@@ -490,7 +478,7 @@ def shallow_tree(
     data = pd.get_dummies(raw, dtype=float)
     names = list(data.columns)
     X = data.to_numpy(float)
-    Xb, yb, wb, _ = _binary_rows(X, y)
+    Xb, yb, wb = _binary_rows(X, y)
     leaf = max(int(min_leaf * len(y)), 1)
     tree = DecisionTreeClassifier(max_depth=depth, min_samples_leaf=leaf, random_state=seed)
     tree.fit(Xb, yb, sample_weight=wb)
@@ -515,7 +503,7 @@ def shallow_tree(
         predicted = np.zeros(len(y))
         splitter = GroupKFold(n_splits=k, shuffle=True, random_state=seed)
         for train, test in splitter.split(X, y, codes):
-            Xt, yt, wt, _ = _binary_rows(X[train], y[train])
+            Xt, yt, wt = _binary_rows(X[train], y[train])
             model = DecisionTreeClassifier(
                 max_depth=depth, min_samples_leaf=leaf, random_state=seed
             )

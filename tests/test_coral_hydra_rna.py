@@ -31,7 +31,7 @@ MODEL = {
     "architecture": "HydraAttRNA12",
     "hidden_size": RNA_HIDDEN,
     "max_positions": 10242,
-    # The cache always keeps HydraRNA's <s>/</s>, as misaac's RNA-FM path does; whether
+    # The cache always keeps HydraRNA's <s>/</s>, as the collaborator's RNA-FM path does; whether
     # training reads them is a separate setting that needs no new cache.
     "keep_special_tokens": True,
 }
@@ -78,7 +78,7 @@ def write_store(directory, rnas: dict[str, str], model: dict | None = None):
 
 
 def fake_pairs(rnas: dict[str, str]) -> tuple[list[dict], dict]:
-    """Pairs over the given RNAs, with protein states in misaac's format."""
+    """Pairs over the given RNAs, with protein states in the collaborator's format."""
     proteins = {"P1": "MKV", "P2": "MKVLAAGG"}
     states = {
         name: {
@@ -364,8 +364,8 @@ def test_the_encoder_refuses_states_that_do_not_fit(coral_repo) -> None:
         encoder(torch.randn(2, 5, RNA_HIDDEN + 1), mask)
 
 
-# --- misaac's protocol -------------------------------------------------------------------------
-# The variant is only a fair comparison if it trains the way misaac's RNA-FM run did, so the
+# --- the collaborator's protocol -------------------------------------------------------------------------
+# The variant is only a fair comparison if it trains the way the collaborator's RNA-FM run did, so the
 # settings we share with him are checked against the arguments his own run saved. The windowing
 # keys (window_length, window_stride) are deliberately absent here: full-length is the change.
 
@@ -383,8 +383,8 @@ SHARED_SETTINGS = {
 }
 
 
-def test_the_protocol_matches_misaacs_rna_fm_run() -> None:
-    """Every setting shared with misaac's run has his value in our config."""
+def test_the_protocol_matches_the_collaborators_rna_fm_run() -> None:
+    """Every setting shared with the collaborator's run has his value in our config."""
     if not MISAAC_ARGUMENTS.exists():
         pytest.skip(f"{MISAAC_ARGUMENTS} is not here")
     saved = dict(
@@ -396,7 +396,7 @@ def test_the_protocol_matches_misaacs_rna_fm_run() -> None:
         for key, (section, field, cast) in SHARED_SETTINGS.items()
         if cast(saved[key]) != cast(cfg[section][field])
     }
-    assert not differences, f"settings that differ from misaac's run: {differences}"
+    assert not differences, f"settings that differ from the collaborator's run: {differences}"
 
 
 def test_the_windowing_settings_are_gone() -> None:
@@ -527,7 +527,7 @@ def test_a_whole_training_run(coral_repo: None, tmp_path: Path) -> None:
         RESUME_NAME,
     ]
     saved = torch.load(checkpoints / "epoch-2.pt", map_location="cpu", weights_only=False)
-    assert set(saved) == {"trainable_state_dict", "arguments"}  # misaac's format
+    assert set(saved) == {"trainable_state_dict", "arguments"}  # the collaborator's format
     assert evaluate_hydra_rna(cfg).keys() == {"loss", "accuracy", "f1", "mcc"}
 
 

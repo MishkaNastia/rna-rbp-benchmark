@@ -52,7 +52,8 @@ from src.failure_analysis.baseline import (
     gene_weights,
     weights_fingerprint,
 )
-from src.failure_analysis.features_combine import _ci, _markdown, bootstrap_p
+from src.failure_analysis.baseline_combine import _add_q
+from src.failure_analysis.features_combine import _ci, _ci_column, _markdown, bootstrap_p
 from src.failure_analysis.pairs import (
     AGREEMENT_REPLICATED,
     CATEGORIES,
@@ -95,11 +96,6 @@ STAGE8_NULL = {
 CONTRASTS = (("all_wrong", "all_right"), ("rna_native_only", "dnabert2_only"))
 
 
-# ---------------------------------------------------------------------------------------------
-# Loading
-# ---------------------------------------------------------------------------------------------
-
-
 def load_results(cfg: DictConfig, sample_columns: list[str] | None = None) -> dict[str, Any]:
     """Every RBP's P5 files, concatenated (stage-8 replicate rows re-indexed).
 
@@ -124,53 +120,32 @@ def load_results(cfg: DictConfig, sample_columns: list[str] | None = None) -> di
             f"{len(stale)} RBPs were computed with other settings, code, inputs or gene weights "
             f"(e.g. {', '.join(stale[:5])}): rerun the rbps step"
         )
-    parts: dict[str, list[Any]] = {
-        k: []
-        for k in (
-            "stage8",
-            "replicates",
-            "category_features",
-            "univariate",
-            "binned",
-            "sample",
-            "sample_features",
-            "summaries",
-        )
-    }
+    frames: dict[str, list[pd.DataFrame]] = {}
+    replicates: list[np.ndarray] = []
+    summaries: list[dict[str, Any]] = []
     offset = 0
     for rbp in names:
         folder = rbp_dir(cfg, rbp)
         s8 = pd.read_parquet(folder / "stage8.parquet")
         reps = np.load(folder / "stage8_replicates.npz")["values"]
-        s8.loc[s8["replicate"] >= 0, "replicate"] += offset
+        s8.loc[s8["replicate"] >= 0, "replicate"] += offset  # one replicate axis for all RBPs
         offset += len(reps)
-        parts["stage8"].append(s8)
-        parts["replicates"].append(reps)
-        for name in ("category_features", "univariate", "binned"):
-            parts[name].append(pd.read_parquet(folder / f"{name}.parquet"))
-        parts["sample"].append(pd.read_parquet(folder / "sample.parquet"))
+        frames.setdefault("stage8", []).append(s8)
+        replicates.append(reps)
+        for name in ("category_features", "univariate", "binned", "sample"):
+            frames.setdefault(name, []).append(pd.read_parquet(folder / f"{name}.parquet"))
         features = pd.read_parquet(folder / "sample_features.parquet")
         if sample_columns is not None:
-            keep = ["rbp", "cell_line", "pair", "training", "length"]
-            features = features[[c for c in features.columns if c in keep or c in sample_columns]]
-        parts["sample_features"].append(features)
-        done = json.loads((folder / "complete.json").read_text(encoding="utf-8"))
-        parts["summaries"] += done["experiments"]
-    return {
-        "stage8": pd.concat(parts["stage8"], ignore_index=True),
-        "replicates": np.concatenate(parts["replicates"]),
-        "category_features": pd.concat(parts["category_features"], ignore_index=True),
-        "univariate": pd.concat(parts["univariate"], ignore_index=True),
-        "binned": pd.concat(parts["binned"], ignore_index=True),
-        "sample": pd.concat(parts["sample"], ignore_index=True),
-        "sample_features": pd.concat(parts["sample_features"], ignore_index=True),
-        "summaries": pd.DataFrame(parts["summaries"]),
+            keep = {"rbp", "cell_line", "pair", "training", "length", *sample_columns}
+            features = features[[c for c in features.columns if c in keep]]
+        frames.setdefault("sample_features", []).append(features)
+        summaries += json.loads((folder / "complete.json").read_text(encoding="utf-8"))[
+            "experiments"
+        ]
+    return {name: pd.concat(parts, ignore_index=True) for name, parts in frames.items()} | {
+        "replicates": np.concatenate(replicates),
+        "summaries": pd.DataFrame(summaries),
     }
-
-
-# ---------------------------------------------------------------------------------------------
-# Summaries over RBPs
-# ---------------------------------------------------------------------------------------------
 
 
 def rbp_summary(
@@ -211,15 +186,6 @@ def rbp_summary(
     return pd.DataFrame(rows)
 
 
-def _add_q(table: pd.DataFrame, p: str, by: list[str], name: str = "q") -> pd.DataFrame:
-    table[name] = np.nan
-    if p not in table:
-        return table
-    for _, part in table.groupby(by, sort=False, dropna=False):
-        table.loc[part.index, name] = m.bh_qvalues(part[p].to_numpy(float))
-    return table
-
-
 def stage8_experiments(
     stage8: pd.DataFrame, replicates: np.ndarray, cfg: DictConfig
 ) -> pd.DataFrame:
@@ -250,11 +216,12 @@ def stage8_summary(experiments: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
     rows = []
     by = ["kind", "statistic", "run_a", "run_b", "category"]
     for statistic, part in experiments.groupby("statistic", sort=False):
-        summary = rbp_summary(part, by, "value", STAGE8_NULL.get(statistic), confidence, min_rbps)
+        null = STAGE8_NULL.get(statistic)
+        summary = rbp_summary(part, by, "value", null, confidence, min_rbps)
         if statistic in (*AGREEMENT_REPLICATED, "excess"):
             sig = part.assign(
-                above=(part["q"] < fdr) & (part["value"] > (STAGE8_NULL.get(statistic) or 0)),
-                below=(part["q"] < fdr) & (part["value"] < (STAGE8_NULL.get(statistic) or 0)),
+                above=(part["q"] < fdr) & (part["value"] > (null or 0)),
+                below=(part["q"] < fdr) & (part["value"] < (null or 0)),
             )
             counts = sig.groupby(by, sort=False, dropna=False)[["above", "below"]].sum()
             summary = summary.merge(
@@ -307,6 +274,20 @@ def univariate_summary(univariate: pd.DataFrame, cfg: DictConfig) -> pd.DataFram
     return _add_q(out, "wilcoxon_p", ["run", "statistic"])
 
 
+def _by_rbp(idx: np.ndarray, values: np.ndarray, n_rbps: int) -> np.ndarray:
+    """``[RBPs]`` vector of ``values`` at the RBP positions ``idx``, 0 for the RBPs without a row."""
+    out = np.zeros(n_rbps)
+    out[idx] = values
+    return out
+
+
+def _boot_ratio(counts: np.ndarray, numerator: np.ndarray, weight: np.ndarray) -> np.ndarray:
+    """Replicates of ``sum(numerator) / sum(weight)`` over RBPs resampled by ``counts``
+    (``[resamples, RBPs]``); NaN where a replicate holds no weight."""
+    total = counts @ weight
+    return (counts @ numerator) / np.where(total > 0, total, np.nan)
+
+
 def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Pooled concordance per bin, the encoders' paired differences and their heterogeneity.
 
@@ -337,9 +318,8 @@ def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, 
         ["run", "binned", "stratum", "order"], sort=False
     ):
         idx = part["rbp"].map(code).to_numpy()
-        weight = np.zeros(len(rbps))
-        right = np.zeros(len(rbps))
-        weight[idx], right[idx] = part["weight"].to_numpy(), part["right"].to_numpy()
+        weight = _by_rbp(idx, part["weight"].to_numpy(), len(rbps))
+        right = _by_rbp(idx, part["right"].to_numpy(), len(rbps))
         row = {
             "run": run,
             "binned": name,
@@ -350,7 +330,7 @@ def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, 
             "rbps": int((weight > 0).sum()),
         }
         if row["rbps"] >= min_rbps and weight.sum() > 0:
-            reps = (counts @ right) / np.where(counts @ weight > 0, counts @ weight, np.nan)
+            reps = _boot_ratio(counts, right, weight)
             low, high = np.nanpercentile(reps, tails)
             row |= {"concordance": float(right.sum() / weight.sum()), "low": low, "high": high}
         pooled_rows.append(row)
@@ -369,11 +349,14 @@ def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, 
                 for stratum, order in strata:
                     sub = wide.xs((stratum, order), level=("stratum", "order"))
                     idx = sub.index.map(code).to_numpy()
-                    w = np.zeros(len(rbps))
-                    d = np.zeros(len(rbps))
-                    w[idx] = sub[("weight", a)].to_numpy()
-                    d[idx] = sub[("right", a)].to_numpy() - sub[("right", b)].to_numpy()
-                    values[(stratum, order)] = (w, d)
+                    values[(stratum, order)] = (
+                        _by_rbp(idx, sub[("weight", a)].to_numpy(), len(rbps)),
+                        _by_rbp(
+                            idx,
+                            sub[("right", a)].to_numpy() - sub[("right", b)].to_numpy(),
+                            len(rbps),
+                        ),
+                    )
                 if not values:
                     continue
                 reference = max(values, key=lambda s: values[s][0].sum())
@@ -390,7 +373,7 @@ def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, 
                         "rbps": int((w > 0).sum()),
                     }
                     if row["rbps"] >= min_rbps and w.sum() > 0:
-                        reps = (counts @ d) / np.where(counts @ w > 0, counts @ w, np.nan)
+                        reps = _boot_ratio(counts, d, w)
                         low, high = np.nanpercentile(reps, tails)
                         row |= {
                             "difference": float(d.sum() / w.sum()),
@@ -403,9 +386,7 @@ def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, 
                             cw, cd = np.where(both, w, 0), np.where(both, d, 0)
                             rw, rd = np.where(both, w_ref, 0), np.where(both, d_ref, 0)
                             if cw.sum() > 0 and rw.sum() > 0:
-                                c_reps = (counts @ cd) / np.where(
-                                    counts @ cw > 0, counts @ cw, np.nan
-                                ) - (counts @ rd) / np.where(counts @ rw > 0, counts @ rw, np.nan)
+                                c_reps = _boot_ratio(counts, cd, cw) - _boot_ratio(counts, rd, rw)
                                 c_low, c_high = np.nanpercentile(c_reps, tails)
                                 row |= {
                                     "contrast": float(cd.sum() / cw.sum() - rd.sum() / rw.sum()),
@@ -418,11 +399,6 @@ def binned_pooled(binned: pd.DataFrame, cfg: DictConfig) -> tuple[pd.DataFrame, 
     if len(differences):
         differences = _add_q(differences, "contrast_p", ["run_a", "run_b"], "contrast_q")
     return pooled, differences
-
-
-# ---------------------------------------------------------------------------------------------
-# Protein level and model frames
-# ---------------------------------------------------------------------------------------------
 
 
 def protein_columns(cfg: DictConfig, sample_features: pd.DataFrame) -> pd.DataFrame:
@@ -554,11 +530,6 @@ def protein_level(cfg: DictConfig, frame: pd.DataFrame) -> pd.DataFrame:
                 )
     out = pd.DataFrame(rows)
     return _add_q(out, "p", ["run", "metric"])
-
-
-# ---------------------------------------------------------------------------------------------
-# Models (stage 10.2)
-# ---------------------------------------------------------------------------------------------
 
 
 def _cap_pairs(frame: pd.DataFrame, max_rows: int | None, seed: int) -> pd.DataFrame:
@@ -784,11 +755,6 @@ def fit_models(
     }
 
 
-# ---------------------------------------------------------------------------------------------
-# Report
-# ---------------------------------------------------------------------------------------------
-
-
 def forest_variables(cfg: DictConfig) -> list[str]:
     """Pair variables of the univariate figure: shared ones, the positive-minus-negative
     difference of site features and the negative-only features."""
@@ -806,15 +772,29 @@ def forest_variables(cfg: DictConfig) -> list[str]:
     return names
 
 
-def _label(cfg: DictConfig, run: str) -> str:
-    return str(cfg.baseline.figures.labels.get(run, run))
+def _effect_wide(effects: pd.DataFrame, fdr: float) -> pd.DataFrame:
+    """One row per term and one column per level of the factor: the effect with its interval and
+    ``*`` where its BH q is below ``fdr``, in the order the model's table lists them."""
+    wide = effects.assign(
+        text=[
+            _ci(e, lo, hi) + ("*" if q < fdr else "")
+            for e, lo, hi, q in zip(
+                effects["estimate"], effects["low"], effects["high"], effects["q"], strict=True
+            )
+        ]
+    ).pivot(index="term", columns="level", values="text")
+    wide = wide[list(dict.fromkeys(effects["level"]))]
+    return wide.reindex(list(dict.fromkeys(effects["term"]))).reset_index()
 
 
 def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
     """``report.md``: the tables a reader needs, everything else in the CSVs."""
     fdr = float(cfg.baseline.fdr)
     pct = f"{float(cfg.baseline.confidence) * 100:g} %"
-    lab = lambda r: _label(cfg, r)
+
+    def lab(run: str) -> str:
+        return str(cfg.baseline.figures.labels.get(run, run))
+
     s8 = results["stage8_summary"]
     lines = [
         "# P5: success and failure on matched pairs (stages 8 and 10)",
@@ -852,9 +832,7 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
     if len(corr):
         wide = corr.assign(
             pair=lambda d: d["run_a"].map(lab) + " vs " + d["run_b"].map(lab),
-            text=lambda d: [
-                _ci(a, b, c) for a, b, c in zip(d["mean"], d["low"], d["high"], strict=True)
-            ],
+            text=lambda d: _ci_column(d, "mean", "low", "high"),
         ).pivot(index="pair", columns="statistic", values="text")
         lines += [
             (
@@ -946,12 +924,7 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
                 .reindex(part[part["q"] < fdr]["mean"].abs().sort_values(ascending=False).index)
                 .head(top)
             )
-            shown = part.assign(
-                smd=[
-                    _ci(a, b, c)
-                    for a, b, c in zip(part["mean"], part["low"], part["high"], strict=True)
-                ]
-            )
+            shown = part.assign(smd=_ci_column(part, "mean", "low", "high"))
             lines += [f"**{contrast}**", "", _markdown(shown[["variable", "smd", "rbps", "q"]])]
     diffs = results["binned_differences"]
     if len(diffs) and "contrast_q" in diffs:
@@ -959,15 +932,8 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
         sig = diffs[diffs["contrast_q"] < fdr].copy()
         sig = sig.reindex(sig["contrast"].abs().sort_values(ascending=False).index).head(top)
         sig["runs"] = sig["run_a"].map(lab) + " - " + sig["run_b"].map(lab)
-        sig["difference (CI)"] = [
-            _ci(a, b, c) for a, b, c in zip(sig["difference"], sig["low"], sig["high"], strict=True)
-        ]
-        sig["vs reference bin"] = [
-            _ci(a, b, c)
-            for a, b, c in zip(
-                sig["contrast"], sig["contrast_low"], sig["contrast_high"], strict=True
-            )
-        ]
+        sig["difference (CI)"] = _ci_column(sig, "difference", "low", "high")
+        sig["vs reference bin"] = _ci_column(sig, "contrast", "contrast_low", "contrast_high")
         lines += [
             "### Where the encoders differ",
             "",
@@ -1066,16 +1032,6 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
     eff = mod["effects"]
     enc = eff[eff["model"] == "encoders (pooled)"]
     if len(enc):
-        wide = enc.assign(
-            text=[
-                _ci(e, lo, hi) + ("*" if q < fdr else "")
-                for e, lo, hi, q in zip(
-                    enc["estimate"], enc["low"], enc["high"], enc["q"], strict=True
-                )
-            ]
-        ).pivot(index="term", columns="level", values="text")
-        wide = wide[list(dict.fromkeys(enc["level"]))]
-        wide = wide.reindex(list(dict.fromkeys(enc["term"])))
         lines += [
             (
                 "Log-odds per SD at each encoder (main effect plus interaction; a term without an "
@@ -1084,17 +1040,14 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
                 "`model_coefficients.csv`."
             ),
             "",
-            _markdown(wide.reset_index()),
+            _markdown(_effect_wide(enc, fdr)),
         ]
     within = mod["coefficients"][mod["coefficients"]["model"].str.startswith("within experiment")]
     if len(within):
         within = within[within["term"] != "intercept"]
-        wide = within.assign(
-            text=[
-                _ci(e, lo, hi)
-                for e, lo, hi in zip(within["estimate"], within["low"], within["high"], strict=True)
-            ]
-        ).pivot(index="term", columns="model", values="text")
+        wide = within.assign(text=_ci_column(within, "estimate", "low", "high")).pivot(
+            index="term", columns="model", values="text"
+        )
         lines += ["### Within-experiment models", "", _markdown(wide.reset_index())]
     cv = mod["cv"]
     lines += [
@@ -1138,14 +1091,6 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
         ]
     lw = eff[eff["model"] == "window length (released)"]
     if len(lw):
-        wide = lw.assign(
-            text=[
-                _ci(e, lo, hi) + ("*" if q < fdr else "")
-                for e, lo, hi, q in zip(lw["estimate"], lw["low"], lw["high"], lw["q"], strict=True)
-            ]
-        ).pivot(index="term", columns="level", values="text")
-        wide = wide[list(dict.fromkeys(lw["level"]))]
-        wide = wide.reindex(list(dict.fromkeys(lw["term"])))
         lines += [
             "### Window length (released model)",
             "",
@@ -1154,7 +1099,7 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
                 f"main effect plus interaction), `*`: BH q < {fdr} over the model's effects."
             ),
             "",
-            _markdown(wide.reset_index()),
+            _markdown(_effect_wide(lw, fdr)),
         ]
     lines += [
         "## Reading these results",
@@ -1183,11 +1128,6 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
     path = out / "report.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
-
-
-# ---------------------------------------------------------------------------------------------
-# Entry
-# ---------------------------------------------------------------------------------------------
 
 
 def combine_pairs(cfg: DictConfig) -> Path:
@@ -1223,38 +1163,17 @@ def combine_pairs(cfg: DictConfig) -> Path:
     labels = dict(cfg.baseline.figures.labels)
     encoders = encoder_runs(cfg)
     s8 = stage8_runs(cfg)
-    encoder_frame = model_frame(
-        cfg,
-        loaded["sample"],
-        loaded["sample_features"],
-        proteins,
-        encoders,
-        {r: labels.get(r, r) for r in encoders},
-        "encoder",
-    )
-    reference_frames = {
-        r: model_frame(
-            cfg,
-            loaded["sample"],
-            loaded["sample_features"],
-            proteins,
-            [r],
-            {r: labels.get(r, r)},
-            "encoder",
+
+    def frame_of(runs: list[str], level_of: dict[str, str], factor: str) -> pd.DataFrame:
+        return model_frame(
+            cfg, loaded["sample"], loaded["sample_features"], proteins, runs, level_of, factor
         )
-        for r in s8["reference"]
-    }
+
+    encoder_frame = frame_of(encoders, {r: labels.get(r, r) for r in encoders}, "encoder")
+    reference_frames = {r: frame_of([r], {r: labels.get(r, r)}, "encoder") for r in s8["reference"]}
     length_runs = [str(r) for r in cfg.pairs.get("lengths") or []]
     length_frame = (
-        model_frame(
-            cfg,
-            loaded["sample"],
-            loaded["sample_features"],
-            proteins,
-            length_runs,
-            {r: str(feature_key(cfg, r)[1]) for r in length_runs},
-            "window",
-        )
+        frame_of(length_runs, {r: str(feature_key(cfg, r)[1]) for r in length_runs}, "window")
         if length_runs
         else None
     )

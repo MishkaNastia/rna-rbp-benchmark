@@ -13,7 +13,7 @@ Methodological points that are properties of the data rather than bugs are in
 `/proc/self/status` by `1e6`, treating a KiB as 1000 bytes. `peak_gb` in `summary.csv` and in
 the log lines is therefore 2.4 % below the true value. Nothing scientific depends on it.
 
-**`rms_signal` reports 0.0 where it should be NaN.** `baseline_combine.py:810` uses
+**`rms_signal` reports 0.0 where it should be NaN.** `baseline_combine.py:814` uses
 `max(0.0, float(np.nanmean(centred)))`, and Python's `max` returns its first argument when the
 second is NaN. A run and metric with no finite per-RBP value gets `rms_signal` 0.0 while its
 interval is NaN.
@@ -23,15 +23,38 @@ interval is NaN.
 follow `baseline.confidence`. The reported runs used 0.95, so the two agree there; with any
 other confidence they would not.
 
-**Reports hard-code "95 %".** `baseline_combine.py:1699` and `src/probing/report.py:932`
+**Reports hard-code "95 %".** `baseline_combine.py:1687` and `src/probing/report.py:932`
 ("within 201 nt") write literals where the value comes from the config. True for the reported
 runs, wrong if the config changes.
+
+**The heterogeneity analysis never produced its last stage's results.** `logs/09_master.log`
+under `<root>/results/heterogeneity/` is empty and neither `T12_partial_correlations.csv` nor
+`MASTER_TABLE_hypotheses.csv` exists, although the original `README.md` named the master table
+and a `REPORT.md` as the things to read first. The ranking of hypotheses and the
+confounder-adjusted partial correlations therefore do not exist as saved results, and no
+`REPORT.md` was ever written. `scripts/heterogeneity/hypotheses.py` would produce the two
+tables; it has not been run (`docs/HETEROGENEITY.md`).
+
+**`T8_confounding_survival.csv` picks the two levels it compares from the data it tests.**
+`src/heterogeneity/confounding.py` takes the best and the worst level of a variable inside each
+level of its confounder by `idxmax`/`idxmin` of the same per-RBP means it then tests, so the
+contrast is positive by construction and the permutation p-value is anti-conservative. The
+table still carries BH q-values computed from those p-values.
+`T8b_confounder_survival_prespecified.csv` repeats every contrast with the levels fixed in
+advance and supersedes it; `T8` is kept because it is what the run produced.
+
+**The two categorical rows of the heterogeneity master table record a constant sample size.**
+`src/heterogeneity/hypotheses.py` writes `n_experiments` 140 for the RBD-family and
+similarity-cluster hypotheses (`heterogeneity.hypotheses.categorical_n_experiments`), while
+every continuous row counts it from the RBP-level table. Whether 140 is the number of
+experiments behind those two tests was not established. The master table does not currently
+exist (see above), so nothing reported depends on it.
 
 ## Crashes on inputs that did not occur
 
 **`combine_pairs` crashes when an experiment has no within-cell pairs** (reproduced). The early
 return of `analyse_pairs_experiment` (`pairs.py:577-588`) writes a summary without
-`two_site_pairs` and `shared_mismatches`; `pandas` then fills NaN, and `pairs_combine.py:1298`
+`two_site_pairs` and `shared_mismatches`; `pandas` then fills NaN, and `pairs_combine.py:1217`
 calls `.items()` on it. If every experiment of an RBP is empty, `stage8.parquet` is written
 with no columns and loading raises `KeyError: 'replicate'`.
 
@@ -40,13 +63,13 @@ cell lines from every site of an RBP rather than from the population, so a cell 
 sites are all invalid in one run yields an `Experiment` with zero sites, and
 `metrics.weighted_auroc` raises a bare `IndexError`.
 
-**`write_report` raises `IndexError`** (`features_combine.py:514`) when none of the
+**`write_report` raises `IndexError`** (`features_combine.py:516`) when none of the
 `baseline.figures` runs is present in the strata table.
 
-**`class_changes` fails on all-NaN deltas** (`figures.py:586`): `nanmax(...) * 1.05 or 1`
+**`class_changes` fails on all-NaN deltas** (`figures.py:598`): `nanmax(...) * 1.05 or 1`
 guards an exact zero but not NaN, and `set_xlim(NaN)` then fails.
 
-**A uniform motif gives NaN everywhere** (`site_features.py:161-168`): a PWM whose columns are
+**A uniform motif gives NaN everywhere** (`site_features.py:173-180`): a PWM whose columns are
 all equal makes `high == low`, so the track is 0/0, and `motif_max`, the hit count and the
 distance all become NaN for that RBP.
 
@@ -74,7 +97,7 @@ later RBPs with the new hash although they ran the old code. `src/failure_analys
 fixes exactly this for P2 by hashing at import.
 
 **Stale outputs are not noticed.** The `rbps` step of `site_features` skips any existing parquet
-whatever the settings (`site_features.py:896`), and `features.provider_inputs` fingerprints only
+whatever the settings (`site_features.py:857`), and `features.provider_inputs` fingerprints only
 size and mtime, so changing `motif_threshold`, `kmer` or the composition settings without
 `overwrite=true` keeps the old files and nothing downstream notices.
 
@@ -100,6 +123,13 @@ silently wrong, and no finished run hit it.
 that looks complete. The context experiments guard against it by requiring the manifest's
 `encoding` summary; the writer is unchanged.
 
+- Two different GENCODE v44 files are in play. rbpkit labelled every site's region from
+  `gencode.v44.chr_patch_hapl_scaff.annotation.gtf` (via the region BEDs built from it), while
+  `conf/paths/default.yaml`'s `gencode_gtf`, which the failure analysis reads for its transcript
+  models, is the primary-assembly `gencode.v44.annotation.gtf.gz`. The two annotate patch and
+  scaffold contigs differently. Whether any site is affected was not established; nothing was
+  changed. See `docs/DATA.md`.
+
 ## Smaller
 
 - `report.weighted_auroc` returns a 0-d array when `bootstrap.resamples == 1`, against its
@@ -110,17 +140,24 @@ that looks complete. The context experiments guard against it by requiring the m
   (`src/probing/report.py:953-966`).
 - `src/probing/sites.py` has no `OSError` guard around `git`, unlike `selection.py`, so on a node
   without git the site table is built and then fails at the last step.
-- `exonic_share` (`pairs_combine.py:511`) is computed as one minus the intron share, so a missing
+- `exonic_share` (`pairs_combine.py:490`) is computed as one minus the intron share, so a missing
   region would count as exonic. Whether `region` can be missing was not established.
-- `comparison_table`'s docstring (`baseline_combine.py:432`) says only thresholded metrics go
+- `comparison_table`'s docstring (`baseline_combine.py:444`) says only thresholded metrics go
   untested in a collapsed run, but the code also gates `predicted_positive`, which
   `interval_table` does test. One of the two is unintended; which was not established.
-- `rbp_index` is not range-checked in `site_features.py:893`, so `-1` silently processes the last
+- `rbp_index` is not range-checked in `site_features.py:854`, so `-1` silently processes the last
   RBP, and `step=all` with an index runs the prepare step plus one RBP where every other stage
   refuses the combination.
-- The BLAST chunk fingerprint (`similarity.py:821`) drops every argument equal to the thread
+- The BLAST chunk fingerprint (`similarity.py:780`) drops every argument equal to the thread
   count, not only `-num_threads`, so a change to another argument with the same value would go
   unnoticed on resume.
 - `training.write_training` decides to skip from the CSV checksums alone, so adding an arm that
   shares an existing training set leaves `manifest.json`'s `sets.<name>.arms` stale. Nothing
   reads that field.
+- `similarity_sites.similarity_sites` picks `names[rbp_index]` before checking the range
+  (`similarity_sites.py:572-574`), so its own `IndexError` message is unreachable and `-1`
+  silently processes the last RBP, as in `site_features.py:854`.
+- The crosslink read-count quantiles of the heterogeneity analysis are capped at the open bin of
+  the histogram: `src/heterogeneity/metadata.py` reads a label like `"10+"` as 10, so
+  `score_q90` is 10 for any experiment whose 90th percentile falls in that bin. The docstring
+  says so; `score_frac_gt1`, which the hypotheses use, is unaffected.

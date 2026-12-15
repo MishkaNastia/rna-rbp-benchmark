@@ -23,6 +23,7 @@ from src.probing.config import CONFIG_FILE, load_config
 from src.probing.extension import extension_rbps, load_extension
 from src.probing.probe import PROBE_CONFIG_FILE, load_probe_config
 from src.probing.report import summarise
+from src.probing.selection import load_selection_config
 
 
 def main() -> None:
@@ -37,33 +38,31 @@ def main() -> None:
     cfg = load_config(args.config)
     pcfg = load_probe_config(cfg, args.probe_config)
     rbps = (REPO / pcfg["selected_rbps"]).read_text().split()
-    overlaps_file = REPO / "linear_probing" / "selection" / "split_overlaps.csv"
+    overlaps_file = REPO / load_selection_config()["output_dir"] / "split_overlaps.csv"
     overlaps = pd.read_csv(overlaps_file) if overlaps_file.exists() else None
     if args.all63:
         ext = load_extension(cfg)
         others = extension_rbps(ext)
-        info = summarise(
-            [pcfg["results_dir"], ext["paths"]["results_dir"]],
-            ext["paths"]["summary_dir"],
-            sorted(rbps + others),
-            pcfg["feature_sets"],
-            pcfg["bootstrap"],
-            overlaps,
-            subsets={"first 15": rbps, "other 48": others},
-            title="Linear probing of frozen encoders on HepG2 eCLIP: all 63 RBPs",
-        )
+        results_dir = [pcfg["results_dir"], ext["paths"]["results_dir"]]
         summary_dir = ext["paths"]["summary_dir"]
+        subsets = {"first 15": rbps, "other 48": others}
+        rbps = sorted(rbps + others)
+        title = "Linear probing of frozen encoders on HepG2 eCLIP: all 63 RBPs"
     else:
-        info = summarise(
-            pcfg["results_dir"],
-            pcfg["summary_dir"],
-            rbps,
-            pcfg["feature_sets"],
-            pcfg["bootstrap"],
-            overlaps,
-            title="Linear probing of frozen encoders on HepG2 eCLIP: the 15 selected RBPs",
-        )
+        results_dir = pcfg["results_dir"]
         summary_dir = pcfg["summary_dir"]
+        subsets = None
+        title = "Linear probing of frozen encoders on HepG2 eCLIP: the 15 selected RBPs"
+    info = summarise(
+        results_dir,
+        summary_dir,
+        rbps,
+        pcfg["feature_sets"],
+        pcfg["bootstrap"],
+        overlaps,
+        subsets=subsets,
+        title=title,
+    )
     print(
         f"{info['probes_finished']} of {info['probes_expected']} probes summarised "
         f"({info['probes_converged']} converged); missing: {info['missing'] or 'none'}; "

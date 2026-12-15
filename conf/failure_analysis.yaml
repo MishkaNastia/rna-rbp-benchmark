@@ -70,7 +70,7 @@ unify:
       probability: interaction_probability
       margin: null
       prediction: prediction
-      # misaac's runs read his copy of the weights (their metadata.json); combine checks that its
+      # the collaborator's runs read their copy of the weights (their metadata.json); combine checks that its
       # SHA-256 equals our copy's.
       reference_checkpoint: ${paths.models.coral.checkpoint}
     frozen_dnabert2:

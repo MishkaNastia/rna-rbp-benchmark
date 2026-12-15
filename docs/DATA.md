@@ -5,17 +5,28 @@ verified on the data; the rest comes from the rbpkit `rep*_report.json` files.
 
 ## Provenance
 
-- Produced by rbpkit 0.1.0 (`git_commit` not recorded), 2026-11-28, from
-  `/storage/research/dbmr_luisierlab/temp/misaac/results/rbpkit_hg38_eclip_usable_rigorous_no_gc/`.
-- Code: `python -m rbpkit.prepare` in `/storage/research/dbmr_luisierlab/temp/misaac/code/rbpkit`
-  (not a git repo; job `temp/misaac/jobs/rbpkit_prepare_usable_array.sbatch`). Positives:
-  `src/rbpkit/RBP.py` `_process_gene`; negatives and output rows: `src/rbpkit/kit.py`.
-- Reference: GRCh38.p14 (`.../annotation/hg38/GENCODE/GRCh38.p14.genome.fa`), GENCODE v44
-  annotation, region BEDs from `.../temp/mjopiti/rbpkit/GENECODE_ANNOTATIONS_BED`.
+- Produced by rbpkit 0.1.0 on 2026-11-28, with `python -m rbpkit.prepare`, one RBP per SLURM
+  array task. All 299 reports record `git_commit: null`, because the copy that ran was not a git
+  checkout; its `src/` is **byte-identical** to public commit
+  `e93aef9b087de534f46739480b4eae177e50834f` of `AI-for-RNA-Biology/rbpkit` (established by
+  diffing the two trees, not recorded by the run). Positives: `src/rbpkit/RBP.py` `_process_gene`;
+  negatives and output rows: `src/rbpkit/kit.py`. Only step 1 (`prepare`) of rbpkit was used.
+- Reference: GRCh38.p14 (`GRCh38.p14.genome.fa`) and **`gencode.v44.chr_patch_hapl_scaff.annotation.gtf`**
+  — the patches/haplotypes/scaffolds flavour of GENCODE v44, not the primary-assembly file that
+  `conf/paths/default.yaml` uses for our own transcript models. Region BEDs (CDS 965,218;
+  5'UTR 188,154; 3'UTR 225,921; intron 1,512,055 intervals) were built from that same GTF on
+  2026-06-30 by a `GENECODE_feature_extractor.py` that is no longer on disk.
 - Raw inputs: crosslink-count GFFs in `.../group/genomics/CLIP_for_raphaelle/hg38/`.
-  eCLIP = ENCODE (`<RBP>_<rep>_<ENCSR>_..._.xl.sum.gff`; the K562 folder is spelled `K652`).
-  iCLIP = CLIPZ-style `group_<id>_..._sum_G_hg38...gff`, one file per RBP, often several
-  experiments merged.
+  eCLIP = ENCODE (`<RBP>_<rep>_<ENCSR>_<ENCFF>_<ENCFF>.unique.single_end.xl.sum.gff`; both
+  replicates of an RBP share the ENCSR, so the accessions are recoverable from the file names;
+  the K562 folder is spelled `K652`). iCLIP = CLIPZ-style
+  `group_<id>_..._sum_G_hg38...gff`, one file per RBP, often several experiments merged.
+- **The hg38 coordinates are lift-overs, not native alignments.** The GFFs were produced from
+  hg19 files with CrossMap and the chain `hg19ToHg38.over.chain` (`liftOver_script.sh` next to
+  them, 2026-01-08); a `*.unmap` sidecar beside each GFF records the sites that failed to lift.
+  Neither the CrossMap version nor the unmapped counts are recorded anywhere.
+- The ENCODE release, download date and file checksums are **not recorded anywhere**; the
+  ENCSR/ENCFF accessions in the file names are the only link back to the portal.
 - All 299 reports use identical parameters (see below).
 
 ## Layout
@@ -64,8 +75,8 @@ its negatives, with identical gene-level columns. Genes whose sites were all dro
 two empty rows (AUH rep1 val: 385 of 1,316 genes; iCLIP FUS: 36 of 1,139).
 
 Coordinate rules (*checked* on AUH, HNRNPU K562, FUS iCLIP; confirmed in the rbpkit code,
-`RBP.py` lines 3-12, 247-299 and `kit.py` 1812-1815; walk-through in
-`notebooks/train_file_exploration.ipynb`):
+`RBP.py` lines 3-12, 247-299 and `kit.py` 1812-1815; walk-through and proof in Part 2 of
+`notebooks/01_dataset.ipynb`, which runs `src.verify.genome.check_gene_sequences`):
 
 - `seq_col` = genome[`start`:`end`], reverse-complemented on −: 150/150 genes exact.
 - `pos_col = start_col − gene_start` on +, `gene_end − end_col` on −: all sites.

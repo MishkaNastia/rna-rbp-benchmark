@@ -37,6 +37,7 @@ import logging
 import os
 import shutil
 import warnings
+from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -131,9 +132,41 @@ COMPARED = (
 GROUPS = ("all", "HepG2", "K562")
 
 
-# ---------------------------------------------------------------------------------------------
-# Reading the per-RBP files
-# ---------------------------------------------------------------------------------------------
+def _add_q(table: pd.DataFrame, p: str, by: list[str], name: str = "q") -> pd.DataFrame:
+    """Add ``name``: the Benjamini-Hochberg q of column ``p`` within each ``by`` group.
+
+    Shared with :mod:`src.failure_analysis.pairs_combine`. The column is NaN where ``p`` is
+    missing from the table.
+    """
+    table[name] = np.nan
+    if p not in table:
+        return table
+    for _, part in table.groupby(by, sort=False, dropna=False):
+        table.loc[part.index, name] = m.bh_qvalues(part[p].to_numpy(float))
+    return table
+
+
+def _experiment_keys(run: str, experiments: pd.DataFrame) -> list[tuple[str, str, str]]:
+    """``(run, rbp, cell_line)`` of every experiment, to index a table by its run and experiment."""
+    return list(
+        zip([run] * len(experiments), experiments["rbp"], experiments["cell_line"], strict=True)
+    )
+
+
+def _spread(
+    replicates: np.ndarray, confidence: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Percentile intervals at ``confidence`` and at 90 %, and the bootstrap SE, over the last axis.
+
+    A metric defined in at most one replicate (e.g. the PPV of a run predicting no positives)
+    has no SE: NaN, so it is not tested.
+    """
+    low, high = m.percentile_interval(replicates, confidence)
+    low90, high90 = m.percentile_interval(replicates, 0.90)
+    with np.errstate(invalid="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        se = np.nanstd(replicates, axis=-1, ddof=1)
+    return low, high, low90, high90, se
 
 
 def load_results(cfg: DictConfig) -> dict[str, Any]:
@@ -216,11 +249,6 @@ def load_results(cfg: DictConfig) -> dict[str, Any]:
     return result
 
 
-# ---------------------------------------------------------------------------------------------
-# Intervals and tests per run and experiment
-# ---------------------------------------------------------------------------------------------
-
-
 def collapsed_runs(
     point: pd.DataFrame, experiments: pd.DataFrame, runs: list[str], cut: float
 ) -> np.ndarray:
@@ -232,10 +260,7 @@ def collapsed_runs(
     indexed = point.set_index(["run", "rbp", "cell_line"])["predicted_positive"]
     out = np.zeros((len(runs), len(experiments)), bool)
     for r, run in enumerate(runs):
-        keys = list(
-            zip([run] * len(experiments), experiments["rbp"], experiments["cell_line"], strict=True)
-        )
-        f = indexed.loc[keys].to_numpy(float)
+        f = indexed.loc[_experiment_keys(run, experiments)].to_numpy(float)
         out[r] = (f < cut) | (f > 1 - cut)
     return out
 
@@ -275,20 +300,12 @@ def interval_table(
         :data:`THRESHOLDED` metrics, where the run is collapsed. ``q``: Benjamini-Hochberg
         within the run and metric, over the experiments with a p.
     """
-    low, high = m.percentile_interval(replicates, confidence)
-    low90, high90 = m.percentile_interval(replicates, 0.90)
-    with np.errstate(invalid="ignore"), warnings.catch_warnings():
-        # a metric defined in at most one replicate (e.g. PPV of a run predicting no
-        # positives) has no SE: NaN, so it is not tested
-        warnings.simplefilter("ignore", RuntimeWarning)
-        se = np.nanstd(replicates, axis=-1, ddof=1)
+    low, high, low90, high90, se = _spread(replicates, confidence)
     undefined = np.isnan(replicates).mean(axis=-1)
     indexed = point.set_index(["run", "rbp", "cell_line"])
     rows = []
     for r, run in enumerate(runs):
-        keys = list(
-            zip([run] * len(experiments), experiments["rbp"], experiments["cell_line"], strict=True)
-        )
+        keys = _experiment_keys(run, experiments)
         for k, metric in enumerate(REPLICATED):
             estimate = indexed.loc[keys, metric].to_numpy(float)
             null = TESTED.get(metric, np.nan)
@@ -392,11 +409,6 @@ def flags(metrics: pd.DataFrame, intervals: pd.DataFrame, cfg: DictConfig) -> pd
     return out
 
 
-# ---------------------------------------------------------------------------------------------
-# Paired comparisons between runs
-# ---------------------------------------------------------------------------------------------
-
-
 def comparison_list(cfg: DictConfig, runs: list[str]) -> list[tuple[str, str, str]]:
     """``(family, run a, run b)`` of ``baseline.comparisons``; differences are a - b.
 
@@ -438,18 +450,11 @@ def comparison_table(
     for family, a, b in comparisons:
         ra, rb = runs.index(a), runs.index(b)
         either = collapsed[ra] | collapsed[rb]
-        ka = list(
-            zip([a] * len(experiments), experiments["rbp"], experiments["cell_line"], strict=True)
-        )
-        kb = [(b, rbp, cell) for _, rbp, cell in ka]
+        ka, kb = _experiment_keys(a, experiments), _experiment_keys(b, experiments)
         for metric in COMPARED:
             k = REPLICATED.index(metric)
             diff = replicates[ra, :, k, :].astype(np.float64) - replicates[rb, :, k, :]
-            low, high = m.percentile_interval(diff, confidence)
-            low90, high90 = m.percentile_interval(diff, 0.90)
-            with np.errstate(invalid="ignore"), warnings.catch_warnings():
-                warnings.simplefilter("ignore", RuntimeWarning)  # <= 1 defined replicate: NaN
-                se = np.nanstd(diff, axis=-1, ddof=1)
+            low, high, low90, high90, se = _spread(diff, confidence)
             delta = indexed.loc[ka, metric].to_numpy(float) - indexed.loc[kb, metric].to_numpy(
                 float
             )
@@ -548,26 +553,20 @@ def categories(comparisons: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
     def col(kind: str, metric: str) -> np.ndarray:
         return wide[(kind, metric)].to_numpy(float)
 
-    out["ranking_change"] = [
-        ranking_change(d, q, lo, hi, cfg)
-        for d, q, lo, hi in zip(
-            col("delta", "auroc"),
-            col("q", "auroc"),
-            col("low90", "auroc"),
-            col("high90", "auroc"),
-            strict=True,
-        )
-    ]
-    out["cell_ranking_change"] = [
-        ranking_change(d, q, lo, hi, cfg)
-        for d, q, lo, hi in zip(
-            col("delta", "concordance_cell"),
-            col("q", "concordance_cell"),
-            col("low90", "concordance_cell"),
-            col("high90", "concordance_cell"),
-            strict=True,
-        )
-    ]
+    def ranking(metric: str) -> list[str]:
+        return [
+            ranking_change(d, q, lo, hi, cfg)
+            for d, q, lo, hi in zip(
+                col("delta", metric),
+                col("q", metric),
+                col("low90", metric),
+                col("high90", metric),
+                strict=True,
+            )
+        ]
+
+    out["ranking_change"] = ranking("auroc")
+    out["cell_ranking_change"] = ranking("concordance_cell")
     d_f, q_f = col("delta", "predicted_positive"), col("q", "predicted_positive")
     out["location_change"] = np.select(
         [np.isnan(q_f), (q_f < fdr) & (d_f >= minimum), (q_f < fdr) & (d_f <= -minimum)],
@@ -609,11 +608,6 @@ def categories(comparisons: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
         out[f"delta_{metric}"] = col("delta", metric)
     out["idi"] = col("delta", "probability_gap")
     return out
-
-
-# ---------------------------------------------------------------------------------------------
-# Means over RBPs
-# ---------------------------------------------------------------------------------------------
 
 
 def _rbp_means(values: np.ndarray, rbp_codes: np.ndarray, n_rbps: int) -> np.ndarray:
@@ -707,6 +701,26 @@ def macro_rows(
     return rows
 
 
+def _macro_all(
+    estimate: np.ndarray,
+    replicates: np.ndarray,
+    experiments: pd.DataFrame,
+    confidence: float,
+    null: float | None,
+    fdr: float,
+    min_rbps: int,
+) -> dict[str, Any]:
+    """:func:`macro_rows` over every cell line at once (the ``all`` group); ``{}`` if it has none."""
+    rows = [
+        row
+        for row in macro_rows(
+            estimate, replicates, experiments, confidence, null, None, fdr, min_rbps
+        )
+        if row["group"] == "all"
+    ]
+    return rows[0] if rows else {}
+
+
 def summary_table(
     intervals: pd.DataFrame,
     comparisons: pd.DataFrame,
@@ -760,16 +774,6 @@ def summary_table(
                     | row
                 )
     return pd.DataFrame(rows)
-
-
-# ---------------------------------------------------------------------------------------------
-# Heterogeneity, replication, score variance
-# ---------------------------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------------------------
-# Heterogeneity, replication, score variance
-# ---------------------------------------------------------------------------------------------
 
 
 def heterogeneity_table(
@@ -847,6 +851,7 @@ def replication_table(intervals: pd.DataFrame, fdr: float) -> pd.DataFrame:
         if n < 3:
             continue
         above_h, above_k = (h > 0.5).mean(), (k > 0.5).mean()
+        sig_h, sig_k = both[("q", "HepG2")] < fdr, both[("q", "K562")] < fdr
         rho = stats.spearmanr(h, k)
         rows.append(
             {
@@ -859,22 +864,8 @@ def replication_table(intervals: pd.DataFrame, fdr: float) -> pd.DataFrame:
                 "sign_agree_expected": float(
                     n * (above_h * above_k + (1 - above_h) * (1 - above_k))
                 ),
-                "both_sig_below": int(
-                    (
-                        (both[("q", "HepG2")] < fdr)
-                        & (h < 0.5)
-                        & (both[("q", "K562")] < fdr)
-                        & (k < 0.5)
-                    ).sum()
-                ),
-                "both_sig_above": int(
-                    (
-                        (both[("q", "HepG2")] < fdr)
-                        & (h > 0.5)
-                        & (both[("q", "K562")] < fdr)
-                        & (k > 0.5)
-                    ).sum()
-                ),
+                "both_sig_below": int((sig_h & (h < 0.5) & sig_k & (k < 0.5)).sum()),
+                "both_sig_above": int((sig_h & (h > 0.5) & sig_k & (k > 0.5)).sum()),
             }
         )
     return pd.DataFrame(rows)
@@ -919,11 +910,6 @@ def score_variance(metrics: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# ---------------------------------------------------------------------------------------------
-# Pooled metrics, verification of the cells
-# ---------------------------------------------------------------------------------------------
-
-
 def stage1_scores(cfg: DictConfig) -> ds.Dataset:
     """The stage-1 scores as the per-RBP tasks read them: one file per RBP.
 
@@ -933,6 +919,28 @@ def stage1_scores(cfg: DictConfig) -> ds.Dataset:
     """
     files = [str(rbp_tables(cfg, rbp)["predictions"]) for rbp in baseline_rbps(cfg)]
     return ds.dataset(files, format="parquet")
+
+
+def _pooled_values(
+    rows_w: np.ndarray,
+    gene: np.ndarray,
+    margin: np.ndarray,
+    probability: np.ndarray,
+    prediction: np.ndarray,
+    label: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Every pooled metric of one run, one value per row of the ``[rows, genes]`` gene weights.
+
+    ``gene`` indexes the weights by site, so ``rows_w[:, gene]`` is the ``[rows, sites]`` weight
+    of each site in each resample.
+    """
+    w = np.asarray(rows_w, dtype=np.float64)[:, gene]
+    return {
+        "auroc": m.weighted_auroc(margin, label, w),
+        "auprc": m.weighted_average_precision(margin, label, w),
+        "brier": m.weighted_mean((probability - label) ** 2, w),
+        **m.class_rates(**m.confusion_counts(label, prediction, w)),
+    }
 
 
 def pooled_metrics(cfg: DictConfig, runs: list[str]) -> pd.DataFrame:
@@ -970,24 +978,15 @@ def pooled_metrics(cfg: DictConfig, runs: list[str]) -> pd.DataFrame:
         prediction = scores["prediction"].to_numpy().astype(np.int8)
         if float(b.threshold) != 0.0:  # as analyse_experiment: the configured margin cut
             prediction = (margin >= float(b.threshold)).astype(np.int8)
+        run_scores = (margin, probability, prediction, label)
+        point = {
+            k: float(v[0])
+            for k, v in _pooled_values(np.ones((1, len(universe))), gene, *run_scores).items()
+        }
         values: dict[str, list[np.ndarray]] = {}
-        point: dict[str, float] = {}
-        for rows_w, store in (
-            (np.ones((1, len(universe))), None),
-            *((weights[s : s + chunk], True) for s in range(0, resamples, chunk)),
-        ):
-            w = np.asarray(rows_w, dtype=np.float64)[:, gene]
-            result = {
-                "auroc": m.weighted_auroc(margin, label, w),
-                "auprc": m.weighted_average_precision(margin, label, w),
-                "brier": m.weighted_mean((probability - label) ** 2, w),
-                **m.class_rates(**m.confusion_counts(label, prediction, w)),
-            }
-            if store is None:
-                point = {k: float(v[0]) for k, v in result.items()}
-            else:
-                for k, v in result.items():
-                    values.setdefault(k, []).append(v)
+        for start in range(0, resamples, chunk):
+            for k, v in _pooled_values(weights[start : start + chunk], gene, *run_scores).items():
+                values.setdefault(k, []).append(v)
         for metric, est in point.items():
             reps = np.concatenate(values[metric])
             low, high = m.percentile_interval(reps, float(b.confidence))
@@ -1129,11 +1128,6 @@ def verification_table(
     return checks, pd.DataFrame(rows)
 
 
-# ---------------------------------------------------------------------------------------------
-# Class-specific errors by feature
-# ---------------------------------------------------------------------------------------------
-
-
 def strata_intervals(
     strata: pd.DataFrame, replicates: np.ndarray, confidence: float
 ) -> pd.DataFrame:
@@ -1209,34 +1203,27 @@ def strata_summary(
                     "metric": metric,
                     "order": int(sub["order"].iloc[0]),
                 }
-                macro = macro_rows(values, reps, experiments, confidence, None, None, fdr, min_rbps)
-                macro = [r for r in macro if r["group"] == "all"]
-                row = base | (macro[0] if macro else {})
+                row = base | _macro_all(values, reps, experiments, confidence, None, fdr, min_rbps)
                 if stratum != reference:
                     aligned = ref_rows.reindex(sub.index)
                     ok = aligned["row"].notna().to_numpy()
                     ref_values = aligned[metric].to_numpy(float)
                     ref_reps = np.full_like(reps, np.nan)
                     ref_reps[ok] = replicates[aligned["row"].to_numpy()[ok].astype(int), j, :]
-                    delta = macro_rows(
+                    delta = _macro_all(
                         values - ref_values,
                         reps - ref_reps,
                         experiments,
                         confidence,
                         0.0,
-                        None,
                         fdr,
                         min_rbps,
                     )
-                    delta = [r for r in delta if r["group"] == "all"]
-                    if delta:
-                        row |= {f"delta_{k}": v for k, v in delta[0].items() if k != "group"}
+                    row |= {f"delta_{k}": v for k, v in delta.items() if k != "group"}
                 rows.append(row)
     out = pd.DataFrame(rows)
     if "delta_wilcoxon_p" in out:
-        out["delta_q"] = np.nan
-        for _, part in out.groupby("metric"):
-            out.loc[part.index, "delta_q"] = m.bh_qvalues(part["delta_wilcoxon_p"].to_numpy(float))
+        out = _add_q(out, "delta_wilcoxon_p", ["metric"], "delta_q")
     return out.sort_values([*key[:2], "order", "metric"]).reset_index(drop=True)
 
 
@@ -1259,11 +1246,6 @@ def feature_outcomes(strata: pd.DataFrame) -> pd.DataFrame:
     totals["tp_vs_fp"] = totals["share_tp"] - totals["share_fp"]
     totals["tn_vs_fn"] = totals["share_tn"] - totals["share_fn"]
     return totals.sort_values(["run", "feature", "order"]).reset_index(drop=True)
-
-
-# ---------------------------------------------------------------------------------------------
-# Score histograms
-# ---------------------------------------------------------------------------------------------
 
 
 def ecdf_grid(values: np.ndarray, group: np.ndarray, n_groups: int, points: int) -> np.ndarray:
@@ -1368,13 +1350,6 @@ def score_tables(cfg: DictConfig, runs: list[str]) -> tuple[pd.DataFrame, pd.Dat
     return pd.concat(rows, ignore_index=True), pd.concat(ecdf_rows, ignore_index=True)
 
 
-# ---------------------------------------------------------------------------------------------
-# Orchestration and report
-# ---------------------------------------------------------------------------------------------
-
-KEY = ["run", "rbp", "cell_line"]
-
-
 def run_table(cfg: DictConfig, runs: list[str]) -> pd.DataFrame:
     """The runs analysed, described by stage 1's ``runs.csv``."""
     path = unify_dir(cfg) / "runs.csv"
@@ -1420,24 +1395,37 @@ def _macro(
     return part.iloc[0] if len(part) else pd.Series(dtype=object)
 
 
+def _means_row(
+    summary: pd.DataFrame, run: str, metrics: Iterable[tuple[str, str]]
+) -> dict[str, str]:
+    """``name``: the run's mean over RBPs of ``metric``, per ``(metric, name)`` pair.
+
+    ``"nan"`` where the summary holds no row for the metric (the report shows every column for
+    every run).
+    """
+    cells = {}
+    for metric, name in metrics:
+        s = _macro(summary, "run", run, metric)
+        cells[name] = _fmt(s.get("mean")) if len(s) else "nan"
+    return cells
+
+
 def headline_table(summary: pd.DataFrame, runs: list[str], labels: dict[str, str]) -> pd.DataFrame:
     """Mean over RBPs of the main metrics per run, with the fixed-RBP and RBP intervals."""
+    main = (
+        ("auroc", "AUROC"),
+        ("concordance_cell", "within-cell"),
+        ("concordance_pair", "two-site pairs"),
+        ("auprc", "AUPRC"),
+        ("balanced_accuracy", "BA"),
+        ("mcc", "MCC"),
+        ("tpr", "TPR"),
+        ("tnr", "TNR"),
+        ("predicted_positive", "f"),
+    )
     rows = []
     for run in runs:
-        row: dict[str, Any] = {"run": labels.get(run, run)}
-        for metric, name in (
-            ("auroc", "AUROC"),
-            ("concordance_cell", "within-cell"),
-            ("concordance_pair", "two-site pairs"),
-            ("auprc", "AUPRC"),
-            ("balanced_accuracy", "BA"),
-            ("mcc", "MCC"),
-            ("tpr", "TPR"),
-            ("tnr", "TNR"),
-            ("predicted_positive", "f"),
-        ):
-            s = _macro(summary, "run", run, metric)
-            row[name] = _fmt(s.get("mean")) if len(s) else "nan"
+        row: dict[str, Any] = {"run": labels.get(run, run)} | _means_row(summary, run, main)
         s = _macro(summary, "run", run, "auroc")
         row["AUROC genes CI"] = _interval(s, "fixed_low", "fixed_high")
         row["AUROC RBPs CI"] = _interval(s, "rbps_low", "rbps_high")
@@ -1761,16 +1749,14 @@ def write_report(path: Path, context: dict[str, Any]) -> None:
         "not under the primary one is a weighting effect (large cells), not matching."
     )
     add("")
-    level_rows = []
-    for run in runs:
-        row = {"run": labels.get(run, run)}
-        for level in LEVELS:
-            s = _macro(summary, "run", run, f"concordance_{level}")
-            row[level] = _fmt(s.get("mean")) if len(s) else "nan"
-            if level in POOLED:
-                s = _macro(summary, "run", run, f"concordance_{level}_pairs")
-                row[f"{level} (pairs)"] = _fmt(s.get("mean")) if len(s) else "nan"
-        level_rows.append(row)
+    level_metrics: list[tuple[str, str]] = []
+    for level in LEVELS:
+        level_metrics.append((f"concordance_{level}", level))
+        if level in POOLED:
+            level_metrics.append((f"concordance_{level}_pairs", f"{level} (pairs)"))
+    level_rows = [
+        {"run": labels.get(run, run)} | _means_row(summary, run, level_metrics) for run in runs
+    ]
     add(_markdown(pd.DataFrame(level_rows)))
     add("")
     conc = (
@@ -1802,23 +1788,21 @@ def write_report(path: Path, context: dict[str, Any]) -> None:
     add("")
     add("## 5. Class-specific errors")
     add("")
+    decision_metrics = (
+        ("predicted_positive", "f"),
+        ("balanced_accuracy", "BA"),
+        ("tpr", "TPR"),
+        ("tnr", "TNR"),
+        ("top_decile_precision", "top-decile precision"),
+        ("bottom_decile_npv", "bottom-decile NPV"),
+        ("calibration_offset", "calibration offset"),
+        ("calibration_slope", "calibration slope"),
+        ("mean_probability_pos", "mean p positives"),
+        ("mean_probability_neg", "mean p negatives"),
+    )
     dec_rows = []
     for run in runs:
-        row = {"run": labels.get(run, run)}
-        for metric, name in (
-            ("predicted_positive", "f"),
-            ("balanced_accuracy", "BA"),
-            ("tpr", "TPR"),
-            ("tnr", "TNR"),
-            ("top_decile_precision", "top-decile precision"),
-            ("bottom_decile_npv", "bottom-decile NPV"),
-            ("calibration_offset", "calibration offset"),
-            ("calibration_slope", "calibration slope"),
-            ("mean_probability_pos", "mean p positives"),
-            ("mean_probability_neg", "mean p negatives"),
-        ):
-            s = _macro(summary, "run", run, metric)
-            row[name] = _fmt(s.get("mean")) if len(s) else "nan"
+        row = {"run": labels.get(run, run)} | _means_row(summary, run, decision_metrics)
         balance = metrics.loc[metrics["run"] == run, "error_balance"].value_counts()
         row["mostly FN / FP / balanced"] = (
             f"{balance.get('mostly false negatives', 0)} / "
@@ -1844,16 +1828,15 @@ def write_report(path: Path, context: dict[str, Any]) -> None:
         "Newton steps, so it converges wherever it exists."
     )
     add("")
-    out_rows = []
-    for run in runs:
-        row = {"run": labels.get(run, run)}
-        for prefix, scope in (("cell", "all cells"), ("pair", "two-site cells")):
-            for outcome in PAIR_OUTCOMES:
-                s = _macro(summary, "run", run, f"{prefix}_{outcome}")
-                row[f"{outcome} ({scope})"] = _fmt(s.get("mean")) if len(s) else "nan"
-        s = _macro(summary, "run", run, "pair_log_odds_ratio")
-        row["pair log OR"] = _fmt(s.get("mean")) if len(s) else "nan"
-        out_rows.append(row)
+    outcome_metrics = [
+        (f"{prefix}_{outcome}", f"{outcome} ({scope})")
+        for prefix, scope in (("cell", "all cells"), ("pair", "two-site cells"))
+        for outcome in PAIR_OUTCOMES
+    ]
+    outcome_metrics.append(("pair_log_odds_ratio", "pair log OR"))
+    out_rows = [
+        {"run": labels.get(run, run)} | _means_row(summary, run, outcome_metrics) for run in runs
+    ]
     add(
         "Matched outcome of a positive and a negative of its cell at the original rule "
         "(all cells: a positive with a random negative of its cell, each positive once; "
@@ -1864,17 +1847,18 @@ def write_report(path: Path, context: dict[str, Any]) -> None:
     add("")
     add(_markdown(pd.DataFrame(out_rows)))
     add("")
-    hc_rows = []
-    for run in runs:
-        row = {"run": labels.get(run, run)}
+    high_conf_metrics = [
+        (metric, metric)
         for metric in (
             "high_conf_fp_rate",
             "high_conf_fn_rate",
             "top_scored_neg_rate",
             "bottom_scored_pos_rate",
-        ):
-            s = _macro(summary, "run", run, metric)
-            row[metric] = _fmt(s.get("mean")) if len(s) else "nan"
+        )
+    ]
+    hc_rows = []
+    for run in runs:
+        row = {"run": labels.get(run, run)} | _means_row(summary, run, high_conf_metrics)
         mine = metrics[metrics["run"] == run]
         row["high-confidence errors per site (absolute rule)"] = _fmt(
             (mine["high_conf_fp"].sum() + mine["high_conf_fn"].sum()) / mine["n_sites"].sum()
@@ -2103,7 +2087,9 @@ def combine_baseline(cfg: DictConfig) -> Path:
     collapsed = collapsed_runs(point, experiments, runs, float(b.collapse))
     intervals = interval_table(point, replicates, experiments, runs, confidence, collapsed)
     run_info = run_table(cfg, runs)
-    metrics = point.merge(flags(point, intervals, cfg), on=KEY, validate="one_to_one")
+    metrics = point.merge(
+        flags(point, intervals, cfg), on=["run", "rbp", "cell_line"], validate="one_to_one"
+    )
     metrics = metrics.merge(run_info[["run", "epoch", "val_mcc"]], on="run", how="left")
     comparisons = comparison_table(
         point, replicates, experiments, runs, comparison_list(cfg, runs), confidence, collapsed
@@ -2162,93 +2148,61 @@ def combine_baseline(cfg: DictConfig) -> Path:
         focus = [*encoders, *reference]
         colors = fig.run_colors(focus, reference)
         figures = staging / "figures"
-        fig.heatmap(
-            metrics,
-            intervals,
-            "auroc",
-            focus,
-            labels,
-            figures,
-            "auroc_by_encoder",
-            fdr,
-            True,
-            "AUROC per experiment",
-            "AUROC",
-        )
-        fig.heatmap(
-            metrics,
-            intervals,
-            "auroc",
-            lengths,
-            labels,
-            figures,
-            "auroc_by_length",
-            fdr,
-            True,
-            "AUROC per experiment, released CORAL by window length",
-            "AUROC",
-        )
-        fig.heatmap(
-            metrics,
-            intervals,
-            "concordance_cell",
-            focus,
-            labels,
-            figures,
-            "cell_concordance_by_encoder",
-            fdr,
-            True,
-            "Within-cell concordance per experiment",
-            "within-cell concordance",
-        )
-        fig.heatmap(
-            metrics,
-            intervals,
-            "tpr",
-            focus,
-            labels,
-            figures,
-            "sensitivity_by_encoder",
-            fdr,
-            False,
-            f"Sensitivity (TPR) at {rule_text}",
-            "TPR",
-        )
-        fig.heatmap(
-            metrics,
-            intervals,
-            "tnr",
-            focus,
-            labels,
-            figures,
-            "specificity_by_encoder",
-            fdr,
-            False,
-            f"Specificity (TNR) at {rule_text}",
-            "TNR",
-        )
-        fig.forest(
-            intervals,
-            "auroc",
-            focus,
-            labels,
-            colors,
-            figures,
-            "auroc_forest",
-            fdr,
-            confidence=confidence,
-        )
-        fig.forest(
-            intervals,
-            "concordance_cell",
-            focus,
-            labels,
-            colors,
-            figures,
-            "cell_concordance_forest",
-            fdr,
-            confidence=confidence,
-        )
+        for metric, shown, name, diverging, title, scale_label in (
+            ("auroc", focus, "auroc_by_encoder", True, "AUROC per experiment", "AUROC"),
+            (
+                "auroc",
+                lengths,
+                "auroc_by_length",
+                True,
+                "AUROC per experiment, released CORAL by window length",
+                "AUROC",
+            ),
+            (
+                "concordance_cell",
+                focus,
+                "cell_concordance_by_encoder",
+                True,
+                "Within-cell concordance per experiment",
+                "within-cell concordance",
+            ),
+            (
+                "tpr",
+                focus,
+                "sensitivity_by_encoder",
+                False,
+                f"Sensitivity (TPR) at {rule_text}",
+                "TPR",
+            ),
+            (
+                "tnr",
+                focus,
+                "specificity_by_encoder",
+                False,
+                f"Specificity (TNR) at {rule_text}",
+                "TNR",
+            ),
+        ):
+            fig.heatmap(
+                metrics,
+                intervals,
+                metric,
+                shown,
+                labels,
+                figures,
+                name,
+                fdr,
+                diverging,
+                title,
+                scale_label,
+            )
+        for metric, name in (
+            ("auroc", "auroc_forest"),
+            ("concordance_cell", "cell_concordance_forest"),
+        ):
+            fig.forest(
+                intervals, metric, focus, labels, colors, figures, name, fdr, confidence=confidence
+            )
         fig.score_distributions(histograms, focus, labels, figures, "score_distributions")
         for score in ("margin", "probability"):
             fig.ecdf_by_experiment(

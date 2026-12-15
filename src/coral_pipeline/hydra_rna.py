@@ -1,6 +1,6 @@
 """CORAL variant with a frozen, full-length HydraRNA RNA encoder.
 
-misaac's variant (``rna_fm.py``) cuts an RNA into 1,001-nt windows because RNA-FM reads at
+the collaborator's variant (``rna_fm.py``) cuts an RNA into 1,001-nt windows because RNA-FM reads at
 most 1,024 nucleotides, scores every window and pools the window scores of a pair. HydraRNA
 (`GuipengLi/HydraRNA <https://github.com/GuipengLi/HydraRNA>`_, architecture ``HydraAttRNA12``:
 12 layers, 1,024-d, ``max_positions`` 10,242) reads up to 10,240 nucleotides in one pass, and
@@ -11,7 +11,7 @@ HydraRNA cannot be imported next to the rest of this package: its vendored fairs
 ``hydra-core<1.1`` and ``omegaconf<2.1``, while our configs need Hydra 1.3, and its Hydra and
 flash-attention kernels are CUDA-only and half-precision only. Since the encoder is frozen,
 its output never changes during training, so it is run **once** per RNA in its own environment
-and saved, exactly as misaac did for CORAL's fine-tuned protein tower. This module holds that
+and saved, exactly as the collaborator did for CORAL's fine-tuned protein tower. This module holds that
 cache (:class:`RNAStateWriter`, :class:`RNAStateStore`) and the model side, which then needs
 neither HydraRNA nor a GPU:
 
@@ -117,7 +117,7 @@ def build_hydra_rna_coral(
     """Build the full-length variant: CORAL's cross-attention over two saved representations.
 
     The trainable parts are the two projections, the cross-attention layers, the pooler and
-    the classifier, initialized as in misaac's variant (same classes, same order).
+    the classifier, initialized as in the collaborator's variant (same classes, same order).
 
     Parameters
     ----------
@@ -384,7 +384,7 @@ def load_fold_rna_states(
 class PairCollator:
     """Turn RNA-protein pairs into one batch, each RNA at full length.
 
-    misaac's :class:`~src.coral_pipeline.rna_fm.ChunkCollator` makes one row per RNA window;
+    the collaborator's :class:`~src.coral_pipeline.rna_fm.ChunkCollator` makes one row per RNA window;
     this one makes one row per pair, so a batch row is a whole RNA and a prediction needs no
     pooling. Both sides are read from a cache and checked against the pair's sequences.
 
@@ -394,7 +394,7 @@ class PairCollator:
         Store of the fold's RNA states.
     protein_states
         ``{Protein_id: {"last_hidden_state": [tokens, hidden], "sequence_sha256": ...}}``, the
-        mapping of misaac's protein-state file.
+        mapping of the collaborator's protein-state file.
     """
 
     def __init__(

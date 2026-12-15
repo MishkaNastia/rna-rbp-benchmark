@@ -3,6 +3,7 @@
 - ``discover``: list the split files under ``clip_dir`` with metadata from their paths.
 - ``clip``: find and read the split files (gene-level tables).
 - ``sites``: check and clean the row tables, then one row per site.
+- ``gtf``: read a GTF file (rbpkit's ``gtfs/`` tracks) into a table.
 - ``windows``: sequence windows around each site on the row tables, then one row per site.
 - ``labels``: 0/1 model labels.
 - ``metadata``: cell line, replicate and split from the source path.
@@ -46,6 +47,7 @@ from src.data.discover import (
     select_files,
     summarize_split_files,
 )
+from src.data.gtf import GTF_COLUMNS, read_gtf
 from src.data.identifiers import (
     EXPERIMENT_FIELDS,
     GENOMIC_SITE_FIELDS,
@@ -88,11 +90,14 @@ from src.data.sequence_set import (
     read_report_csv,
 )
 from src.data.sites import (
+    GENE_SPAN_FIELDS,
     SITE_LIST_COLS,
     check_sites_aligned,
     clean_gene_rows,
     drop_rows_without_sites,
+    expected_site_offset,
     explode_sites,
+    gene_spans,
 )
 from src.data.validation import check_across_lengths, check_sequence_set, check_source_files
 from src.data.windows import (
@@ -110,7 +115,9 @@ from src.data.windows import (
 __all__ = [
     "EXPERIMENT_FIELDS",
     "FINAL_DTYPES",
+    "GENE_SPAN_FIELDS",
     "GENOMIC_SITE_FIELDS",
+    "GTF_COLUMNS",
     "METADATA_DTYPES",
     "RBPKIT_COLUMNS",
     "REPORT_FILES",
@@ -155,6 +162,7 @@ __all__ = [
     "duplicate_summary",
     "empty_site_table",
     "existing_outputs",
+    "expected_site_offset",
     "explode_sites",
     "explode_windows",
     "extract_window",
@@ -163,6 +171,7 @@ __all__ = [
     "find_identical_windows",
     "find_shared_genomic_sites",
     "format_tree",
+    "gene_spans",
     "iter_process_files",
     "load_sequence_set",
     "load_split",
@@ -177,6 +186,7 @@ __all__ = [
     "rbp_file",
     "rbp_files",
     "rbp_overlap",
+    "read_gtf",
     "read_report_csv",
     "require_checks",
     "reset_peak_memory",

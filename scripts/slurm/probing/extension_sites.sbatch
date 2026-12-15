@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linear probing extension: the site table of each group of the other 48 HepG2 RBPs (one per array task).
 # Usage (from the repo root):  sbatch --array=0-3 scripts/slurm/probing/extension_sites.sbatch [--overwrite]
-#   Task k builds group k of conf/probing/extension.yaml into <root>/src/probing/extension/sites/group_<k>/.
+#   Task k builds group k of conf/probing/extension.yaml into <root>/linear_probing/extension/sites/group_<k>/.
 #SBATCH --job-name=rrb-lp-ext-sites
 #SBATCH --account=gratis
 #SBATCH --partition=epyc2

@@ -124,7 +124,7 @@ def test_states_of_another_sequence_are_refused(
 
 
 def test_saved_states_equal_the_existing_file(cfg, tmp_path) -> None:
-    """``save_protein_states`` against the file misaac's cache script wrote (GPU run)."""
+    """``save_protein_states`` against the file the collaborator's cache script wrote (GPU run)."""
     import json
 
     import torch

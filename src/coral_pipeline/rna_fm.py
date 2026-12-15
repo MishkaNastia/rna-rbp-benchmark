@@ -1,10 +1,10 @@
-"""CORAL variant with a frozen RNA-FM RNA encoder (misaac's RNA-FM overlay, moved here).
+"""CORAL variant with a frozen RNA-FM RNA encoder (the collaborator's RNA-FM overlay, moved here).
 
 RNA-FM reads at most 1024 nucleotides, so a longer RNA is cut into overlapping windows; each
 window is scored against the protein and the window scores of one RNA-protein pair are pooled
 into one score.
 
-Origin of the code below (``scripts/misaac/coral/rna_fm_overlay/src/coral/``):
+Origin of the code below (a collaborator's RNA-FM overlay of ``src/coral/``):
 
 - ``RNAChunk``, ``tile_rna_sequence``, ``normalized_logsumexp_pool``: ``long_rna.py``,
   unchanged logic.
@@ -448,7 +448,7 @@ def protein_state(
         Protein to look up.
     sequence
         Sequence the states must have been computed from; checked when the entry records a
-        hash (misaac's reader also accepts an entry without one).
+        hash (the collaborator's reader also accepts an entry without one).
 
     Returns
     -------

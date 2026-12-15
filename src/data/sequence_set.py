@@ -323,9 +323,9 @@ def load_sequence_set(
         files = {rbp: rbp_file(rbp_dir, rbp, split) for rbp in sorted(set(summary["rbp"]))}
         if rbps is not None:
             requested = set(rbps)
-            unknown = sorted(requested - set(files))
-            if unknown:
-                raise ValueError(f"RBPs {unknown} are not in the sequence set {report_dir}")
+            unknown_rbps = sorted(requested - set(files))
+            if unknown_rbps:
+                raise ValueError(f"RBPs {unknown_rbps} are not in the sequence set {report_dir}")
             files = {rbp: path for rbp, path in files.items() if rbp in requested}
         stamps.update((path, _stamp(path)) for path in files.values())
         absent = [str(path) for path in files.values() if stamps[path] is None]
@@ -343,6 +343,7 @@ def load_sequence_set(
             tables = [pd.read_parquet(path, columns=selected or None) for path in files.values()]
             if tables:
                 sites = pd.concat(tables, ignore_index=True)
+                del tables  # the per-file copies double peak memory while the reads below run
             else:
                 empty = empty_site_table()
                 sites = empty[selected] if selected else empty

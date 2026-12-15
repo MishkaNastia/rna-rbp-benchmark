@@ -1,6 +1,6 @@
 """Task ``proteins``: the protein sequence of every RBP label (``conf/proteins.yaml``).
 
-This is misaac's ``scripts/misaac/protein_embedding/`` as a task of this repository, with the
+This is a collaborator's protein-embedding scripts as a task of this repository, with the
 same logic and byte-identical output files (``tests/test_proteins_registry.py`` runs both):
 
 - ``resolve`` (his ``prepare_rbp_proteins.py``): read the rbpkit manifests, look up one human
@@ -87,14 +87,16 @@ def read_manifest(path: Path) -> list[dict[str, Any]]:
                 entries.append(current)
             current = {"name": line.partition(":")[2].strip(), "files": []}
             reading_files = False
-        elif current is not None and line.startswith("seq_technique:"):
+        elif current is None:
+            continue
+        elif line.startswith("seq_technique:"):
             current["seq_technique"] = line.partition(":")[2].strip()
             reading_files = False
-        elif current is not None and line == "files:":
+        elif line == "files:":
             reading_files = True
-        elif current is not None and reading_files and line.startswith("- "):
+        elif reading_files and line.startswith("- "):
             current["files"].append(line[2:].strip())
-        elif current is not None:
+        else:
             reading_files = False
     if current is not None:
         entries.append(current)
@@ -105,7 +107,7 @@ def manifest_context(path: Path, files: list[str]) -> tuple[str, str, str]:
     """Return reference build, protocol, and reported cell line of one manifest."""
     parts = path.stem.split("_", maxsplit=2)
     build, protocol = parts[:2]
-    cell_line = parts[2] if len(parts) == len(("build", "protocol", "cell")) else "Not recorded"
+    cell_line = parts[2] if len(parts) > 2 else "Not recorded"
     if protocol == "iCLIP":
         file_text = " ".join(files).lower()
         for needle, label in ICLIP_CELL_LINES:
@@ -222,13 +224,10 @@ def write_csv(path: Path, rows: list[dict[str, str]], columns: list[str]) -> Non
 
 def read_fasta(path: Path) -> list[tuple[str, str]]:
     """(header, upper-case sequence) of every record."""
-    records = [
-        (header.strip(), "".join(lines).upper())
-        for header, *lines in (
-            [line.strip() for line in record.splitlines() if line.strip()]
-            for record in Path(path).read_text(encoding="utf-8").split(">")[1:]
-        )
-    ]
+    records: list[tuple[str, str]] = []
+    for record in Path(path).read_text(encoding="utf-8").split(">")[1:]:
+        header, *lines = (line.strip() for line in record.splitlines() if line.strip())
+        records.append((header, "".join(lines).upper()))
     if not records:
         raise ValueError(f"No FASTA records found in {path}")
     return records

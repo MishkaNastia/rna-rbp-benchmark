@@ -1,4 +1,4 @@
-"""Task ``proteins``: against the committed registry, and against misaac's original scripts.
+"""Task ``proteins``: against the committed registry, and against the collaborator's original scripts.
 
 The originals are not part of this repository (a colleague's code, not ours to publish), so the
 tests that compare with them are skipped where they are absent.
@@ -18,12 +18,12 @@ from src.config import load_config
 from src.proteins import registry
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGINALS = ROOT / "scripts" / "misaac" / "protein_embedding"
+ORIGINALS = ROOT / "scripts" / "originals" / "protein_embedding"
 # A colleague's scripts, kept on this machine but never in the repository: the tests that compare
 # against them are skipped where they are absent. The committed registry below pins the same
 # outputs, so the checks that matter for reproduction still run.
 needs_originals = pytest.mark.skipif(
-    not ORIGINALS.is_dir(), reason="misaac's original scripts are not on this machine"
+    not ORIGINALS.is_dir(), reason="the collaborator's original scripts are not on this machine"
 )
 COMMITTED = ROOT / "metadata" / "rbp_registry"
 MAX_RESIDUES = 5
@@ -88,7 +88,7 @@ def resolved(tmp_path: Path, manifest_dir: Path, monkeypatch) -> tuple[Path, Pat
     """Step resolve run by the original (``theirs``) and by us (``ours``), no network."""
     theirs, ours = tmp_path / "theirs", tmp_path / "ours"
     if not ORIGINALS.is_dir():
-        pytest.skip("misaac's original scripts are not on this machine")
+        pytest.skip("the collaborator's original scripts are not on this machine")
     script = original("prepare_rbp_proteins")
     for module in (script, registry):
         monkeypatch.setattr(module, "search_uniprot", fake_uniprot)

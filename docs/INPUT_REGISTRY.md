@@ -38,33 +38,25 @@ its own Hydra config group and test the 111-label selection.  Do not add an
 unused key to `conf/data/default.yaml`, change `paths.root`, or commit generated
 FASTA/embedding files to make the registry available.
 
-## Protein-input scripts
+## How the registry was produced
 
-`scripts/misaac/protein_embedding/` contains the standalone scripts that
-produced this registry and the CORAL handoff:
+A collaborator's standalone scripts produced this registry and the CORAL handoff. They are not
+part of this repository and are not redistributed; `src/proteins/registry.py` is our port of
+them and writes byte-identical files (see "Re-running with the repository task" below). The four
+steps were:
 
-- `prepare_rbp_proteins.py` reads RBPKit manifests and resolves canonical human
-  UniProtKB records while retaining the original CLIP label and provenance.
-- `filter_esm2_inputs.py` excludes sequences longer than the selected ESM-2
-  limit and records every exclusion instead of silently truncating it. Its
-  111-record output remains the fixed CORAL input selection.
-- `cache_coral_lora_states.py` delegates to CORAL's canonical cache script,
-  which merges CORAL's released LoRA adapter into ESM-2 and saves unprojected
-  token states for CORAL cross-attention.
-- `self_check_registry.py` is an offline, standard-library validation of the
-  committed registry. Run it before using the selection:
-
-  ```bash
-  python scripts/misaac/protein_embedding/self_check_registry.py
-  ```
-
-These scripts are not invoked by the default benchmark pipeline. They operate
-only when explicitly called with output paths below `RNA_BENCHMARK_ROOT`.
+- resolve each RBPKit manifest entry to a canonical human UniProtKB record, keeping the original
+  CLIP label and its provenance;
+- exclude sequences longer than the selected ESM-2 limit, recording every exclusion instead of
+  silently truncating it — that 111-record output is the fixed CORAL input selection;
+- merge CORAL's released LoRA adapter into ESM-2 and save unprojected token states for CORAL's
+  cross-attention (CORAL's own cache script);
+- validate the committed registry offline, with the standard library only.
 
 ## Reproduction boundaries
 
-1. Clone the public upstream RBPKit revision recorded by the reproduction
-   scripts/documentation.
+1. Clone RBPKit. **Its revision is not recorded anywhere in this repository**, and the
+   repository is private; see the README and `docs/REPRODUCIBILITY.md`.
 2. Run the RBPKit preparation adapter with `RNA_BENCHMARK_ROOT` set.  The
    adapter must write the Parquet layout documented in `docs/DATA.md` below
    `${paths.clip_dir}`; it must not write into this Git checkout.
@@ -91,9 +83,11 @@ b83269a6aac87ba97c7a1051fc05cc2047074e5581d28298021453c826832868  rbp_proteins_u
 
 ## Re-running with the repository task
 
-The scripts in `scripts/misaac/protein_embedding/` are kept as the reference. The same steps
-are the task `proteins` (`conf/proteins.yaml`, `src/proteins/registry.py`), which writes
-byte-identical files (`tests/test_proteins_registry.py` runs both on the same inputs):
+The four steps above are the task `proteins` (`conf/proteins.yaml`, `src/proteins/registry.py`).
+Where the collaborator's original scripts are present on the machine,
+`tests/test_proteins_registry.py` runs both on the same inputs and asserts the outputs are
+byte-identical; without them those comparisons skip and the registry is validated with our code
+alone.
 
 ```bash
 python scripts/prepare_proteins.py proteins.manifest_dir=<rbpkit>/configs/manifest   # resolve, filter, validate

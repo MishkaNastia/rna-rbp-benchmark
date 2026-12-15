@@ -42,6 +42,7 @@ from src.probing.motifs import (
     write_report,
 )
 from src.probing.report import rbp_seed
+from src.probing.selection import load_selection_config
 
 COLUMNS = ["site_id", "RBP", "split", "label", "gene_id", "clip_index", "seq"]
 
@@ -69,7 +70,7 @@ def main() -> None:
     cfg = load_config(args.config)
     settings = load_motif_config(cfg, args.motif_config)
     out = Path(args.out or settings["motifs_dir"])
-    selected = (REPO / "linear_probing" / "selected_rbps.txt").read_text().split()
+    selected = (REPO / load_selection_config()["selected_file"]).read_text().split()
     tables = site_tables(cfg, selected)
     wanted = set(args.rbps) if args.rbps else {r for _, _, rbps in tables for r in rbps}
     unknown = wanted - {r for _, _, rbps in tables for r in rbps}

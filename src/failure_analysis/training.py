@@ -277,10 +277,11 @@ def training_tables(cfg: DictConfig) -> dict[str, Path]:
     """Paths of the files :func:`write_training` writes."""
     out = training_dir(cfg)
     names = ("pairs", "rnas", "proteins", "rna_counts", "protein_counts")
-    tables = {name: out / f"{name}.parquet" for name in names}
-    tables |= {"rna_fasta": out / "rnas.fa", "protein_fasta": out / "proteins.fa"}
-    tables["manifest"] = out / "manifest.json"
-    return tables
+    return {name: out / f"{name}.parquet" for name in names} | {
+        "rna_fasta": out / "rnas.fa",
+        "protein_fasta": out / "proteins.fa",
+        "manifest": out / "manifest.json",
+    }
 
 
 def write_training(cfg: DictConfig, overwrite: bool = False) -> dict[str, Path]:

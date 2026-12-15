@@ -1,6 +1,6 @@
 """Train and evaluate the frozen RNA-FM CORAL variant on one fold of CORAL's own dataset.
 
-This is misaac's ``scripts/misaac/coral/rna_fm_overlay/scripts/train_rna_fm.py`` moved into the
+This is a collaborator's ``train_rna_fm.py`` of that overlay moved into the
 package (RNA-FM backbone only): the same seeds, batches, loss, optimizer, schedule, metrics and
 checkpoint format, so runs can be compared with his.
 
@@ -66,7 +66,7 @@ def load_fold_protein_states(
     Parameters
     ----------
     path
-        File written by misaac's ``cache_finetuned_protein_embeddings.py``:
+        File written by the collaborator's ``cache_finetuned_protein_embeddings.py``:
         ``{"model": {...}, "embeddings": {Protein_id: {"last_hidden_state", ...}}}``.
     pairs
         Rows of the fold (``Protein_id``, ``Prot_seqs``) that will be scored.

@@ -47,12 +47,7 @@ from src.failure_analysis.baseline_combine import (
     reference_strata,
     strata_summary,
 )
-from src.failure_analysis.features import (
-    CONTINUOUS_STATS,
-    continuous_summary,
-    features_dir,
-    load_rbp_results,
-)
+from src.failure_analysis.features import continuous_summary, features_dir, load_rbp_results
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +100,13 @@ def _pooled_parts(sub: pd.DataFrame, reference: pd.DataFrame | None) -> pd.DataF
     return s.groupby("rbp")[columns].sum()
 
 
+def _rbp_draws(rbps: np.ndarray, resamples: int, seed: int) -> np.ndarray:
+    """``[resamples, RBPs]`` multinomial counts of a bootstrap over RBPs (an RBP's cell lines
+    are resampled together, so the draw is at the protein level)."""
+    rng = np.random.default_rng(seed)
+    return rng.multinomial(len(rbps), np.full(len(rbps), 1.0 / len(rbps)), size=resamples)
+
+
 def bootstrap_p(replicates: np.ndarray) -> float:
     """Two-sided bootstrap p value of a difference: ``2 min(P(d <= 0), P(d >= 0))`` with the
     add-one rule ``(1 + count) / (1 + replicates)`` (never 0; NaN replicates ignored)."""
@@ -123,11 +125,8 @@ def pooled_strata(strata: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
     min_rbps = int(f.get("pooled_min_rbps", 5))
     min_sites = int(f.get("pooled_min_sites", 20))
     references = reference_strata(strata, by_run=True)
-    rng = np.random.default_rng(int(f.seed))
     rbps = np.sort(strata["rbp"].unique())
-    draws = rng.multinomial(
-        len(rbps), np.full(len(rbps), 1.0 / len(rbps)), size=int(f.pooled_resamples)
-    )
+    draws = _rbp_draws(rbps, int(f.pooled_resamples), int(f.seed))
     rows = []
     for (run, feature), part in strata.groupby(["run", "feature"], sort=False):
         ref_name = references[(str(run), str(feature))]
@@ -153,7 +152,7 @@ def pooled_strata(strata: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
                 "n_pos": int(point["n_pos"]),
                 "n_neg": int(point["n_neg"]),
             }
-            n_pos, n_neg = int(point["n_pos"]), int(point["n_neg"])
+            n_pos, n_neg = row["n_pos"], row["n_neg"]
             paired = min(point["n_pos_paired"], point["n_neg_paired"])
             enough = {
                 "auroc": rbps_both >= min_rbps and paired >= min_sites,
@@ -168,19 +167,17 @@ def pooled_strata(strata: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
                 )
             }
             if not is_ref:
-                defined_sites = {
-                    "auroc": min(point["c_pos_auroc"], point["c_neg_auroc"]),
-                    "tpr": point["w_tpr"],
-                    "tnr": point["w_tnr"],
-                    "predicted_positive": point["w_predicted_positive"],
-                }
-                for name, sites in defined_sites.items():
+                for name in ("auroc", "tpr", "tnr", "predicted_positive"):
                     w = point[f"w_{name}"]
                     values[f"delta_{name}"] = (
                         point[f"wd_{name}"] / w if w else np.nan,
                         b[f"wd_{name}"] / b[f"w_{name}"].where(b[f"w_{name}"] > 0),
                     )
-                    # within experiments where the contrast is defined
+                    # sites of each class and RBPs within the experiments where the contrast is
+                    # defined; the AUROC contrast needs both classes, the others their own class
+                    sites = (
+                        min(point["c_pos_auroc"], point["c_neg_auroc"]) if name == "auroc" else w
+                    )
                     defined_rbps = int((sums[f"w_{name}"] > 0).sum())
                     enough[f"delta_{name}"] = defined_rbps >= min_rbps and sites >= min_sites
             for name, (estimate, replicates) in values.items():
@@ -212,11 +209,8 @@ def subsets_summary(table: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
         return pd.DataFrame()
     f = cfg.features
     confidence, min_rbps = float(cfg.baseline.confidence), int(cfg.baseline.min_rbps)
-    rng = np.random.default_rng(int(f.seed) + 1)
     rbps = np.sort(table["rbp"].unique())
-    draws = rng.multinomial(
-        len(rbps), np.full(len(rbps), 1.0 / len(rbps)), size=int(f.pooled_resamples)
-    )
+    draws = _rbp_draws(rbps, int(f.pooled_resamples), int(f.seed) + 1)
     rows = []
     for (run, subset), part in table.groupby(["run", "subset"], sort=False):
         sums = (
@@ -353,6 +347,14 @@ def _ci(mean: float, low: float, high: float, digits: int = 3) -> str:
     if pd.isna(low) or pd.isna(high):
         return f"{mean:.{digits}f}"
     return f"{mean:.{digits}f} [{low:.{digits}f}, {high:.{digits}f}]"
+
+
+def _ci_column(table: pd.DataFrame, value: str, low: str, high: str, digits: int = 3) -> list[str]:
+    """:func:`_ci` of every row of ``table``, from its ``value``, ``low`` and ``high`` columns."""
+    return [
+        _ci(v, lo, hi, digits)
+        for v, lo, hi in zip(table[value], table[low], table[high], strict=True)
+    ]
 
 
 def _signed(value: float, q: float, fdr: float, digits: int = 3) -> str:
@@ -578,16 +580,8 @@ def write_report(out: Path, results: dict[str, pd.DataFrame], cfg: DictConfig) -
         h = hits.reindex(hits["delta_mean"].abs().sort_values(ascending=False).index).head(top)
         h = h.assign(
             run=h["run"].map(lambda r: labels.get(r, r)),
-            stratum_mean=[
-                _ci(a, lo, hi)
-                for a, lo, hi in zip(h["mean"], h["rbps_low"], h["rbps_high"], strict=True)
-            ],
-            difference=[
-                _ci(a, lo, hi)
-                for a, lo, hi in zip(
-                    h["delta_mean"], h["delta_rbps_low"], h["delta_rbps_high"], strict=True
-                )
-            ],
+            stratum_mean=_ci_column(h, "mean", "rbps_low", "rbps_high"),
+            difference=_ci_column(h, "delta_mean", "delta_rbps_low", "delta_rbps_high"),
         )
         lines += [
             _markdown(
@@ -739,22 +733,26 @@ def combine_features(cfg: DictConfig) -> Path:
     pooled = pooled_strata(strata, cfg)
     outcomes = feature_outcomes(strata)
     cont_summary = continuous_summary(continuous, cfg) if not continuous.empty else pd.DataFrame()
-    out.mkdir(parents=True, exist_ok=True)
-    strata.drop(columns="row").to_csv(out / "strata.csv", index=False)
-    summary.to_csv(out / "strata_summary.csv", index=False)
-    pooled.to_csv(out / "pooled_strata.csv", index=False)
-    outcomes.to_csv(out / "feature_outcomes.csv", index=False)
-    continuous.to_csv(out / "continuous.csv", index=False)
-    cont_summary.to_csv(out / "continuous_summary.csv", index=False)
     subsets = loaded["subsets"]
     subset_summary = subsets_summary(subsets, cfg)
-    subsets.to_csv(out / "subsets.csv", index=False)
-    subset_summary.to_csv(out / "subsets_summary.csv", index=False)
     label_corr = label_auc_correlations(continuous, cfg)
-    label_corr.to_csv(out / "label_auc_correlations.csv", index=False)
+    out.mkdir(parents=True, exist_ok=True)
+    tables = {
+        "strata": strata.drop(columns="row"),
+        "strata_summary": summary,
+        "pooled_strata": pooled,
+        "feature_outcomes": outcomes,
+        "continuous": continuous,
+        "continuous_summary": cont_summary,
+        "subsets": subsets,
+        "subsets_summary": subset_summary,
+        "label_auc_correlations": label_corr,
+    }
+    for name, table in tables.items():
+        table.to_csv(out / f"{name}.csv", index=False)
     b = cfg.baseline.figures
-    focus, reference = list(b.encoders), list(b.reference)
-    runs = focus + reference
+    reference = list(b.reference)
+    runs = [*b.encoders, *reference]  # encoders first, the reference runs after them
     colors = fig.run_colors(runs, reference)
     labels = {str(k): str(v) for k, v in b.labels.items()}
     figures = out / "figures"
@@ -837,6 +835,3 @@ def combine_features(cfg: DictConfig) -> Path:
     )
     log.info("features combine: %d strata rows in %.1f s", len(strata), time.time() - start)
     return out
-
-
-__all__ = ["CONTINUOUS_STATS", "combine_features", "pooled_strata"]
