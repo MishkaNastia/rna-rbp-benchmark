@@ -1,8 +1,9 @@
+[Full report workflow](../final_report/README.md)
+
 # Reproducing published CORAL inference
 
 This repository supplies the benchmark-specific preparation, attention-profile
-export, and localization analysis scripts.  It does **not** redistribute model
-weights or benchmark data.  A user needs a local checkout of the authors'
+export, and localization analysis scripts.  It does **not** redistribute upstream weights or raw benchmark data.  A user needs a local checkout of the authors'
 [CORAL repository](https://github.com/MarioCatalano99/Coral), its released
 weights, and their own authorized sequence data.
 
@@ -32,6 +33,8 @@ download the DNABERT-2 and `coral-epoch-9` weights:
 
 ```bash
 git clone https://github.com/MarioCatalano99/Coral.git /path/to/Coral
+git -C /path/to/Coral checkout 2ad656c8b4cb85697920d9241c2baa43a7a39357
+python scripts/misaac/coral/install_rna_fm_overlay.py --coral-repo /path/to/Coral
 cd /path/to/Coral
 conda env create -f environment.yml
 conda activate coral

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Cache original-CORAL-LoRA ESM-2 token states for one RNA-FM CORAL fold.
-# Submit with, for example:
 # Defaults use the selected official component-wise fold 256.  Override on the
 # remote sbatch command if a different fold is deliberately selected.
 #SBATCH --job-name=rnafm-coral-cache
@@ -12,8 +11,8 @@
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:rtx4090:1
 #SBATCH --time=04:00:00
-#SBATCH --output=/storage/research/dbmr_luisierlab/temp/misaac/logs/%x-%j.out
-#SBATCH --error=/storage/research/dbmr_luisierlab/temp/misaac/logs/%x-%j.err
+#SBATCH --output=%x-%j.out
+#SBATCH --error=%x-%j.err
 
 set -euo pipefail
 

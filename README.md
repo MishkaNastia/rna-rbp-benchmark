@@ -2,6 +2,17 @@
 
 Benchmark of models for RNA–RBP binding prediction.
 
+## Reproduce the CORAL report
+
+[Examiner instructions](final_report/README.md) cover CPU table and figure generation,
+the three Git LFS checkpoints, and the full GPU workflows. The report analysis runs
+without downloading any weights or lab data.
+
+```bash
+python -m pip install -r final_report/requirements.txt
+python final_report/analysis/reproduce.py
+```
+
 ## Layout
 
 ```
@@ -16,7 +27,7 @@ docs/            Documentation
 
 ## Data
 
-Data and outputs are not in the repo. They live under one storage root, set in
+Raw data and full per-window predictions are external. They live under one storage root, set in
 `conf/paths/default.yaml`:
 
 ```

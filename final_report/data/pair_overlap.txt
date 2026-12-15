@@ -1,0 +1,3 @@
+fold-256 val: 3744 rows (1872 positive); identical (RNA, protein) pair in fold 1596: 1931 rows (1869/1872 positives), same label in 1931
+fold-256 train: 24100 rows (12050 positive); identical (RNA, protein) pair in fold 1596: 12047 rows (11733/12050 positives), same label in 12047
+fold-256 val proteins: 235, also in fold 1596: 232

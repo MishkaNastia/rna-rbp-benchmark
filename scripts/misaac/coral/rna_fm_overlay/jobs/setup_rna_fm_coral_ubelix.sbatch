@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Create assets used only by the frozen RNA-FM CORAL variant.
-# Submit locally: scripts/submit_to_ubelix.sh coral/jobs/setup_rna_fm_coral_ubelix.sbatch
 # This leaves the original CORAL setup and checkpoints unchanged.
 #SBATCH --job-name=rnafm-coral-setup
 #SBATCH --account=gratis
@@ -9,8 +8,8 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=03:00:00
-#SBATCH --output=/storage/research/dbmr_luisierlab/temp/misaac/logs/%x-%j.out
-#SBATCH --error=/storage/research/dbmr_luisierlab/temp/misaac/logs/%x-%j.err
+#SBATCH --output=%x-%j.out
+#SBATCH --error=%x-%j.err
 
 set -euo pipefail
 

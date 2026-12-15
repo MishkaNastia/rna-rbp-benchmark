@@ -32,3 +32,7 @@ logs/*
 # Notebooks (local only; keep the folder via .gitkeep)
 notebooks/*
 !notebooks/.gitkeep
+
+final_report/figs/
+final_report/data/summary_stats.json
+final_report/generated/

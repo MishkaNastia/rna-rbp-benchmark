@@ -12,13 +12,17 @@ dependencies:
   - python=3.10
   - pip
   - pip:
-      - "torch>=2.13"
-      # This release accepts the current public rnafm checkpoint's 28-token
-      # vocabulary; 0.1.0 only accepts its older 26-token vocabulary.
-      - "multimolecule==0.2.3"
-      - "einops==0.8.1"
-      - scikit-learn
-      - pandas
-      - statsmodels
-      - tqdm
-      - "transformers>=4.40"
+      - torch==2.14.1
+      - multimolecule==0.2.3
+      - einops==0.8.1
+      - scikit-learn==1.7.2
+      - pandas==2.3.3
+      - statsmodels==0.15.0
+      - tqdm==4.70.1
+      - transformers==5.20.2
+      - pyarrow==25.0.1
+      - datasets==5.2.0
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - accelerate==1.15.0
+      - matplotlib==3.10.9

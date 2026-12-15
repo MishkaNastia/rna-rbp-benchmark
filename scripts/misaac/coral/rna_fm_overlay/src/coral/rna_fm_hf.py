@@ -29,6 +29,7 @@ def load_huggingface_rna_fm(model_id: str = "multimolecule/rnafm") -> HuggingFac
     """Load RNA-FM through the maintained public Hugging Face conversion."""
     from multimolecule import RnaFmModel, RnaTokenizer
 
+    options = {"revision": "7d6e73ad3b48e042b378f9a788a56ccb4d573a27"} if model_id == "multimolecule/rnafm" else {}
     return HuggingFaceRNAFMSource(
-        RnaFmModel.from_pretrained(model_id), RnaTokenizer.from_pretrained(model_id),
+        RnaFmModel.from_pretrained(model_id, **options), RnaTokenizer.from_pretrained(model_id, **options),
     )

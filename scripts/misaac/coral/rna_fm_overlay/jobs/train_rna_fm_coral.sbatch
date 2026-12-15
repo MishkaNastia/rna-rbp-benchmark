@@ -12,8 +12,8 @@
 #SBATCH --mem=48G
 #SBATCH --gres=gpu:rtx4090:1
 #SBATCH --time=24:00:00
-#SBATCH --output=/storage/research/dbmr_luisierlab/temp/misaac/logs/%x-%j.out
-#SBATCH --error=/storage/research/dbmr_luisierlab/temp/misaac/logs/%x-%j.err
+#SBATCH --output=%x-%j.out
+#SBATCH --error=%x-%j.err
 
 set -euo pipefail
 

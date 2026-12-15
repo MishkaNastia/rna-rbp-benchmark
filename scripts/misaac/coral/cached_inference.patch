@@ -1,0 +1,395 @@
+diff --git a/scripts/predict.py b/scripts/predict.py
+index 08f54df..99b83c7 100644
+--- a/scripts/predict.py
++++ b/scripts/predict.py
+@@ -36,6 +36,8 @@ def parse_args() -> argparse.Namespace:
+     p.add_argument("--max-protein-length", type=int, default=1250)
+     p.add_argument("--save-attentions", action="store_true",
+                    help="Also save a .npz of per-pair cross-attention arrays next to --output")
++    p.add_argument("--protein-embedding-cache",
++                   help=".pt cache made by cache_finetuned_protein_embeddings.py; skips ESM-2")
+     p.add_argument("--seed", type=int, default=42)
+     return p.parse_args()
+
+@@ -48,6 +50,10 @@ def main() -> None:
+     random.seed(args.seed)
+
+     pairs_df = pd.read_csv(args.input_csv)
++    protein_embedding_cache = (
++        torch.load(args.protein_embedding_cache, weights_only=True)
++        if args.protein_embedding_cache else None
++    )
+
+     rna_tokenizer = AutoTokenizer.from_pretrained(args.rna_encoder, trust_remote_code=True)
+     protein_tokenizer = AutoTokenizer.from_pretrained(args.protein_encoder, trust_remote_code=True)
+@@ -76,6 +82,7 @@ def main() -> None:
+         max_rna_length=args.max_rna_length,
+         max_protein_length=args.max_protein_length,
+         save_attentions=args.save_attentions,
++        protein_embedding_cache=protein_embedding_cache,
+     )
+
+     if args.save_attentions:
+diff --git a/src/coral/data.py b/src/coral/data.py
+index aad84f0..1ae7b47 100644
+--- a/src/coral/data.py
++++ b/src/coral/data.py
+@@ -347,6 +347,12 @@ class CoralDataCollator:
+         if "labels" in features[0]:
+             batch["labels"] = torch.tensor([f["labels"] for f in features], dtype=torch.long)
+
++        # Pairwise inference retains identifiers from the input dataset.  Keep
++        # them outside the tensor-only training path so a protein-state cache
++        # can select the correct LoRA-adapted ESM-2 output for each row.
++        if "Protein_id" in features[0]:
++            batch["protein_keys"] = [f["Protein_id"] for f in features]
++
+         return batch
+
+
+diff --git a/src/coral/inference.py b/src/coral/inference.py
+index 53e7b55..27535b0 100644
+--- a/src/coral/inference.py
++++ b/src/coral/inference.py
+@@ -97,6 +97,58 @@ def _move_batch(batch: dict[str, torch.Tensor], device: torch.device) -> tuple[d
+     return rna_batch, protein_batch
+
+
++def _cached_protein_states(
++    cache: dict[str, Any],
++    protein_keys: list[str],
++    protein_batch: dict[str, torch.Tensor],
++    device: torch.device | str,
++) -> torch.Tensor:
++    """Pad cached unprojected ESM-2 states to this inference batch.
++
++    The token IDs stored by the cache builder are checked against the current
++    tokenizer output.  This prevents silently pairing a state with a changed
++    sequence or tokenizer.
++    """
++    target_device = torch.device(device)
++    entries = cache.get("embeddings", cache)
++    if not isinstance(entries, dict):
++        raise ValueError("protein embedding cache must contain an 'embeddings' mapping")
++    states = []
++    for row_index, protein_id in enumerate(protein_keys):
++        if protein_id not in entries:
++            raise ValueError(f"protein embedding cache has no entry for Protein_id: {protein_id}")
++        entry = entries[protein_id]
++        if not isinstance(entry, dict) or "last_hidden_state" not in entry:
++            raise ValueError(f"invalid cached embedding for Protein_id: {protein_id}")
++        state = entry["last_hidden_state"]
++        if not isinstance(state, torch.Tensor) or state.ndim != 2:
++            raise ValueError(f"cached last_hidden_state for {protein_id} must have shape [tokens, hidden]")
++        token_count = int(protein_batch["attention_mask"][row_index].sum().item())
++        if state.shape[0] != token_count:
++            raise ValueError(
++                f"cached token length for {protein_id} is {state.shape[0]}, but current "
++                f"tokenization has {token_count}; rebuild the cache"
++            )
++        cached_ids = entry.get("input_ids")
++        current_ids = protein_batch["input_ids"][row_index, :token_count].cpu()
++        if not isinstance(cached_ids, torch.Tensor) or not torch.equal(cached_ids.cpu(), current_ids):
++            raise ValueError(
++                f"cached token IDs for {protein_id} differ from the current input; rebuild the cache"
++            )
++        states.append(state)
++
++    hidden_size = states[0].shape[1]
++    if any(state.shape[1] != hidden_size for state in states):
++        raise ValueError("cached protein states do not share a hidden size")
++    padded = torch.zeros(
++        len(states), protein_batch["input_ids"].shape[1], hidden_size,
++        dtype=states[0].dtype,
++    )
++    for row_index, state in enumerate(states):
++        padded[row_index, :state.shape[0]] = state
++    return padded.to(target_device, non_blocking=target_device.type == "cuda")
++
++
+ def _score_batch(
+     model: CoralPretraining,
+     batch: dict[str, torch.Tensor],
+@@ -448,6 +500,7 @@ def predict_interactions(
+     num_workers: int = 4,
+     return_embeddings: bool = False,
+     pad_to_multiple_of: Optional[int] = None,
++    protein_embedding_cache: Optional[dict[str, Any]] = None,
+ ) -> pd.DataFrame:
+     """Score a given list of RNA-protein pairs.
+
+@@ -456,6 +509,9 @@ def predict_interactions(
+             If a `labels` column is present, metrics are reported.
+         save_attentions: If True, also return a dict of per-pair cross-attention arrays.
+         max_rna_length, max_protein_length: Truncation limits (paper uses 6000 / 1250).
++        protein_embedding_cache: Optional output from
++            ``cache_finetuned_protein_embeddings.py``.  When provided, skips
++            ESM-2 and uses its saved unprojected, LoRA-adapted token states.
+
+     Returns:
+         Results DataFrame, optionally paired with an attention dict.
+@@ -521,24 +577,50 @@ def predict_interactions(
+                 "input_ids": batch["protein_input_ids"].to(device),
+                 "attention_mask": batch["protein_attention_mask"].to(device),
+             }
++            protein_hidden_states = None
++            if protein_embedding_cache is not None:
++                protein_hidden_states = _cached_protein_states(
++                    protein_embedding_cache,
++                    batch["protein_keys"],
++                    {
++                        "input_ids": batch["protein_input_ids"],
++                        "attention_mask": batch["protein_attention_mask"],
++                    },
++                    device,
++                )
++                protein_batch = {"attention_mask": protein_batch["attention_mask"]}
+
+             batch_size_actual = batch["rna_input_ids"].size(0)
+
+             if save_attentions:
+-                predictions, match_probabilities, crossattentions, _ = model(
+-                    rna_batch, protein_batch, output_attentions=True
+-                )
++                if protein_hidden_states is None:
++                    predictions, match_probabilities, crossattentions, _ = model(
++                        rna_batch, protein_batch, output_attentions=True
++                    )
++                else:
++                    predictions, match_probabilities, crossattentions, _ = model(
++                        rna_batch, protein_batch, output_attentions=True,
++                        protein_hidden_states=protein_hidden_states,
++                    )
+                 processed_crossattentions = process_attention_scores(
+                     crossattentions,
+                     rna_batch,
+-                    protein_batch,
++                    {
++                        "input_ids": batch["protein_input_ids"].to(device),
++                        "attention_mask": batch["protein_attention_mask"].to(device),
++                    },
+                     rna_tokenizer,
+                     protein_tokenizer,
+                     batch_size_actual,
+                 )
+                 batch_rna_to_protein_attentions = processed_crossattentions["rna_to_protein_attentions"]
+             else:
+-                predictions, match_probabilities = model(rna_batch, protein_batch)
++                if protein_hidden_states is None:
++                    predictions, match_probabilities = model(rna_batch, protein_batch)
++                else:
++                    predictions, match_probabilities = model(
++                        rna_batch, protein_batch, protein_hidden_states=protein_hidden_states
++                    )
+
+             start_idx = batch_idx * batch_size
+
+diff --git a/src/coral/model.py b/src/coral/model.py
+index 9e7c56a..2832f7a 100644
+--- a/src/coral/model.py
++++ b/src/coral/model.py
+@@ -551,14 +551,56 @@ class Coral(nn.Module):
+         self.cross_encoder = CrossModalityEncoder(config)
+         self.pooler = BertPooler(config)
+
+-    def forward(self, rna_batch, protein_batch, output_attentions=False):
++    def encode_proteins(self, protein_batch):
++        """Return unprojected, LoRA-adapted ESM-2 token representations.
++
++        The returned tensor has shape ``[batch, protein_tokens, 640]`` for the
++        released ESM-2 backbone.  It intentionally includes ESM-2 special
++        tokens.  Cache it together with ``protein_batch['attention_mask']`` and
++        pass both back to :meth:`forward` through ``protein_hidden_states`` to
++        skip ESM-2 on subsequent CORAL calls.
++        """
++        return self.protein_encoder(
++            input_ids=protein_batch["input_ids"],
++            attention_mask=protein_batch["attention_mask"],
++        ).last_hidden_state
++
++    def forward(self, rna_batch, protein_batch=None, output_attentions=False,
++                protein_hidden_states=None):
++        """Encode an RNA/protein pair.
++
++        ``protein_hidden_states`` is an optional unprojected output from
++        :meth:`encode_proteins`, with shape ``[B, L, protein_encoder_hidden_size]``.
++        When supplied, ``protein_batch`` need only provide its matching
++        ``attention_mask``; its ``input_ids`` are not read.  This makes it
++        possible to cache the LoRA-adapted ESM-2 trunk while preserving the
++        pair-specific cross-attention part of CORAL.
++        """
++
++        if protein_batch is None or "attention_mask" not in protein_batch:
++            raise ValueError("protein_batch with an attention_mask is required")
++        if protein_hidden_states is not None:
++            if protein_hidden_states.ndim != 3:
++                raise ValueError("protein_hidden_states must have shape [batch, tokens, hidden]")
++            if protein_hidden_states.shape[:2] != protein_batch["attention_mask"].shape:
++                raise ValueError(
++                    "protein_hidden_states and protein_batch['attention_mask'] must agree "
++                    "on batch and token dimensions"
++                )
++            if protein_hidden_states.shape[-1] != self.projection.in_features:
++                raise ValueError(
++                    "protein_hidden_states has incompatible hidden size: "
++                    f"expected {self.projection.in_features}, got {protein_hidden_states.shape[-1]}"
++                )
++            if protein_hidden_states.device != protein_batch["attention_mask"].device:
++                raise ValueError("protein_hidden_states and protein attention_mask must be on the same device")
++        elif "input_ids" not in protein_batch:
++            raise ValueError("protein_batch must contain input_ids when protein_hidden_states is not supplied")
+
+         rna_hidden_states, _ = self.rna_encoder(**rna_batch)
+
+-        protein_hidden_states = self.protein_encoder(
+-            input_ids=protein_batch["input_ids"],
+-            attention_mask=protein_batch["attention_mask"]
+-        ).last_hidden_state
++        if protein_hidden_states is None:
++            protein_hidden_states = self.encode_proteins(protein_batch)
+
+         protein_hidden_states = self.projection(protein_hidden_states)
+
+@@ -614,12 +656,18 @@ class CoralPretraining(PreTrainedModel):
+             self.bert.protein_encoder.embeddings.word_embeddings.weight
+         )
+
+-    def forward(self, rna_batch, protein_batch, matched_labels=None, soft_matched_labels=None,
++    def forward(self, rna_batch, protein_batch=None, matched_labels=None, soft_matched_labels=None,
+                 task_mask_lm=True, task_matched=True, output_attentions=False,
+-                mlm_scaling_factor=1, return_logit_margin=False):
++                mlm_scaling_factor=1, return_logit_margin=False,
++                protein_hidden_states=None):
+         """Run CORAL, optionally appending the class-1 minus class-0 logit margin."""
+
+-        bert_outputs = self.bert(rna_batch, protein_batch, output_attentions=output_attentions)
++        bert_outputs = self.bert(
++            rna_batch,
++            protein_batch,
++            output_attentions=output_attentions,
++            protein_hidden_states=protein_hidden_states,
++        )
+
+         (rna_output, protein_output), pooled_output = bert_outputs[0], bert_outputs[1]
+         protein_output = self.reverse_projection(protein_output)
+diff --git a/tests/test_large_inference.py b/tests/test_large_inference.py
+index f7f4e69..478f326 100644
+--- a/tests/test_large_inference.py
++++ b/tests/test_large_inference.py
+@@ -13,9 +13,13 @@ import torch
+ ROOT = Path(__file__).resolve().parents[1]
+ sys.path.insert(0, str(ROOT / "src"))
+
+-from coral.inference import iter_all_vs_all_predictions, predict_all_vs_all_interactions
++from coral.inference import (
++    _cached_protein_states,
++    iter_all_vs_all_predictions,
++    predict_all_vs_all_interactions,
++)
+ from coral.data import DataCollatorForInference, validate_sequence_frame
+-from coral.model import CoralPretraining
++from coral.model import Coral, CoralPretraining
+ from coral.prediction_io import checkpoint_hash, read_predictions, sha256_file
+ from scripts.predict_all_vs_all import (
+     read_completed_rnas,
+@@ -119,8 +123,9 @@ class FakeBackbone(torch.nn.Module):
+         rna_batch: dict[str, torch.Tensor],
+         protein_batch: dict[str, torch.Tensor],
+         output_attentions: bool = False,
++        protein_hidden_states: torch.Tensor | None = None,
+     ) -> tuple:
+-        del protein_batch, output_attentions
++        del protein_batch, output_attentions, protein_hidden_states
+         batch_size = len(rna_batch["input_ids"])
+         rna_output = torch.zeros((batch_size, 2, 2))
+         protein_output = torch.zeros((batch_size, 2, 2))
+@@ -159,6 +164,38 @@ class ForwardHarness(torch.nn.Module):
+         self.config = SimpleNamespace(rna_vocab_size=2, protein_vocab_size=2)
+
+
++class CountingProteinEncoder(torch.nn.Module):
++    """Small ESM-shaped encoder that makes redundant calls observable."""
++
++    def __init__(self) -> None:
++        super().__init__()
++        self.calls = 0
++
++    def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> SimpleNamespace:
++        self.calls += 1
++        states = torch.stack(
++            (input_ids.float(), input_ids.float() + 1, input_ids.float() + 2), dim=-1
++        )
++        return SimpleNamespace(last_hidden_state=states * attention_mask.unsqueeze(-1))
++
++
++class CachedStateHarness(torch.nn.Module):
++    """Exercise CORAL's cached-protein branch without downloading base models."""
++
++    forward = Coral.forward
++    encode_proteins = Coral.encode_proteins
++
++    def __init__(self) -> None:
++        super().__init__()
++        self.rna_encoder = lambda input_ids, attention_mask: (input_ids.float().unsqueeze(-1), None)
++        self.protein_encoder = CountingProteinEncoder()
++        self.projection = torch.nn.Linear(3, 2, bias=False)
++        with torch.no_grad():
++            self.projection.weight.copy_(torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]))
++        self.cross_encoder = lambda **kwargs: (kwargs["rna_feats"], kwargs["protein_feats"])
++        self.pooler = lambda rna, rna_mask, protein, protein_mask: protein.sum(dim=(1, 2))
++
++
+ class LargeInferenceTests(unittest.TestCase):
+     def setUp(self) -> None:
+         self.rnas = pd.DataFrame(
+@@ -294,6 +331,50 @@ class LargeInferenceTests(unittest.TestCase):
+         self.assertEqual(len(attention_outputs), 5)
+         torch.testing.assert_close(attention_outputs[2], expected_margin)
+
++    def test_cached_protein_states_skip_esm2_and_preserve_backbone_output(self) -> None:
++        model = CachedStateHarness()
++        rna_batch = {
++            "input_ids": torch.tensor([[1, 2, 0]]),
++            "attention_mask": torch.tensor([[1, 1, 0]]),
++        }
++        uncached_protein_batch = {
++            "input_ids": torch.tensor([[3, 4, 0]]),
++            "attention_mask": torch.tensor([[1, 1, 0]]),
++        }
++        uncached = model(rna_batch, uncached_protein_batch)
++        cached_states = model.encode_proteins(uncached_protein_batch)
++        cached = model(
++            rna_batch,
++            {"attention_mask": uncached_protein_batch["attention_mask"]},
++            protein_hidden_states=cached_states,
++        )
++        self.assertEqual(model.protein_encoder.calls, 2)
++        torch.testing.assert_close(uncached[0][1], cached[0][1])
++        torch.testing.assert_close(uncached[1], cached[1])
++
++    def test_cached_state_batching_checks_token_identity(self) -> None:
++        state = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
++        cache = {
++            "embeddings": {
++                "protein-a": {
++                    "last_hidden_state": state,
++                    "input_ids": torch.tensor([1, 8]),
++                }
++            }
++        }
++        batch = {
++            "input_ids": torch.tensor([[1, 8, 0]]),
++            "attention_mask": torch.tensor([[1, 1, 0]]),
++        }
++        padded = _cached_protein_states(cache, ["protein-a"], batch, torch.device("cpu"))
++        self.assertEqual(tuple(padded.shape), (1, 3, 2))
++        torch.testing.assert_close(padded[0, :2], state)
++        self.assertEqual(float(padded[0, 2].abs().sum()), 0.0)
++
++        cache["embeddings"]["protein-a"]["input_ids"] = torch.tensor([1, 9])
++        with self.assertRaisesRegex(ValueError, "token IDs"):
++            _cached_protein_states(cache, ["protein-a"], batch, torch.device("cpu"))
++
+     def test_rna_shards_are_disjoint_and_complete(self) -> None:
+         frames = []
+         for shard_index in range(2):
