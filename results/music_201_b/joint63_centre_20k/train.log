@@ -1,0 +1,48 @@
+2026-12-15 06:06:35,119 INFO device cuda:0 (NVIDIA H100 NVL), torch 2.1.0+cu118, amp bf16
+2026-12-15 06:06:35,123 INFO 63 RBPs: AGGF1 AUH BCCIP BUD13 CDC40 CSTF2 CSTF2T DDX3X DDX55 DDX59 DDX6 DKC1 EFTUD2 EIF3D FASTKD2 FKBP4 FUBP3 GRSF1 GRWD1 GTF2F1 HNRNPA1 HNRNPC HNRNPK HNRNPM HNRNPU HNRNPUL1 IGF2BP1 IGF2BP3 ILF3 LARP4 LARP7 LIN28B LSM11 NCBP2 NKRF NOL12 PCBP2 PPIG PTBP1 QKI RBFOX2 RBM15 RBM22 RPS5 SF3A3 SF3B4 SFPQ SMNDC1 SND1 SRSF1 SRSF7 SRSF9 SUB1 SUPV3L1 TAF15 TIA1 TRA2A TROVE2 U2AF1 U2AF2 UCHL5 XRCC6 XRN2
+2026-12-15 06:06:40,643 INFO loaded 63 RBP embeddings, dim 1024, residues 127-977 (padded to 977), 252 MB
+2026-12-15 06:06:41,737 INFO train: 2511080 windows over 63 RBPs in 126 files, 39298 blocks of 64, buffer 8 blocks, features (201, 1282)
+2026-12-15 06:06:41,763 INFO val: 157500 windows over 63 RBPs in 126 files, 2520 blocks of 64, buffer 1 blocks, features (201, 1282)
+2026-12-15 06:43:53,065 INFO epoch   1  train loss 0.5805 auc 0.7663 | val loss 0.6492 auc 0.7080  <- best  lr 9.78e-04  2228s
+2026-12-15 07:20:41,468 INFO epoch   2  train loss 0.5512 auc 0.7956 | val loss 0.7474 auc 0.6352  lr 9.26e-04  2208s
+2026-12-15 07:57:39,868 INFO epoch   3  train loss 0.5432 auc 0.8031 | val loss 0.6702 auc 0.6775  lr 8.57e-04  2218s
+2026-12-15 08:34:43,816 WARNING skipped 1649 batches with non-finite gradients this epoch
+2026-12-15 08:35:16,120 INFO epoch   4  train loss 0.6075 auc 0.7363 | val loss 0.6732 auc 0.6315  lr 7.72e-04  2256s
+2026-12-15 09:21:32,642 INFO device cuda:0 (NVIDIA H100 NVL), torch 2.1.0+cu118, amp bf16
+2026-12-15 09:21:32,667 INFO 63 RBPs: AGGF1 AUH BCCIP BUD13 CDC40 CSTF2 CSTF2T DDX3X DDX55 DDX59 DDX6 DKC1 EFTUD2 EIF3D FASTKD2 FKBP4 FUBP3 GRSF1 GRWD1 GTF2F1 HNRNPA1 HNRNPC HNRNPK HNRNPM HNRNPU HNRNPUL1 IGF2BP1 IGF2BP3 ILF3 LARP4 LARP7 LIN28B LSM11 NCBP2 NKRF NOL12 PCBP2 PPIG PTBP1 QKI RBFOX2 RBM15 RBM22 RPS5 SF3A3 SF3B4 SFPQ SMNDC1 SND1 SRSF1 SRSF7 SRSF9 SUB1 SUPV3L1 TAF15 TIA1 TRA2A TROVE2 U2AF1 U2AF2 UCHL5 XRCC6 XRN2
+2026-12-15 09:21:34,807 INFO loaded 63 RBP embeddings, dim 1024, residues 127-977 (padded to 977), 252 MB
+2026-12-15 09:21:35,036 INFO train: 2511080 windows over 63 RBPs in 126 files, 39298 blocks of 64, buffer 8 blocks, features (201, 1282)
+2026-12-15 09:21:35,061 INFO val: 157500 windows over 63 RBPs in 126 files, 2520 blocks of 64, buffer 1 blocks, features (201, 1282)
+2026-12-15 09:21:37,082 INFO resuming from last.pth at end of epoch 4
+2026-12-15 09:21:37,096 INFO continuing at epoch 5/15, best val AUROC 0.7080 at epoch 1
+2026-12-15 09:59:26,683 WARNING skipped 650 batches with non-finite gradients this epoch
+2026-12-15 10:00:03,045 INFO epoch   5  train loss 0.6548 auc 0.6680 | val loss 0.6833 auc 0.6037  lr 6.77e-04  2306s
+2026-12-15 10:38:24,290 WARNING skipped 25 batches with non-finite gradients this epoch
+2026-12-15 10:38:57,259 INFO epoch   6  train loss 0.6198 auc 0.7196 | val loss 0.6970 auc 0.6435  lr 5.75e-04  2333s
+2026-12-15 11:17:27,685 WARNING skipped 1110 batches with non-finite gradients this epoch
+2026-12-15 11:18:01,074 INFO epoch   7  train loss 0.6173 auc 0.7226 | val loss 0.6059 auc 0.7425  <- best  lr 4.71e-04  2343s
+2026-12-15 11:55:57,297 WARNING skipped 1700 batches with non-finite gradients this epoch
+2026-12-15 11:56:30,130 INFO epoch   8  train loss 0.6320 auc 0.7019 | val loss 0.6312 auc 0.7493  <- best  lr 3.69e-04  2309s
+2026-12-15 12:34:23,875 WARNING skipped 5320 batches with non-finite gradients this epoch
+2026-12-15 12:34:56,043 INFO epoch   9  train loss 0.6164 auc 0.7232 | val loss 0.6409 auc 0.6973  lr 2.74e-04  2305s
+2026-12-15 13:13:11,214 WARNING skipped 8285 batches with non-finite gradients this epoch
+2026-12-15 13:13:43,858 INFO epoch  10  train loss 0.6042 auc 0.7383 | val loss 0.6028 auc 0.7691  <- best  lr 1.89e-04  2327s
+2026-12-15 13:52:23,635 WARNING skipped 8967 batches with non-finite gradients this epoch
+2026-12-15 13:52:58,720 INFO epoch  11  train loss 0.6191 auc 0.7191 | val loss 0.6629 auc 0.7662  lr 1.18e-04  2354s
+2026-12-15 14:31:35,978 WARNING skipped 8563 batches with non-finite gradients this epoch
+2026-12-15 14:32:10,755 INFO epoch  12  train loss 0.6018 auc 0.7409 | val loss 0.5950 auc 0.7646  lr 6.46e-05  2351s
+2026-12-15 15:10:41,004 WARNING skipped 12060 batches with non-finite gradients this epoch
+2026-12-15 15:11:15,430 INFO epoch  13  train loss 0.6002 auc 0.7416 | val loss 0.6131 auc 0.7681  lr 2.94e-05  2344s
+2026-12-15 15:51:03,655 WARNING skipped 9090 batches with non-finite gradients this epoch
+2026-12-15 15:51:38,921 INFO epoch  14  train loss 0.5901 auc 0.7515 | val loss 0.5921 auc 0.7707  <- best  lr 1.27e-05  2360s
+2026-12-15 16:30:13,868 WARNING skipped 13769 batches with non-finite gradients this epoch
+2026-12-15 16:30:45,907 INFO epoch  15  train loss 0.5855 auc 0.7567 | val loss 0.6149 auc 0.7522  lr 1.00e-05  2345s
+2026-12-15 16:30:48,375 INFO done: best val AUROC 0.7707 at epoch 14 -> /storage/research/dbmr_luisierlab/temp/vhohenesche/results/music_201_b/joint63_centre_20k/model_best.pth
+2026-12-15 18:49:39,371 INFO device cuda:0 (NVIDIA H100 NVL), torch 2.1.0+cu118, amp bf16
+2026-12-15 18:49:39,451 INFO 63 RBPs: AGGF1 AUH BCCIP BUD13 CDC40 CSTF2 CSTF2T DDX3X DDX55 DDX59 DDX6 DKC1 EFTUD2 EIF3D FASTKD2 FKBP4 FUBP3 GRSF1 GRWD1 GTF2F1 HNRNPA1 HNRNPC HNRNPK HNRNPM HNRNPU HNRNPUL1 IGF2BP1 IGF2BP3 ILF3 LARP4 LARP7 LIN28B LSM11 NCBP2 NKRF NOL12 PCBP2 PPIG PTBP1 QKI RBFOX2 RBM15 RBM22 RPS5 SF3A3 SF3B4 SFPQ SMNDC1 SND1 SRSF1 SRSF7 SRSF9 SUB1 SUPV3L1 TAF15 TIA1 TRA2A TROVE2 U2AF1 U2AF2 UCHL5 XRCC6 XRN2
+2026-12-15 18:49:46,932 INFO loaded 63 RBP embeddings, dim 1024, residues 127-977 (padded to 977), 252 MB
+2026-12-15 18:49:52,809 INFO train: 2511080 windows over 63 RBPs in 126 files, 39298 blocks of 64, buffer 8 blocks, features (201, 1282)
+2026-12-15 18:49:52,841 INFO val: 157500 windows over 63 RBPs in 126 files, 2520 blocks of 64, buffer 1 blocks, features (201, 1282)
+2026-12-15 18:49:57,366 INFO resuming from last.pth at end of epoch 15
+2026-12-15 18:49:57,383 INFO continuing at epoch 16/15, best val AUROC 0.7707 at epoch 14
+2026-12-15 18:49:57,383 INFO nothing left to do: 15 epochs already done
