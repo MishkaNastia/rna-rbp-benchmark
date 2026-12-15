@@ -65,6 +65,69 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 00:25 · Change · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
+- **Q:** "regarde comment mes potes on fait pour push leur results (si ils ont push). et renomme music_5k en music_gpool_5k et les autres en music_centre_5k et music_centre_20k", then "oui renomme aussi dans le repo. c'est les noms définitifs des modèles", then "écrit encore un petit script qui fait un tableau des métriques qui sont des averages de rbp", and "make sure all the needed results are in the projects/rna-benchmark folder. Be careful, you are writing outside temp/vhohenesche, don't delete anything not made from you. […] Copy them, don't just move."
+- **A:** The three models are now named for what distinguishes them, in the repo and in `temp/` alike. Their numbers are published three ways: as committed CSVs under `final_report/music/`, as two generated figures, and as a copy in `projects/rna_benchmark/` following the layout the rest of the lab already uses there. No file belonging to anyone else was touched.
+
+- **The definitive model names.** The old names said which code tree produced a run, which stopped being the useful distinction once `music_201_b` could reproduce `music_joint` exactly with `--readout gpool`. The new ones say the readout and the training budget, which is what the report compares.
+
+  | before | now |
+  |---|---|
+  | `music_joint/joint63*` | `results/music_gpool_5k/` |
+  | `music_201_b/joint63_centre` | `results/music_centre_5k/joint63_centre` |
+  | `music_201_b/joint63_gpool` | `results/music_centre_5k/joint63_gpool` |
+  | `music_201_b/joint63_centre_20k` | `results/music_centre_20k/` |
+
+  `joint63_gpool` sits under `music_centre_5k` because it is the **control arm of
+  that matched pair**, run from the same tree in the same experiment; filing it
+  under `music_gpool_5k` would split the pair.
+
+- **How the others publish, since this decided the layout.** Anastasia has pushed
+  nothing (`results/` and `outputs/` hold only `.gitkeep` on
+  `aganshof/sequence-sets-verify`). Isaac has, and he **did not force-add past the
+  `results/*` ignore rule** — he created `final_report/`, which is not ignored, and
+  put there the numbers as flat CSV (`final_report/data/`, 438 KB over 15 files),
+  the scripts that rebuild every figure from them (`final_report/analysis/`), a
+  README with a CPU-only reproduce route, and `.sha256` files in place of weights.
+  He commits **no figure at all**: `reproduce.py` writes them to an untracked
+  `figs/`. That is copied here rather than invented.
+- In `projects/rna_benchmark` the shared layout is
+  `results/<model>/<experiment>/`, `checkpoints/<model>/<experiment>/`,
+  `predictions/<model>/<experiment>/` and `Models/<Model>/` for the upstream code
+  tree. The MuSIC copy follows it exactly.
+
+- **Changes in the repo:**
+  - `results/` (renamed with `git mv`, 26 files, history preserved): see the table above.
+  - `final_report/music/data/headline.csv` (new): 6 rows, 3 models x (real, identity control), the five headline metrics plus the per-RBP spread and counts.
+  - `final_report/music/data/per_rbp.csv` (new): 189 rows, 3 models x 63 RBPs x 4 metrics plus window counts.
+  - `final_report/music/make_tables.py` (new): rebuilds both CSVs from the three `heldout_scores.json`. The only step that needs lab data.
+  - `final_report/music/README.md` (new): what each model is, which number to report and why, the identity control, and what the figures show that the averages hide.
+  - `scripts/vhohenesche/music/plot_per_rbp_heatmap.py` (new, then changed): the 63 x 12 heat map. Rewritten to read `per_rbp.csv` instead of the score files, so a bare clone can rebuild it; output moved to `final_report/music/figs/`.
+  - `scripts/vhohenesche/music/plot_summary_table.py` (new): the 3 x 4 summary table, sharing `METRIC_HUE` and `ramp()` with the heat map so the two agree on colour.
+  - `.gitignore` (changed): `final_report/*/figs/`. The CSV is the artifact and the PNG is derived from it, so committing the PNG would let the two drift apart.
+- **Choices:**
+  - **Four columns in the summary table, not two.** Of the five headline metrics, four are averages over RBPs and one (`auroc_pooled_all_windows`) is not — it pools all 515,398 windows, so it has no per-RBP counterpart. The per-RBP metrics and the RBP-averaged metrics are *the same four quantities at two levels of aggregation*, not two disjoint sets, so there is nothing to subtract. The pooled figure is printed as a footnote rather than given a column, to keep one kind of number in the grid.
+  - Colour is one sequential ramp per metric (blue, orange, aqua, violet — slots 1, 2, 3 and 7 of the reference palette), normalised across models within a metric, so a darker column means a better model. Scales are not shared between metrics: AUROC and balanced accuracy occupy different ranges, and one scale would make the model look worse at a metric merely because that metric is bounded lower. The palette validator is a Node script and there is no `node` on this machine, so it was **not run**; every column also carries its metric name, so identity never rests on colour alone.
+  - Only the three reported models were published to `projects/`. The OOM run, the faithful-upstream run and the matched `gpool` control arm stay in the repo and in `temp/`: they are lab history, and a shared folder that mixes them with the reported models invites someone to cite the wrong one.
+  - `Models/MuSIC/` was copied although the request named only embeddings, weights and scores. A `.pth` only loads into the graph that produced it, so weights without the module are not usable by anyone else; `Models/` exists in that project for exactly this. Its `README_LAB.md` states which readout each checkpoint needs, since a mismatch can fail loudly or mismatch quietly.
+- **Published to `projects/rna_benchmark`** (copied, never moved; `cp -n` throughout so nothing could be overwritten):
+  - `results/music/{gpool_5k,centre_5k,centre_20k}/` — 15 metric files, plus `summary.csv`, `per_rbp.csv`, both PNGs and a README. 1.1 MB.
+  - `checkpoints/music/<model>/model_best.pth` — 3 x 54 MB, **md5-verified against the source** after copying.
+  - `predictions/music/gpool_5k/heldout_predictions.npz` — 2 MB, md5-verified. Only this model has one; the other two were scored without `--save-predictions`.
+  - `Models/MuSIC/` — 51 files, 353 KB, `__pycache__` stripped.
+  - The 63 ProtT5 embeddings were **not** copied: they are already at
+    `protein_embedding_prott5/prot_t5_xl_uniref50/` from 2026-12-03 and were
+    verified byte-identical (111/111 files, md5 to md5), so re-copying would have
+    duplicated 230 MB for nothing.
+- **Ran:** `ruff check .` → All checks passed; `ruff format --check .` → 70 files already formatted; `pytest -q` → 251 passed. Both figures regenerate from the committed CSVs. Checked before writing that `results/music`, `checkpoints/music`, `predictions/music` and `Models/MuSIC` did not already exist; checked after that no file under them belongs to another user.
+- **Corrected:** told the user "sur les 5 métriques du headline, 4 ont une valeur par RBP" without flagging that his "6 métriques" was wrong, which left him deriving "4 per-RBP, so 2 remain". The likely source of the 6 is that `per_rbp` has six keys — four metrics plus `n` and `positives`, which are counts. Said plainly this time.
+- **Not done:**
+  - The sbatch files in `temp/vhohenesche/code/` still write to the pre-rename paths (`$V/results/music_joint/...`). Every run they describe is finished and re-running one would simply recreate the old folder, so they were left alone.
+  - `temp/vhohenesche/code/` and `scripts/vhohenesche/music/` still differ cosmetically; reconciling them and deleting the `temp/` copy is still open.
+  - `predictions/music/` covers one model of three. Producing the other two is a
+    re-score with `--save-predictions`, about 9 minutes each, not run because the
+    user closed the inference phase.
+
 ### 2026-12-15 22:10 · Change · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
 - **Q:** "ou en sont les jobs ?", "y'a pas moyen de le lancer sur d'autres machines ?", "c'est quoi une step ?", "tu as fais les scores pour ce 3e music modèle, meme s'ils ne sont pas bons ?", "oui vasy c'est que 9min lance", "les scores des 3 modèles, ils sont ou (quels paths) ? et ils scorent quoi exactement ?", "ajoute les résultats 20k dans repo, update handoff, et git push". Trainings and inference are now closed on the user's instruction ("j'ai plus le temps […] Les trainings et inférence c'est fini"); what remains is code cleaning and commits.
 - **A:** The 20 k run finished at **val AUROC 0.7707 (epoch 14)** and scores **0.7671 avg AUROC on the held-out split**, the best MuSIC model of the three. The gain from 4x the data is **+0.0040 held-out**, not the +0.0137 the validation curve suggested. The identity control on this model is **+0.0001**, i.e. exactly nothing, which is now a three-run pattern. Its metric tables are in `results/`; no further runs are planned.
