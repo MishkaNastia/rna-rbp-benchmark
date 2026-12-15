@@ -1,0 +1,47 @@
+# Step 2 of the linear probing experiment: frozen final-layer embeddings of the site table
+# (src/probing/embed.py, run by scripts/probing/embed.py).
+#
+# Values in braces are filled in from the paths of conf/probing/config.yaml ({root},
+# {scratch}, {sites_dir}, {embedding_dir}, ...). Every model reads the same site table,
+# {sites_dir}/sites.csv.gz, and writes {embedding_dir}/<model>/ (a run with --limit writes
+# {embedding_dir}/debug-<limit>/<model>/): target.npy and mean.npy, float32 [sites, dim], and
+# manifest.json.
+
+# The first batches of a run are encoded again one window at a time; the largest difference
+# from the batched vectors goes into the manifest.
+check_batches: 2
+# Memmaps are flushed and progress.json is written every this many batches (resume points).
+commit_every: 100
+
+models:
+  # DNABERT-2 (BPE tokens): the copy inside the CORAL repo (paths.models.coral.rna_encoder),
+  # loaded with trust_remote_code from the folder. Environment coral; without flash_attn its
+  # attention runs in PyTorch.
+  dnabert2:
+    weights: "{root}/Models/Coral/DNABERT-2-117M"
+    dim: 768
+    alphabet: DNA
+    batch_size: 256
+  # RNA-FM (one token per nucleotide), multimolecule, the Hugging Face commit of the RNA-FM
+  # CORAL runs (conf/coral_rna_fm.yaml), read from its snapshot folder. Environment coral-rna-fm.
+  rna_fm:
+    weights: "{root}/protein_embedding/huggingface_cache/hub/models--multimolecule--rnafm/snapshots/7d6e73ad3b48e042b378f9a788a56ccb4d573a27"
+    dim: 640
+    alphabet: RNA
+    batch_size: 256
+  # RiNALMo-mega (one token per nucleotide), multimolecule, present only in misaac's Hugging
+  # Face cache; read from its snapshot folder, never written. Environment coral-rna-fm.
+  rinalmo_mega:
+    weights: /storage/research/dbmr_luisierlab/temp/misaac/code/CS-433-RNA-LM/.cache/huggingface/hub/models--multimolecule--rinalmo-mega/snapshots/5e3a682eb856148fe81f12a25301962c9ffaf0ed
+    dim: 640
+    alphabet: RNA
+    batch_size: 256
+  # HydraRNA (one token per nucleotide, DNA letters in its dictionary): paths.models.hydra_rna.
+  # float16 on GPU (its flash-attention needs it), a window that overflows is encoded again in
+  # bfloat16. Environment coral-hydra-rna (Python 3.9, no pyarrow).
+  hydra_rna:
+    checkpoint: "{root}/Models/HydraRNA/weights/HydraRNA_model.pt"
+    dictionary: "{root}/Models/HydraRNA/dict"
+    dim: 1024
+    alphabet: DNA
+    batch_size: 256

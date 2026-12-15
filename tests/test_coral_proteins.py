@@ -1,4 +1,4 @@
-    """Reader of the saved CORAL protein states (needs the CORAL environment, no model weights)."""
+"""Reader of the saved CORAL protein states (needs the CORAL environment, no model weights)."""
 
 import hashlib
 
@@ -24,7 +24,7 @@ def cfg():
 @pytest.fixture(scope="module")
 def protein_tokenizer(cfg):
     from transformers import AutoTokenizer
-    
+
     return AutoTokenizer.from_pretrained(cfg.model.protein_encoder)
 
 
@@ -121,3 +121,56 @@ def test_states_of_another_sequence_are_refused(
         torch.save({"embeddings": {"AAA": {**entry, "last_hidden_state": state}}}, cache)
     with pytest.raises(ValueError, match=message):
         load_protein_states(cache, fasta, "AAA", protein_tokenizer)
+
+
+def test_saved_states_equal_the_existing_file(cfg, tmp_path) -> None:
+    """``save_protein_states`` against the file misaac's cache script wrote (GPU run)."""
+    import json
+
+    import torch
+
+    from src.coral_pipeline.proteins import save_protein_states
+    from src.proteins.registry import read_fasta, write_fasta
+
+    records = {
+        header.partition("|")[0]: (header, seq) for header, seq in read_fasta(cfg.paths.rbp_fasta)
+    }
+    names = sorted(records, key=lambda name: len(records[name][1]))[:2] + ["QKI"]
+    write_fasta(tmp_path / "three.fasta", [records[name] for name in names])
+    run_cfg = load_config(
+        "coral",
+        [
+            "model.device=cpu",
+            "protein_states.batch_size=2",
+            f"protein_states.fasta={tmp_path}/three.fasta",
+            f"protein_states.output={tmp_path}/states.pt",
+        ],
+    )
+
+    output = save_protein_states(run_cfg)
+
+    ours = torch.load(output, weights_only=True)
+    theirs = torch.load(cfg.paths.coral_protein_states, weights_only=True)
+    assert list(ours) == list(theirs)
+    assert list(ours["embeddings"]) == names
+    for key in ("model", "input", "embedding_config"):
+        assert list(ours[key]) == list(theirs[key])
+    assert {**ours["model"], "adapter_checkpoint": ""} == {
+        **theirs["model"],
+        "adapter_checkpoint": "",
+    }
+    for name in names:
+        mine, saved = ours["embeddings"][name], theirs["embeddings"][name]
+        assert list(mine) == list(saved)
+        assert torch.equal(mine["input_ids"], saved["input_ids"])
+        assert torch.equal(mine["attention_mask"], saved["attention_mask"])
+        assert mine["sequence_sha256"] == saved["sequence_sha256"]
+        assert mine["source_fasta_header"] == saved["source_fasta_header"]
+        gap = (mine["last_hidden_state"] - saved["last_hidden_state"]).abs().max().item()
+        print(f"{name}: max |ours - saved| state {gap:.2e}")
+        assert gap < 1e-4
+    manifest = json.loads((tmp_path / "states.pt.json").read_text())
+    assert manifest["protein_ids"] == sorted(names)
+
+    with pytest.raises(FileExistsError):
+        save_protein_states(run_cfg)
