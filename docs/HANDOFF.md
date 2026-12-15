@@ -65,6 +65,57 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 00:55 · Change · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
+- **Q:** "fait bien ces deux prédictions et met tout bien en place comme la première prédiction. Et pourquoi il n'y a pas les weights de chaque music modèle ? et t'as dit qqpart dans projects/rna-benchmark/MuSIC que le model.py est modifié pour enlever le gpool avec le paramètre centre ? car ducoup c'est pas exactement le modèle d'internet."
+- **A:** The two missing prediction dumps were produced and published, and the re-score **reproduced every published metric to the last printed digit**. The weights were already published — in `checkpoints/music/`, not `results/`, which is where the rest of the lab puts them. The architecture change was documented, but only in a file that upstream's own `README.md` would outrank; it now has a notice named for the problem and a verified diff.
+
+- **Jobs 25216410 (`centre_5k`) and 25216412 (`centre_20k`)**, COMPLETED in 8 min 39 each on RTX 4090s, same flags as the first dump plus `--save-predictions`. The scores were written to a throwaway `heldout_scores_rescore.json` rather than over the published file, so the two could be compared instead of silently replaced.
+- **Reproducibility check, an unplanned result worth keeping.** Both re-scores matched the published numbers exactly — all five headline metrics and the identity control, to every digit printed (e.g. `centre_20k` avg AUROC 0.7671346743 both times, identity control 0.7670748209 both times). So the reported figures are not a one-off draw, and the scoring path is deterministic given the checkpoint and `--control-seed 0`. The duplicate score files were then deleted.
+- All three `heldout_predictions.npz` hold the same five arrays aligned at 515,398 entries: `y`, `rbp_ids`, `rbps`, `real`, `identity_control`. Any further metric — another threshold, a per-region breakdown, a bootstrap confidence interval — is now computable without a GPU and without the 266 GB RNA cache, which matters because that cache is on scratch and is deleted after 30 days.
+
+- **The weights question.** They were published in the first pass and are at
+  `checkpoints/music/{gpool_5k,centre_5k,centre_20k}/model_best.pth`, 54 MB each,
+  md5-verified. They are not in `results/` because the shared project separates
+  the two (`checkpoints/coral_hydra_rna/`, `Models/Coral/checkpoints/`). **Not**
+  copied: the `last.pth` of each run, 162 MB apiece, which carry the Adam state
+  and are only useful for resuming training, not for using the model. Offered,
+  not done — 486 MB for a capability nobody has asked for.
+
+- **The "not exactly the model from the internet" problem was real.** The change
+  was described in `Models/MuSIC/README_LAB.md`, but `Models/MuSIC/README.md` is
+  **upstream's own README**, so anyone opening that folder reads the description
+  of the published model first and may never reach the lab note. Fixed by making
+  the deviation impossible to miss and, more importantly, verifiable:
+  - `Models/MuSIC/MODIFIED_FROM_UPSTREAM.md` (new): named for the problem, states
+    that **exactly one upstream file is modified** — `model_code/model.py`, and
+    not `main.py`, `utils.py`, `RBP_embedding.py`, `train_code/`,
+    `data_gerenate/`, `RNAtools/` or `pretrained_model/`. Established with
+    `diff -rq`, not from memory. Also states which `--readout` each checkpoint
+    needs, and that `--readout gpool` reproduces the published architecture
+    exactly, which is what makes the three-way comparison legitimate.
+  - `Models/MuSIC/lab_changes/model.py.patch` (new): the actual 113-line diff.
+    **Verified to replay** — applying it to the vendored upstream copy reproduces
+    the published file byte for byte, so the claim is checkable rather than
+    asserted.
+  - `Models/MuSIC/README_LAB.md` (changed): a three-line banner at the top
+    pointing at both.
+  - Caveat written into the file: the diff is against **our vendored copy** of
+    upstream, not a fresh GitHub clone, because the cluster nodes have no network.
+- **Choices:**
+  - The `need_weights=False` edit sits in the same modified file and is called out
+    separately in the notice as a pure speed change with no effect on the
+    arithmetic, so a reader comparing against the paper does not mistake it for a
+    second architectural difference.
+  - `CNN.__init__` keeps `readout="gpool"` as its default even though our own
+    entry points default to `centre`: an upstream caller that knows nothing about
+    the argument then gets upstream's behaviour.
+- **Ran:** both scoring jobs; the metric comparison above; md5 verification of all
+  three published `.npz` against their sources; a structural check that the three
+  dumps carry identical arrays and shapes; `patch` replay of the diff; a check
+  that no file under the four published directories belongs to another user (0).
+- **Not done:** the `last.pth` files, as above. The sbatch files in
+  `temp/vhohenesche/code/` still name the pre-rename result paths.
+
 ### 2026-12-16 00:25 · Change · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
 - **Q:** "regarde comment mes potes on fait pour push leur results (si ils ont push). et renomme music_5k en music_gpool_5k et les autres en music_centre_5k et music_centre_20k", then "oui renomme aussi dans le repo. c'est les noms définitifs des modèles", then "écrit encore un petit script qui fait un tableau des métriques qui sont des averages de rbp", and "make sure all the needed results are in the projects/rna-benchmark folder. Be careful, you are writing outside temp/vhohenesche, don't delete anything not made from you. […] Copy them, don't just move."
 - **A:** The three models are now named for what distinguishes them, in the repo and in `temp/` alike. Their numbers are published three ways: as committed CSVs under `final_report/music/`, as two generated figures, and as a copy in `projects/rna_benchmark/` following the layout the rest of the lab already uses there. No file belonging to anyone else was touched.
