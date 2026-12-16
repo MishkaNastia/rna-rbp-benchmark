@@ -44,6 +44,13 @@ logs/*
 !/results/statistics/*.csv
 !/results/statistics/*.md
 
+# ... and the research audit of the released results (scripts/audit.py, docs/RESEARCH_AUDIT.md).
+# Its tables are the provenance of every number in that document - which file, which rows and
+# which column each came from - so they are tracked with it. They are small and CPU-derived
+# from the tracked CSVs; nothing here is a run output.
+!/results/audit/
+!/results/audit/*.csv
+
 # SLURM. Jobs write logs/%x-%j.{out,err} and Hydra writes outputs/slurm/<job>-<id>/, both
 # already ignored above; these catch a job that was submitted without -o/-e.
 slurm-*.out
