@@ -148,6 +148,119 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 17:35 · Change
+- **Q:** "commit this".
+- **A:** Committed as **`23ba0d6` "Restructure the release around the four experiments"**: 266
+  files, +38,083 / -7,581. **Not pushed** - a push still needs your word, and the GitHub
+  repository is public. This is the restore point the whole restructuring had been missing.
+- **What is in it:** the four-experiment layout, `appendix/`, the tracked `figures/` with its
+  three-stage task, the probing evaluation moved into `src/probing/`, the weight workflow, the
+  rewritten README and docs, and the anonymisation.
+- **Left out on purpose:** the statistics task the parallel session is writing
+  (`conf/statistics.yaml`, `scripts/statistics.py`, `src/analysis/statistics/`,
+  `tests/test_statistics.py`, `results/statistics/`). Why: two of its files changed four seconds
+  before the commit was prepared, so committing them would have captured a half-written state and
+  taken that session's milestone out of its hands. Its `.gitignore` rules and its log entries
+  **are** in the commit, because both files are shared and could not be split.
+- **Choices** (not specified by the user):
+  - **The two remaining tracked notebooks were untracked**, keeping both files on disk
+    (`appendix/notebooks/03_probing_results.ipynb`,
+    `appendix/failure_analysis/notebooks/05_coral_failure_and_context.ipynb`). Why: they survived
+    only because an earlier `git mv` staged them past the `*.ipynb` ignore rule, while the other
+    three notebooks moved with a plain `mv` and dropped out of tracking. Five archived notebooks,
+    two tracked and three not, contradicted `CLAUDE.md` ("old notebooks ... are not tracked").
+    Option not taken: tracking all five, which would have put 600 KB of run output in the release.
+  - **The commit reuses the author identity of the existing commits**, passed with `git -c` so
+    nothing was written to any git config. Why: `user.name` and `user.email` are unset in this
+    environment and every earlier commit on this branch carries that identity. Say if the
+    anonymisation should extend to the git author of future commits.
+- **Ran:** before committing - `pixi run -- pytest` (679 passed, 4 skipped, 53 deselected; the
+  parallel session's `tests/test_statistics.py` excluded, since it is not in the commit),
+  `pixi run lint` clean, `figures.stage=check` clean, and a guard over the staged set for weights,
+  data files and ignored folders: none staged, 14.3 MB in total, the largest file the 7 MB audit
+  CSV that decision 2 of 14:43 asks to track.
+- **Not done:** no push. The HydraRNA upload still waits on you.
+
+### 2026-12-16 17:26 · Change
+- **Q:** "yes, go ahead with the zero-shot stage" (step 2 of the statistical analysis plan).
+- **A:** Done, and it needed no recomputation: P2 of the failure analysis had already saved
+  every gene-bootstrap replicate of every experiment
+  (`baseline/rbps/<RBP>/replicates.npz`, `[runs, cell_lines, metrics, 1000]`, one shared set of
+  gene draws for all runs and RBPs), so the stage reads them, averages over an RBP's cell lines
+  **inside each draw**, and uses them for the per-RBP intervals and the two-level intervals.
+  The stage runs in 19 s and reproduces all eight published means to four decimals.
+  Results, paired over the 98 RBPs (an RBP's value is the mean over its cell lines):
+  - **Six of the eight arms are significantly below chance** on AUROC (Holm-adjusted Wilcoxon
+    p from 1e-9 to 0.006). The two that are not are the released checkpoint at 1,001 nt
+    (-0.0038, p = 0.22) and frozen DNABERT-2 at 1,001 nt (-0.0003, p = 0.40) - and for the
+    latter TOST says it is **equivalent to chance** within the 0.01 margin, which is a stronger
+    statement than "not significant".
+  - **The AUROC/AUPRC dissociation the audit flagged survives correction.** Frozen DNABERT-2 is
+    +0.0237 AUPRC **above** chance (Holm p = 2.7e-4) while its AUROC is exactly at it; the
+    released checkpoint at 1,001 nt is +0.0134 above (Holm p = 0.029). A weak high-precision
+    signal inside an otherwise uninformative ranking.
+  - **RNA-specific encoders are worse**: RNA-FM - DNABERT-2 = **-0.0219** [-0.0372, -0.0066]
+    (Holm p = 4.8e-4, worse in 60 of 98 RBPs by their own gene CI), RiNALMo - DNABERT-2 =
+    **-0.0265** [-0.0403, -0.0126] (Holm p = 1e-9). RNA-FM - RiNALMo is +0.0046, not
+    significant and practically small.
+  - **Window length: the trend is real, the monotonicity is not.** 1,001 - 101 nt = **+0.0240**
+    [+0.0147, +0.0333] (Holm p = 1e-5, better in 65 of 98), slope **+0.0059 per doubling**
+    [+0.0029, +0.0088]. But the step from 201 to 401 nt is **-0.0026**, equivalent to zero, and
+    **no RBP of the 98 has a perfectly monotone five-point ladder** (mean within-RBP rank
+    correlation 0.29 [0.16, 0.43]). macro-F1 moves the other way at every step
+    (-0.0085 per doubling [-0.0120, -0.0050]).
+  - **The 401-vs-101 gain is driven by a few RBPs** (5 of 98 carry 75 % of it, 3 carry half, the
+    trimmed mean falls from 0.0071 to 0.0051) while the 1,001-vs-101 gain is broad (11 RBPs for
+    half, the most improved contributes 9 %). The concentration statistic separates them.
+- **Changes:**
+  - `src/analysis/statistics/zero_shot.py` (new): the stage. Reads `baseline/metrics.csv`,
+    `baseline/intervals.csv` and the 98 `replicates.npz`, and writes
+    `zero_shot_{checks,descriptives,vs_chance,contrasts,consistency,length_trend}.csv`.
+  - `src/analysis/statistics/testing.py` (changed): added `unit_trend`, which fits the ladder
+    **inside each unit** and returns one slope and one rank correlation per RBP, so the test
+    over RBPs stays paired. Five window widths of the same 98 RBPs are not five samples.
+  - `conf/statistics.yaml` (changed): the `zero_shot` block - the runs with what each holds
+    fixed, the eleven declared contrasts, the trend ladder; and `concentration_share` moved
+    from the probing block to the top level, since both stages use it.
+  - `src/analysis/statistics/__init__.py`, `src/analysis/statistics/probing.py` (changed): the
+    new stage in `STAGES`, and probing reads the moved setting.
+  - `tests/test_statistics.py` (changed): three more tests - `unit_trend` against a
+    hand-computed ladder and its error case, and the stage end to end on a synthetic baseline
+    folder (four RBPs, two of them single-cell-line, a rising AUROC ladder and a falling
+    macro-F1 one). 18 tests.
+- **Choices:**
+  - **No comparison crosses the two run groups.** The five length arms share the released
+    checkpoint; the three fold-256 arms share the training fold, head and width. A
+    `held_fixed` column states what each contrast isolates, and `pretrained_dnabert2_l1001`
+    versus `frozen_dnabert2_l1001` - same encoder, same width - is deliberately **not**
+    declared, because the training data and the head both change. Not taken: ranking all eight
+    arms against each other, which the audit's table invites and the design does not support.
+  - **The unit is the RBP, not the experiment.** The 140 experiments are not 140 observations:
+    42 RBPs are assayed in both cell lines and their two values correlate at Spearman
+    0.63-0.87. The per-experiment counts are read from the published `intervals.csv` and
+    reported as a description of spread, never as a sample size.
+  - **macro-F1 is described and compared but never tested against a null**, because a
+    degenerate classifier does not score 0.5 on it; only AUROC and AUPRC have a 0.5 null here,
+    and only because every RBP and split is exactly 1:1.
+  - **Holm is applied across the eight runs within a metric** even though the runs are not
+    independent (they score the same sites; L801 and L1001 correlate at 0.976). Holm is valid
+    under any dependence, so it is conservative here rather than wrong; the alternative, no
+    correction, would have been.
+  - The check tolerates 0.005 between the mean of an arm's draws and its point estimate: a
+    bootstrap mean is not the point estimate. The worst gap over all 24 run-metric pairs is
+    0.0040, which is the resampling noise of 1,000 draws and not a mismatch of tables.
+- **Dropped:** a first version of the config wrote the contrast families as unquoted YAML flow
+  mappings (`{family: encoder (fold 256, 1,001 nt), ...}`). The commas inside the value split
+  the flow mapping, so the family silently became `encoder (fold 256`. Caught on the first real
+  run by the truncated names in the output; the strings are now quoted and the parsed config
+  was checked.
+- **Ran:** `python scripts/statistics.py statistics.stage=zero_shot` (19 s, 3 checks passed, 6
+  tables); `pixi run check`.
+- **Not done:** the sequence-context stage, MuSIC, between-RBP variability,
+  `statistical_summary.csv`, `STATISTICAL_REPORT.md` and `figures/statistics/`. Nothing is
+  committed.
+
+
 ### 2026-12-16 17:20 · Change
 - **Q:** "yes, run the figure CSV consistency check".
 - **A:** Run, and it passes: **38,588 values compared, 0 mismatches** (664 for figure 1, 5,263 for
