@@ -38,6 +38,18 @@ PROTT5_MODEL = ROOT / "projects/rna_benchmark/protein_embedding_prott5/model/pro
 
 
 def read_fasta(path: Path) -> list[tuple[str, str]]:
+    """Parse a FASTA file into (identifier, sequence) pairs.
+
+    Parameters
+    ----------
+    path
+        FASTA file to read.
+
+    Returns
+    -------
+    list of tuple of str
+        One ``(header, sequence)`` pair per record, in file order.
+    """
     records, header, seq = [], None, []
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -55,6 +67,7 @@ def read_fasta(path: Path) -> list[tuple[str, str]]:
 
 
 def main() -> None:
+    """Embed every protein in the FASTA and write one .npz per RBP."""
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

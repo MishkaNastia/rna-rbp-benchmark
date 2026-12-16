@@ -35,12 +35,17 @@ import argparse
 import logging
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import h5py
 import numpy as np
 import pandas as pd
 import torch
+
+if TYPE_CHECKING:  # only importable with the MuSIC tree on sys.path
+    from train_code.rna_embedding_RiNALMo import RiNALMo_Embedder
 
 LOG = logging.getLogger("embed_rna")
 
@@ -75,10 +80,10 @@ def fit_length(embedding: np.ndarray, max_length: int) -> np.ndarray:
 def embed_file(
     tsv: Path,
     out_h5: Path,
-    embedder,
+    embedder: RiNALMo_Embedder,
     max_length: int,
     batch_size: int,
-    convert_structure,
+    convert_structure: Callable[[str, int], np.ndarray],
     dtype: np.dtype = np.float16,
 ) -> int:
     """Embed every row of ``tsv`` into ``out_h5``; returns the number of sequences."""

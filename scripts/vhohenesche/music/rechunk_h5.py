@@ -83,6 +83,7 @@ def rechunk_file(path: Path, dry_run: bool = False) -> tuple[bool, float]:
 
 
 def main() -> None:
+    """Rewrite one HDF5 shard with row-contiguous chunks."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data-root", type=Path, required=True)
     ap.add_argument("--rbp", required=True)

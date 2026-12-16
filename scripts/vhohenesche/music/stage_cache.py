@@ -92,6 +92,7 @@ def verify(src: Path, dst: Path) -> None:
 
 
 def main() -> int:
+    """Copy the dataset to node-local scratch; return a shell exit status."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--src", type=Path, required=True, help="shared-storage within_species dir")
     ap.add_argument("--dst", type=Path, required=True, help="node-local destination")

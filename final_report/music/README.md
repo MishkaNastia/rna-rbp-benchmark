@@ -1,8 +1,8 @@
 # MuSIC: the numbers behind the report
 
-Everything the report cites about MuSIC, as two flat CSVs plus the script that
-draws the figure. Nothing here needs lab access or a GPU: `data/` is committed,
-so a bare clone can rebuild the figure and check every number.
+Everything the report cites about MuSIC, as three flat CSVs plus the scripts
+that draw the figures. Nothing here needs lab access or a GPU: `data/` is
+committed, so a bare clone can rebuild the figures and check every number.
 
 ```bash
 python scripts/vhohenesche/music/plot_per_rbp_heatmap.py
@@ -30,6 +30,36 @@ cross-attention, so the attention runs over the protein's residues alone and the
 position of the site is gone by the time the protein is consulted. `centre`
 keeps all 201 positions and reads the prediction from the centre one — the
 position the label is actually about. That single change is worth +0.08 AUROC.
+
+## The training runs
+
+Common to all three: batch 64, AdamW, weight decay 1e-6, cosine schedule over
+the planned epochs, bf16 autocast, seed 0, `pos_weight` 1.0, RiNALMo embeddings
+frozen, 157,500 validation windows. What differs:
+
+| | gpool 5k | centre 5k | centre 20k |
+|---|---|---|---|
+| training windows | 630,000 | 630,000 | 2,511,080 |
+| steps per epoch | 9,954 | 9,954 | 39,298 |
+| learning rate | 1e-3, then 1e-4 | 1e-3 | 1e-3 |
+| epochs run | 47, then 12 | 16 | 15 |
+| best epoch | 9 (of the 2nd phase) | 11 | 14 |
+| best val AUROC | 0.6858 | 0.7570 | 0.7707 |
+
+`gpool 5k` ran in two phases: 47 epochs at lr 1e-3, which peaked at 0.6462 and
+then drifted, followed by 12 epochs resumed from that best checkpoint at lr
+1e-4, which reached 0.6858. Both phases are in `data/training_curves.csv` under
+`phase`.
+
+Validation AUROC swings by up to 0.09 between consecutive epochs on all three
+runs, so a single epoch's validation number means little — this is why the
+models are compared on the held-out set and not on validation. `centre 20k`
+looks dead in the middle of its run (0.7080 → 0.6352 → 0.6775 → 0.6315 →
+0.6037, with 1,649 batches skipped for non-finite loss at epoch 4) and recovers
+to its best score as the cosine schedule decays the learning rate; the skipped
+batches fall to 650, then 25, then 0. Degradation tracks **steps at a high
+learning rate**, not epochs, which is why the 20 k run hits that trough four
+times earlier in epoch terms than the 5 k runs do.
 
 ## Held-out set
 
@@ -80,6 +110,19 @@ barely moves (0.675 → 0.763 → 0.777) and SRSF9 is actually *worse* under
 `centre 5k` (0.776) than under `gpool` (0.796) before `centre 20k` recovers it
 to 0.848. The step from 5 k to 20 k is nearly invisible in AUROC but clear in
 balanced accuracy, RBP by RBP: more data bought calibration, not ranking.
+
+## `data/training_curves.csv`
+
+90 rows, one per model, phase and epoch: training loss and AUROC, validation
+loss and AUROC, and the wall-clock seconds the epoch took. This is the committed
+replacement for the raw `history.json` and `train.log` files, which live under
+the git-ignored `results/` tree and in the lab store at
+`projects/rna_benchmark/results/music/`.
+
+Two diagnostic runs are not in this CSV because the report does not cite them
+and neither produced a published checkpoint: a 32-epoch `gpool` control under
+the `centre`-capable code, and a first attempt killed by an OOM after one epoch.
+Both remain in the lab store.
 
 ## Regenerating the tables
 

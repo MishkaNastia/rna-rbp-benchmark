@@ -29,17 +29,30 @@ import json
 import logging
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import torch
 from torch import nn
+
+if TYPE_CHECKING:  # the lab's `joint` package is only importable with MuSIC on sys.path
+    from joint.rbp_embeddings import RbpEmbeddings
 
 LOG = logging.getLogger("bench_epoch")
 
 
 def time_steps(
-    model, device, loader, rbp_emb, criterion, optimizer, n_steps, warmup, amp_dtype=torch.bfloat16
-):
+    model: nn.Module,
+    device: str,
+    loader: Iterable[tuple[torch.Tensor, torch.Tensor, torch.Tensor]],
+    rbp_emb: RbpEmbeddings,
+    criterion: nn.Module,
+    optimizer: torch.optim.Optimizer,
+    n_steps: int,
+    warmup: int,
+    amp_dtype: torch.dtype | None = torch.bfloat16,
+) -> tuple[float, int, float | None]:
     """Run ``n_steps`` training steps, returning (seconds, windows, warmup_seconds).
 
     Mirrors ``joint.train_loop.train_epoch``: same precision, same absence of per-step
@@ -82,6 +95,7 @@ def time_steps(
 
 
 def main() -> None:
+    """Time a fixed number of training steps and print the per-epoch estimate."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--music-dir", type=Path, required=True)
     ap.add_argument("--data-root", type=Path, required=True)

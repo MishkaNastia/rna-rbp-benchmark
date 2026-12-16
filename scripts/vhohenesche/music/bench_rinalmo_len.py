@@ -27,6 +27,7 @@ from train_code.rna_embedding_RiNALMo import RiNALMo_Embedder
 
 
 def main() -> None:
+    """Time a RiNALMo forward pass at each requested window length."""
     weights = sys.argv[1]
     lengths = [int(a) for a in sys.argv[2:]] or [201, 512, 1024]
     device = "cuda:0" if torch.cuda.is_available() else "cpu"

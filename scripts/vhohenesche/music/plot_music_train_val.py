@@ -13,7 +13,19 @@ OUT = ROOT / "plots"
 TRAIN_C, VAL_C = "#2a6fdb", "#e0672b"
 
 
-def load(run):
+def load(run: str) -> tuple[list[dict], dict]:
+    """Read one run's per-epoch history and its run metadata.
+
+    Parameters
+    ----------
+    run
+        Directory name of the run under :data:`ROOT`.
+
+    Returns
+    -------
+    tuple
+        ``(history, run_metadata)`` as parsed from the run's two JSON files.
+    """
     h = json.loads((ROOT / run / "history.json").read_text())
     r = json.loads((ROOT / run / "run.json").read_text())
     return h, r
