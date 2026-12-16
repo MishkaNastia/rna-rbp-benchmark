@@ -2,7 +2,7 @@
 """Summarize CORAL classification metrics across RNA window lengths.
 
 Input directories must be the outputs of
-``analyze_attention_profile_classification.py`` (one ``metrics.csv`` per
+``score_released.py`` (one ``metrics.csv`` per
 length). The script preserves per-RBP rows and estimates paired RBP trends per
 doubling of RNA sequence length.
 """

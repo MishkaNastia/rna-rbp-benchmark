@@ -7,8 +7,8 @@ import pandas as pd
 from scipy.stats import t
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / "archive"
-OUT = ROOT / "generated"
+INPUT = ROOT / "figures"
+OUT = INPUT
 MODELS = {
     "dnabert2": "DNABERT-2",
     "rna_fm": "RNA-FM",
@@ -19,9 +19,8 @@ LENGTHS = (101, 201, 401, 801, 1001)
 
 
 def save(table, folder, name):
-    directory = OUT / folder
-    directory.mkdir(parents=True, exist_ok=True)
-    table.to_csv(directory / f"{name}.csv", index=False)
+    OUT.mkdir(parents=True, exist_ok=True)
+    table.to_csv(OUT / f"{folder}_{name}.csv", index=False)
 
 
 def holm(p):
@@ -35,10 +34,10 @@ def holm(p):
 
 
 def validation():
-    folder = ARCHIVE / "validation"
+    records = pd.read_csv(INPUT / "01_validation_history.csv")
     epochs = []
     for key, name in MODELS.items():
-        run = pd.read_csv(folder / f"metrics_{key}.csv")
+        run = records.loc[records.encoder == key].drop(columns="encoder")
         val = run[run.phase == "validation"]
         if len(run) != 20 or val.epoch.nunique() != 10 or run.duplicated(["phase", "epoch"]).any():
             raise ValueError(f"Incomplete history for {name}")
@@ -50,18 +49,18 @@ def validation():
     save(history, "01_validation", "epochs")
     chosen = history[history.selected & history.phase.eq("validation")]
     original = (
-        pd.read_csv(folder / "released.csv")
+        pd.read_csv(INPUT / "01_validation_released.csv")
         .pivot(index="model", columns="metric", values="value")
         .reset_index()
     )
     scores = pd.concat([chosen, original.assign(phase="validation", fold=2161)], ignore_index=True)
-    save(scores, "01_validation", "validation")
+    save(scores, "01_validation", "selected")
     return scores
 
 
 def probing():
-    folder = ARCHIVE / "probing"
-    frame = pd.read_csv(folder / "per_rbp.csv")
+    folder = INPUT
+    frame = pd.read_csv(folder / "02_probing_per_rbp.csv")
     wide = frame.pivot(index="rbp", columns="feature_set", values="auroc")
     if (
         wide.shape != (63, 5)
@@ -73,7 +72,7 @@ def probing():
     half = t.ppf(0.975, 62) * summary["std"] / np.sqrt(63)
     summary["ci_low"] = summary["mean"] - half
     summary["ci_high"] = summary["mean"] + half
-    paired = pd.read_csv(folder / "paired.csv")
+    paired = pd.read_csv(folder / "02_probing_paired.csv")
     if (
         set(paired.a) != set(wide) - {"onehot"}
         or len(paired) != 4
@@ -83,9 +82,7 @@ def probing():
     delta = wide[paired.a].sub(wide.onehot, axis=0)
     np.testing.assert_allclose(paired["mean"], delta.mean(), atol=1e-12)
     np.testing.assert_allclose(paired.holm_wilcoxon_p, holm(paired.wilcoxon_p))
-    save(frame, "02_probing", "per_rbp")
     save(summary.reset_index(), "02_probing", "summary")
-    save(paired, "02_probing", "paired")
     return wide
 
 
@@ -108,14 +105,12 @@ def matched(frame):
 
 
 def transfer():
-    folder = ARCHIVE / "transfer"
-    frame = pd.read_csv(folder / "matched.csv")
+    folder = INPUT
+    frame = pd.read_csv(folder / "03_transfer_units.csv")
     per, scores = matched(frame)
     save(per, "03_transfer", "matched_per_rbp")
     save(scores.assign(n_sites=1170006, n_rbps=98), "03_transfer", "matched")
-    full = pd.concat(
-        [pd.read_csv(p).assign(run=p.stem) for p in sorted(folder.glob("eclip_*.csv"))]
-    )
+    full = pd.read_csv(INPUT / "03_transfer_supplement.csv")
     macro = full[full.scope == "macro_rbp"]
     if (
         len(macro) != 8
@@ -123,15 +118,12 @@ def transfer():
     ):
         raise ValueError("Missing supplementary scores")
     save(macro.dropna(axis=1, how="all"), "03_transfer", "full_population")
-    attention = pd.read_csv(folder / "attention_201.csv")
-    save(attention[attention.scope == "macro_rbp"], "03_transfer", "attention")
     return scores.set_index("run")
 
 
 def context():
-    folder = ARCHIVE / "context"
-    absolute = pd.read_csv(folder / "absolute.csv")
-    paired = pd.read_csv(folder / "paired.csv")
+    absolute = pd.read_csv(INPUT / "04_context_absolute.csv")
+    paired = pd.read_csv(INPUT / "04_context_contrasts.csv")
     # Check each published difference against both archived arms of its own cohort.
     means = absolute.set_index(["experiment", "metric", "name"])["mean"]
     for row in paired.itertuples():
@@ -139,7 +131,6 @@ def context():
         key = (row.experiment, row.metric)
         np.testing.assert_allclose(row.mean, means[key + (a,)] - means[key + (b,)], atol=1e-10)
     paired["holm_p"] = paired.groupby(["experiment", "metric"]).wilcoxon_p.transform(holm)
-    save(absolute, "04_context", "absolute")
     save(paired, "04_context", "paired")
     return paired[paired.metric.eq("auroc")]
 

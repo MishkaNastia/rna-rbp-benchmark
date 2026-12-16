@@ -7,8 +7,6 @@
 #   Only the baselines, for example:  sbatch --array=4-74:5 scripts/slurm/probing/probe.sbatch
 #   Extension (the other 48 RBPs, extension.yaml):  sbatch --array=0-239 scripts/slurm/probing/probe.sbatch --extension
 #SBATCH --job-name=rrb-lp-probe
-#SBATCH --account=gratis
-#SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=24G
@@ -20,7 +18,7 @@ set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 
-# The project environment is the pixi env (pixi.toml, pixi.lock), as in scripts/slurm/probing/sites.sbatch.
+# The project environment is the pixi env (pixi.toml, pixi.lock).
 set +u
 eval "$("${PIXI:-$HOME/.pixi/bin/pixi}" shell-hook --frozen --manifest-path "$W/pixi.toml")"
 set -u

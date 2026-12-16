@@ -37,10 +37,7 @@ plt.rcParams.update(
 
 
 def finish(fig, name):
-    directory = OUT / "figures"
-    directory.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(directory / f"{name}.{ext}", dpi=400, bbox_inches="tight", pad_inches=0.045)
+    fig.savefig(OUT / f"{name}.png", dpi=400, bbox_inches="tight", pad_inches=0.045)
     plt.close(fig)
 
 

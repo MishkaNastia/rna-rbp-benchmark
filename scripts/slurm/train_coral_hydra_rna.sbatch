@@ -7,9 +7,7 @@
 #   A run that hits the wall clock is continued by submitting this script again: it picks up
 #   resume.pt in cfg.paths.coral_hydra_rna_checkpoint_dir and starts after the last whole epoch.
 #SBATCH --job-name=rrb-coral-hydra-rna
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --gres=gpu:h100:1
+#SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G
@@ -22,7 +20,7 @@ W="${SLURM_SUBMIT_DIR}"
 TASK=${1:-train}
 shift || true
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 conda activate coral-rna-fm
 

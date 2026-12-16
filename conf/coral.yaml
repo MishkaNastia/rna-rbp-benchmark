@@ -12,7 +12,7 @@ model:
   protein_encoder: facebook/esm2_t30_150M_UR50D   # ESM-2 base model, read from paths.hf_cache_dir
   device: cuda
 
-# Defaults are those of the collaborator's runs (scripts/originals/coral/predict_window_attention_profiles.py).
+# Defaults are those of the collaborator's runs (external/coral_overlay/predict_released.py).
 predict:
   rbp: ???              # one RBP per run; input ${paths.rbp_sequences_dir}/<rbp>/${data.split}.parquet
   batch_size: 4         # windows per model call

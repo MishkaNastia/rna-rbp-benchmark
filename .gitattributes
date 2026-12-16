@@ -1,6 +1,1 @@
-checkpoints/coral_rna_fm/**/*.pt filter=lfs diff=lfs merge=lfs -text
-checkpoints/frozen_dnabert2_coral/**/*.pt filter=lfs diff=lfs merge=lfs -text
-checkpoints/frozen_rinalmo_mega_coral/**/*.pt filter=lfs diff=lfs merge=lfs -text
-checkpoints/coral_hydra_rna/**/*.pt filter=lfs diff=lfs merge=lfs -text
-archive/** -text
-archive/validation/metrics_*.csv whitespace=cr-at-eol
+figures/*.csv -text

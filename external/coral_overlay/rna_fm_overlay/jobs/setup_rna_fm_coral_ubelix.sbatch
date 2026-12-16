@@ -2,8 +2,6 @@
 # Create assets used only by the frozen RNA-FM CORAL variant.
 # This leaves the original CORAL setup and checkpoints unchanged.
 #SBATCH --job-name=rnafm-coral-setup
-#SBATCH --account=gratis
-#SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
@@ -33,7 +31,7 @@ elif command -v mamba >/dev/null 2>&1; then
 elif command -v conda >/dev/null 2>&1; then
   manager=conda
 else
-  module load Anaconda3/2024.02-1
+  command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
   command -v conda >/dev/null 2>&1 || { echo "No Conda manager available." >&2; exit 1; }
   manager=conda
 fi
@@ -43,17 +41,13 @@ else
   "$manager" env update --prefix "$env_prefix" --file "$repo/environment_rna_fm.yml"
 fi
 "$python" -m pip install --editable "$repo" --no-deps
-export HF_HOME="$workspace/.cache/huggingface"
+export HF_HOME="${RNA_BENCHMARK_ROOT:-$workspace}/protein_embedding/huggingface_cache"
 export HUGGINGFACE_HUB_CACHE="$HF_HOME/hub"
 
 cd "$repo"
-if [[ ! -d data/datasets ]] || [[ -z "$(find data/datasets -mindepth 1 -print -quit 2>/dev/null)" ]]; then
-  bash scripts/download_data.sh
-fi
-# Needed only by the subsequent full protein-cache job. These are original
-# CORAL assets, stored separately from RNA-FM-variant training outputs.
-[[ -f DNABERT-2-117M/pytorch_model.bin ]] || bash scripts/download_dnabert_weights.sh
-[[ -d checkpoints/coral-epoch-9 ]] || bash scripts/download_weights.sh
+for asset in DNABERT-2-117M/pytorch_model.bin checkpoints/coral-epoch-9/adapter_model.safetensors data/datasets/componentwise_splits_60_80/fold_256/train.csv; do
+  [[ -f "$asset" ]] || { echo "Missing $asset. Complete the benchmark downloads and links first." >&2; exit 1; }
+done
 
 "$python" - <<'PY'
 from coral.rna_fm_hf import load_huggingface_rna_fm

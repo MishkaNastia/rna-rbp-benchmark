@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
-from analyze_attention_profile_classification import METRICS, gene_bootstrap, summary_row
+from score_released import METRICS, gene_bootstrap, summary_row
 
 
 REQUIRED_COLUMNS = ("label", "gene_id")

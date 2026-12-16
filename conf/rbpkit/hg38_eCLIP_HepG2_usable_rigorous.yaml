@@ -1,5 +1,5 @@
 # hg38 eCLIP HepG2: usable-RBP subset for the protein-embedding project.
-# Scope: 63 RBPs from results_local/data/rbp_proteins_esm2_input_metadata.csv.
+# Scope: 63 RBPs from metadata/rbp_registry/rbp_proteins_esm2_input_metadata.csv.
 defaults:
   - prepare
   - override /annotation: GENECODE_hg38

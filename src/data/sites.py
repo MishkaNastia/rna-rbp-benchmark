@@ -63,7 +63,7 @@ def expected_site_offset(sites: pd.DataFrame) -> pd.Series:
     ``(gene_end - 1) - start_col`` on ``-`` (that is ``gene_end - end_col``, since a site is
     one nucleotide). Comparing this with the stored ``pos_col`` is what shows that ``pos_col``
     indexes ``seq_col`` and that ``seq_col`` runs along the gene's own strand
-    (``notebooks/01_dataset.ipynb``, docs/DATA.md).
+    (README.md).
 
     Parameters
     ----------

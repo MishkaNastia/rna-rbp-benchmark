@@ -1,6 +1,6 @@
 # Frozen RNA-FM CORAL variant (src/coral_pipeline/rna_fm.py, train_rna_fm.py): training and
 # validation on one fold of CORAL's own dataset (python scripts/train_coral_rna_fm.py).
-# Defaults are those of the collaborator's run (scripts/originals/coral/rna_fm_overlay, docs/CORAL.md).
+# Defaults are those of the collaborator's run (external/coral_overlay/rna_fm_overlay, README.md).
 defaults:
   - paths: default
   - data: default   # not used by this task; paths/default.yaml refers to it

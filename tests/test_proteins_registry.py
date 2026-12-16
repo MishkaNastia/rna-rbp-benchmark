@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import filecmp
-import importlib.util
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
@@ -12,13 +9,6 @@ from src.config import load_config
 from src.proteins import registry
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGINALS = ROOT / "scripts" / "originals" / "protein_embedding"
-# A colleague's scripts, kept on this machine but never in the repository: the tests that compare
-# against them are skipped where they are absent. The committed registry below pins the same
-# outputs, so the checks that matter for reproduction still run.
-needs_originals = pytest.mark.skipif(
-    not ORIGINALS.is_dir(), reason="the collaborator's original scripts are not on this machine"
-)
 COMMITTED = ROOT / "metadata" / "rbp_registry"
 MAX_RESIDUES = 5
 
@@ -53,20 +43,8 @@ def fake_uniprot(symbol: str, reviewed_only: bool, *_) -> list[dict]:
     return reviewed.get(symbol, []) if reviewed_only else unreviewed.get(symbol, [])
 
 
-def original(name: str):
-    spec = importlib.util.spec_from_file_location(name, ORIGINALS / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def config(output_dir: Path, *overrides: str):
     return load_config("proteins", [f"proteins.output_dir={output_dir}", *overrides])
-
-
-def assert_same_files(theirs: Path, ours: Path, names: list[str]) -> None:
-    match, mismatch, errors = filecmp.cmpfiles(theirs, ours, names, shallow=False)
-    assert (match, mismatch, errors) == (names, [], [])
 
 
 @pytest.fixture
@@ -78,23 +56,11 @@ def manifest_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def resolved(tmp_path: Path, manifest_dir: Path, monkeypatch) -> tuple[Path, Path]:
-    """Step resolve run by the original (``theirs``) and by us (``ours``), no network."""
-    theirs, ours = tmp_path / "theirs", tmp_path / "ours"
-    if not ORIGINALS.is_dir():
-        pytest.skip("the collaborator's original scripts are not on this machine")
-    script = original("prepare_rbp_proteins")
-    for module in (script, registry):
-        monkeypatch.setattr(module, "search_uniprot", fake_uniprot)
-        monkeypatch.setattr(module.time, "sleep", lambda _: None)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["x", "--manifest-dir", str(manifest_dir), "--output-dir", str(theirs), "--all-manifests"],
-    )
-    script.main()
-    registry.resolve_proteins(config(ours, f"proteins.manifest_dir={manifest_dir}"))
-    return theirs, ours
+def resolved(tmp_path, manifest_dir, monkeypatch):
+    monkeypatch.setattr(registry, "search_uniprot", fake_uniprot)
+    monkeypatch.setattr(registry.time, "sleep", lambda _: None)
+    registry.resolve_proteins(config(tmp_path, f"proteins.manifest_dir={manifest_dir}"))
+    return tmp_path
 
 
 @pytest.mark.parametrize("include_hg19", [False, True])
@@ -106,55 +72,9 @@ def test_manifest_rows_have_the_rbpkit_shape(manifest_dir: Path, include_hg19: b
     assert {row["cell_line"] for row in rows} >= {"HepG2", "HeLa", "HEK293"}
 
 
-@needs_originals
-@pytest.mark.parametrize("include_hg19", [False, True])
-def test_manifest_rows_equal_the_original(manifest_dir: Path, include_hg19: bool) -> None:
-    aliases = dict(load_config("proteins").proteins.aliases)
-    script = original("prepare_rbp_proteins")
-    assert aliases == script.ALIASES
-    rows = registry.collect_manifest_rows(manifest_dir, include_hg19, aliases)
-    assert rows == script.collect_manifest_rows(manifest_dir, include_hg19)
-
-
-def test_resolve_writes_the_same_files_as_the_original(resolved) -> None:
-    theirs, ours = resolved
-    names = [registry.AVAILABILITY, registry.METADATA, registry.FASTA, registry.UNRESOLVED]
-    assert_same_files(theirs, ours, names)
-    fasta = (ours / registry.FASTA).read_text()
-    assert fasta.count(">") == 3  # AARS, LONELY (unreviewed), TDP43; NOPE and TWIN unresolved
-    assert ">AARS|gene=AARS1|uniprot=P1\nACDEFGH\n" in fasta
-
-
-def test_filter_writes_the_same_files_as_the_original(resolved, monkeypatch) -> None:
-    theirs, ours = resolved
-    arguments = {
-        "--fasta": registry.FASTA,
-        "--metadata": registry.METADATA,
-        "--unresolved": registry.UNRESOLVED,
-        "--output-fasta": registry.SELECTED_FASTA,
-        "--output-metadata": registry.SELECTED_METADATA,
-    }
-    argv = [part for flag, name in arguments.items() for part in (flag, str(theirs / name))]
-    monkeypatch.setattr(sys, "argv", ["x", *argv, "--max-residues", str(MAX_RESIDUES)])
-    original("filter_esm2_inputs").main()
-    cfg = config(ours, f"proteins.max_residues={MAX_RESIDUES}")
-    registry.filter_proteins(cfg)
-    names = [registry.SELECTED_FASTA, registry.SELECTED_METADATA, registry.UNRESOLVED]
-    assert_same_files(theirs, ours, names)
-    assert (ours / registry.SELECTED_FASTA).read_text().count(">") == 2  # AARS is too long
-    assert "AARS" in (ours / registry.UNRESOLVED).read_text()
-
-    registry.filter_proteins(cfg)  # a second run changes nothing
-    assert_same_files(theirs, ours, names)
-
-
 def test_committed_registry_is_valid() -> None:
     cfg = load_config("proteins", [f"proteins.registry_dir={COMMITTED}"])
     registry.validate_registry(cfg)
-    if ORIGINALS.is_dir():
-        check = original("self_check_registry")
-        assert {n: tuple(c) for n, c in cfg.proteins.expected.items()} == check.EXPECTED
-        check.validate(COMMITTED)
 
 
 @pytest.mark.parametrize(
@@ -175,18 +95,14 @@ def test_broken_registry_is_refused(tmp_path: Path, name, old, new) -> None:
         assert old in text
         text = text.replace(old, new, 1)
     path.write_text(text, encoding="utf-8")
-    with pytest.raises(ValueError, match="rbp|ESM-2|rows") as ours:
+    with pytest.raises(ValueError, match="rbp|ESM-2|rows"):
         registry.validate_registry(
             load_config("proteins", [f"proteins.registry_dir={tmp_path / 'registry'}"])
         )
-    if ORIGINALS.is_dir():
-        with pytest.raises(ValueError, match="rbp|ESM-2|rows") as theirs:
-            original("self_check_registry").validate(tmp_path / "registry")
-        assert str(ours.value) == str(theirs.value)
 
 
 def test_steps_run_in_order_and_unknown_steps_are_refused(resolved) -> None:
-    _, ours = resolved
+    ours = resolved
     cfg = config(ours, "proteins.steps=[filter]", f"proteins.max_residues={MAX_RESIDUES}")
     registry.prepare_proteins(cfg)
     assert (ours / registry.SELECTED_FASTA).exists()

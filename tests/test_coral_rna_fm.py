@@ -18,14 +18,7 @@ os.environ.setdefault("HF_HOME", CFG.paths.hf_cache_dir)  # read when transforme
 
 from src.coral_pipeline import rna_fm
 
-ORIGINALS = Path(__file__).resolve().parents[1] / "scripts/originals/coral/rna_fm_overlay/src/coral"
-# The originals are a colleague's code: kept on this machine, never in the repository, so these
-# parity tests are skipped wherever they are absent (see docs/REPRODUCIBILITY.md).
-if not ORIGINALS.is_dir():
-    pytest.skip(
-        "the collaborator's original modules are not on this machine", allow_module_level=True
-    )
-
+ORIGINALS = Path(__file__).resolve().parents[1] / "external/coral_overlay/rna_fm_overlay/src/coral"
 # the collaborator's files import each other relatively: give them a package of their own.
 sys.modules["original_coral"] = types.ModuleType("original_coral")
 sys.modules["original_coral"].__path__ = [str(ORIGINALS)]

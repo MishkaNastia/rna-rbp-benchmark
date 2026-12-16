@@ -12,9 +12,7 @@
 #     sbatch --qos=job_debug --time=00:20:00 scripts/slurm/hydra_rna_context.sbatch full_length \
 #       encode.limit_inputs=64 context.states_dir=<scratch folder>
 #SBATCH --job-name=rrb-hydra-rna-context
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --nodes=1
@@ -32,7 +30,7 @@ EXPERIMENT="${1:-full_length}"
 TASK="${SLURM_ARRAY_TASK_ID:-}"
 OVERRIDES=("context.experiment=$EXPERIMENT" ${TASK:+"context.file_index=$TASK"} "$@")
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 export PYTHONPATH="$W" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}"

@@ -10,10 +10,7 @@
 #   Measured (2026-12-12, rtx4090, float32, batch 32): 4-7 min per file with start-up, at most 10 GiB
 #   of GPU memory (longest protein) and 2.4 GB of RAM. rtx3090 waited for hours behind other jobs.
 #SBATCH --job-name=rrb-coral-rna-fm-context
-#SBATCH --account=gratis
-#SBATCH --qos=job_gpu_preemptable
-#SBATCH --partition=gpu-invest
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --nodes=1
@@ -26,7 +23,7 @@
 set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 conda activate coral-rna-fm
 

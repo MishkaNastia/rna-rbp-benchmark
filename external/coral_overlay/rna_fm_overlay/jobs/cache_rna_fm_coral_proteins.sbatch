@@ -3,13 +3,10 @@
 # Defaults use the selected official component-wise fold 256.  Override on the
 # remote sbatch command if a different fold is deliberately selected.
 #SBATCH --job-name=rnafm-coral-cache
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --qos=job_gpu_preemptable
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --time=04:00:00
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
@@ -32,7 +29,7 @@ output="$output_root/${CORAL_SPLIT}_fold_${CORAL_FOLD}_esm2_states.pt"
   echo "Run setup_rna_fm_coral_ubelix.sbatch first." >&2; exit 1;
 }
 mkdir -p "$output_root"
-export HF_HOME="$workspace/.cache/huggingface"
+export HF_HOME="${RNA_BENCHMARK_ROOT:-$workspace}/protein_embedding/huggingface_cache"
 export HUGGINGFACE_HUB_CACHE="$HF_HOME/hub"
 
 "$python" - "$fold_dir" "$output_root/proteins_${CORAL_SPLIT}_fold_${CORAL_FOLD}.csv" <<'PY'

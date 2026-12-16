@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
-# Build the coral-hydra-rna conda environment (HydraRNA's pinned stack; see docs/HYDRARNA.md).
+# Build the coral-hydra-rna conda environment (HydraRNA's pinned stack; see README.md).
 # Usage (from the repo root):  sbatch scripts/slurm/install_hydra_rna_env.sbatch [HydraRNA clone]
 #   default clone: paths.models.hydra_rna.repo, resolved from conf/ below.
 #   CPU only: nothing here needs a GPU, only nvcc to compile fused_dense_lib.
 #SBATCH --job-name=rrb-hydra-rna-env
-#SBATCH --account=gratis
-#SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=24G
@@ -17,8 +15,8 @@ set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 
-module load Anaconda3
-module load CUDA/11.8.0     # nvcc for fused_dense_lib; HydraRNA is built against cu118
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
+command -v nvcc >/dev/null || module load "${CUDA_MODULE:-CUDA/11.8.0}"     # nvcc for fused_dense_lib; HydraRNA is built against cu118
 eval "$(conda shell.bash hook)"
 
 # The installer runs before its own environment exists and cannot read a Hydra config (that is

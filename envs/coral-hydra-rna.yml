@@ -1,4 +1,4 @@
-# Environment of the HydraRNA encoder (docs/HYDRARNA.md). HydraRNA needs Python 3.9,
+# Environment of the HydraRNA encoder (README.md). HydraRNA needs Python 3.9,
 # CUDA 11.8 wheels, mamba-ssm and flash-attn, which no other step can use; this is why
 # src/probing/config.py and the embedding step stay Python 3.9-safe and read their YAML with
 # PyYAML instead of OmegaConf (this environment's OmegaConf cannot read Hydra 1.3 configs).

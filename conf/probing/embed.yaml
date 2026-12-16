@@ -32,7 +32,7 @@ models:
   # RiNALMo-mega (one token per nucleotide), multimolecule, read from its snapshot folder and
   # never written. Environment coral-rna-fm. The reported runs read a colleague's cache; this
   # path is our own cache at the same Hugging Face revision, which
-  # scripts/download_pretrained_weights.sh fetches (multimolecule/rinalmo-mega, revision
+  # scripts/download_weights.py fetches (multimolecule/rinalmo-mega, revision
   # 5e3a682eb856148fe81f12a25301962c9ffaf0ed).
   rinalmo_mega:
     weights: "{hf_cache}/models--multimolecule--rinalmo-mega/snapshots/5e3a682eb856148fe81f12a25301962c9ffaf0ed"

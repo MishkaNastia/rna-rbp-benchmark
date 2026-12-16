@@ -7,7 +7,7 @@ from src.config import load_config
 from src.coral_pipeline.rna_fm_context_compare import prepared_dir
 from src.verify.run import GROUPS
 
-DEFAULT_ROOT = "/storage/research/dbmr_luisierlab/projects/rna_benchmark"
+DEFAULT_ROOT = str(Path.home() / "rna_benchmark")
 
 
 def test_prepare_config_composes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -122,7 +122,7 @@ def test_hydra_rna_context_shares_the_model_and_the_preprocessing() -> None:
     for key in ("drop_columns", "validate", "files", "max_files"):
         assert cfg.preprocessing[key] == prepare.preprocessing[key], key
     assert (list(cfg.data.cell_lines), cfg.data.length) == (["HepG2", "K562"], 1001)
-    assert cfg.paths.coral_hydra_rna_context_work_dir.startswith("/storage/scratch/")
+    assert Path(cfg.paths.coral_hydra_rna_context_work_dir).is_relative_to(cfg.paths.scratch_dir)
     assert Path(f"{cfg.paths.genome_fasta}.fai").name == "GRCh38.p14.genome.fa.fai"
 
 

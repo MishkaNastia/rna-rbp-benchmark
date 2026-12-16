@@ -3,10 +3,7 @@
 # Usage (from the repo root):  sbatch scripts/slurm/verify_hydra_rna.sbatch [extra arguments...]
 #   defaults: the smallest GPU (rtx4090) and 20 minutes; run after install_hydra_rna_env.sbatch.
 #SBATCH --job-name=rrb-hydra-rna-verify
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --qos=job_debug
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
@@ -18,7 +15,7 @@ set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 
 # The HydraRNA environment cannot read our Hydra configs (that is why it is separate), so the

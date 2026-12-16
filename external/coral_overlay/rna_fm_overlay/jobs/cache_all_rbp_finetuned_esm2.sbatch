@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # Cache the LoRA-adapted CORAL ESM-2 token states for all eligible RBPs.
 #SBATCH --job-name=coral-rbp-cache
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --qos=job_gpu_preemptable
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --time=02:00:00
 #SBATCH --output=%x-%j.out
 #SBATCH --error=%x-%j.err
@@ -36,7 +33,7 @@ unique_count=$(awk '/^>/{id=substr($0, 2); sub(/[[:space:]].*/, "", id); sub(/\|
 echo "Validated $record_count unique protein records before embedding."
 
 mkdir -p "$out"
-export HF_HOME="$workspace/.cache/huggingface"
+export HF_HOME="${RNA_BENCHMARK_ROOT:-$workspace}/protein_embedding/huggingface_cache"
 export HUGGINGFACE_HUB_CACHE="$HF_HOME/hub"
 
 cd "$repo"

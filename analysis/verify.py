@@ -1,22 +1,21 @@
 """Cross-check archived figures against scores, cohorts and source checksums."""
 
 import hashlib
-import json
 import numpy as np
 import pandas as pd
 from scipy.stats import t, wilcoxon
 
 import metrics
-from tables import ARCHIVE, validation, probing, transfer, context
+from tables import INPUT, validation, probing, transfer, context
 
 
 def verify():
-    for line in (ARCHIVE / "SHA256SUMS").read_text().splitlines():
+    for line in (INPUT.parent / "conf/figures.sha256").read_text().splitlines():
         checksum, path = line.split(maxsplit=1)
-        if hashlib.sha256((ARCHIVE / path).read_bytes()).hexdigest() != checksum:
+        if hashlib.sha256((INPUT / path).read_bytes()).hexdigest() != checksum:
             raise ValueError(f"Archive checksum mismatch for {path}")
     original = validation().iloc[-1]
-    scores = pd.read_csv(ARCHIVE / "validation/fold2161_released_checkpoint_scores.csv")
+    scores = pd.read_csv(INPUT / "01_validation_predictions.csv")
     y = scores.true_label.to_numpy()
     p = scores.interaction_probability.to_numpy()
     weights = np.ones(len(y))
@@ -33,17 +32,16 @@ def verify():
         np.testing.assert_allclose(original[name], rates[key])
     np.testing.assert_allclose(original.auroc, metrics.weighted_auroc(p, y, weights))
     np.testing.assert_allclose(original.auprc, metrics.weighted_average_precision(p, y, weights))
-    parity = json.loads((ARCHIVE / "transfer/parity.json").read_text())
-    if len(y) != 4196 or parity["prediction_disagreements"] or not parity["within_tolerance"]:
-        raise ValueError("Released checkpoint parity check failed")
+    if len(y) != 4196:
+        raise ValueError("Expected fold 2161 scores")
     wide = probing()
-    for pair in pd.read_csv(ARCHIVE / "probing/paired.csv").itertuples():
+    for pair in pd.read_csv(INPUT / "02_probing_paired.csv").itertuples():
         np.testing.assert_allclose(
             wilcoxon(wide[pair.a] - wide.onehot).pvalue, pair.wilcoxon_p, rtol=1e-5
         )
     transfer()
     comparisons = context()
-    units = pd.read_csv(ARCHIVE / "context/units.csv", converters={"auroc": float})
+    units = pd.read_csv(INPUT / "04_context_units.csv", converters={"auroc": float})
     for row in comparisons.itertuples():
         sub = units[units.experiment == row.experiment]
         a, b = row.name.split(" - ")

@@ -24,8 +24,8 @@ def main():
     if not installed:
         subprocess.run(patch + ["--check"], check=True)
     files = {p.relative_to(OVERLAY): p for p in OVERLAY.rglob("*")
-             if p.is_file() and p.suffix in {".py", ".sbatch", ".yml"}}
-    for name in ("predict_window_attention_profiles.py", "analyze_attention_site_localization.py"):
+             if p.is_file() and p.suffix in {".py", ".sbatch", ".sh", ".yml"}}
+    for name in ("predict_released.py",):
         files[Path("scripts") / name] = ROOT / name
     for relative, source in files.items():
         dest = repo / relative

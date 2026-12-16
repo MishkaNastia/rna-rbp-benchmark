@@ -4,8 +4,6 @@
 # This is CPU-only setup work. GPU resources are needed later for fast scoring,
 # not for environment creation or downloading model weights.
 #SBATCH --job-name=coral-setup
-#SBATCH --account=gratis
-#SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
@@ -19,7 +17,7 @@ workspace=${CORAL_WORKSPACE:-${SLURM_SUBMIT_DIR:?}}
 state_root=${CORAL_STATE_ROOT:-"$workspace/coral-state"}
 repo=${CORAL_REPO:-"$workspace/coral"}
 env_prefix="$workspace/.conda/envs/coral"
-cache_dir="$workspace/.cache/huggingface"
+cache_dir="${RNA_BENCHMARK_ROOT:-$workspace}/protein_embedding/huggingface_cache"
 
 [[ -f "$repo/environment.yml" ]] || {
   echo "CORAL source is missing at $repo; sync the workspace before submitting." >&2
@@ -36,7 +34,7 @@ elif command -v mamba >/dev/null 2>&1; then
 elif command -v conda >/dev/null 2>&1; then
   manager=conda
 else
-  module load Anaconda3/2024.02-1
+  command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
   command -v conda >/dev/null 2>&1 || {
     echo "The Ubelix Anaconda module did not provide conda." >&2
     exit 1
@@ -57,11 +55,10 @@ fi
 "$env_prefix/bin/python" -m pip install --editable "$repo"
 
 cd "$repo"
-bash scripts/download_dnabert_weights.sh
-bash scripts/download_weights.sh
+for asset in DNABERT-2-117M/pytorch_model.bin checkpoints/coral-epoch-9/adapter_model.safetensors data/datasets/componentwise_splits_60_80/fold_256/train.csv; do
+  [[ -f "$asset" ]] || { echo "Missing $asset. Complete the benchmark downloads and links first." >&2; exit 1; }
+done
 
-# The prediction script normally fetches this lazily. Cache it now so the GPU
-# evaluation job does not depend on network access.
 "$env_prefix/bin/python" - <<'PY'
 from huggingface_hub import snapshot_download
 

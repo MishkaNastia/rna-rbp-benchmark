@@ -5,8 +5,6 @@
 #   run it after the predict_coral_rna_fm_context.sbatch arrays, e.g. --dependency=afterok:<id>.
 #   Measured (2026-12-12): about 14 s per source file at 1,000 resamples, under 1 GB of RAM.
 #SBATCH --job-name=rrb-coral-rna-fm-context-compare
-#SBATCH --account=gratis
-#SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8G

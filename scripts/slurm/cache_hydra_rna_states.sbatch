@@ -4,9 +4,7 @@
 #   defaults: fold 256, full length, --resume (an already finished cache is left alone), rtx4090.
 #   Run verify_hydra_rna.sbatch first; the cache is ~13 GB of float16.
 #SBATCH --job-name=rrb-hydra-rna-cache
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
@@ -18,7 +16,7 @@ set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 
 # The HydraRNA environment cannot read our Hydra configs (that is why it is separate), so the

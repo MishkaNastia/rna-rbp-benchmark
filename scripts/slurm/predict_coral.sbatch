@@ -4,9 +4,7 @@
 #   defaults: RBP=QKI, L201 test windows (conf/coral.yaml). A restarted job continues.
 #   quick test:  sbatch --qos=job_debug --time=00:20:00 scripts/slurm/predict_coral.sbatch QKI
 #SBATCH --job-name=rrb-coral-predict
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
@@ -19,7 +17,7 @@ W="${SLURM_SUBMIT_DIR}"
 RBP=${1:-QKI}
 shift || true
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 conda activate coral
 

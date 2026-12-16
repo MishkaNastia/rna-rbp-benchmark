@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Classifier metrics for each completed CORAL eCLIP RNA-window length.
 #SBATCH --job-name=coral-eclip-len-metrics
-#SBATCH --account=gratis
-#SBATCH --partition=epyc2
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=16G
@@ -23,7 +21,7 @@ root=$state_root/results
 export OPENBLAS_NUM_THREADS=1
 export OMP_NUM_THREADS=1
 cd "${CORAL_REPO:-$workspace/coral}"
-"$python" scripts/analyze_attention_profile_classification.py \
+"$python" scripts/score_released.py \
   --results-dir "$root/eclip_l${length}_test_attention_profiles" \
   --output-dir "$root/eclip_l${length}_test_classification_metrics" \
   --threshold 0.5 \

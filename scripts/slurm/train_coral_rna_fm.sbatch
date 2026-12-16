@@ -4,9 +4,7 @@
 #   defaults: TASK=train (10 epochs, fold 256, about 33 min per epoch on an rtx4090; no resume).
 #   validation only:  sbatch --time=00:30:00 scripts/slurm/train_coral_rna_fm.sbatch evaluate
 #SBATCH --job-name=rrb-coral-rna-fm
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
@@ -19,7 +17,7 @@ W="${SLURM_SUBMIT_DIR}"
 TASK=${1:-train}
 shift || true
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 conda activate coral-rna-fm
 

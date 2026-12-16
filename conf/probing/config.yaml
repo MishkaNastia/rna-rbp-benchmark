@@ -1,4 +1,4 @@
-# Linear probing of frozen RNA/DNA encoders on HepG2 eCLIP (docs/PROBING.md).
+# Linear probing of frozen RNA/DNA encoders on HepG2 eCLIP (README.md).
 #
 # Read by src/probing/config.py with PyYAML, not Hydra: the HydraRNA environment has an
 # OmegaConf that cannot read this repository's configs. Path values may use {root}, {scratch}
@@ -6,8 +6,8 @@
 # conf/paths/default.yaml.
 
 paths:
-  root: /storage/research/dbmr_luisierlab/projects/rna_benchmark
-  scratch: /storage/scratch/dbmr_luisierlab/{user}   # deleted after 30 days
+  root: ~/rna_benchmark
+  scratch: ~/rna_scratch
   # rbpkit split files, read only: the sources the windows were cut from (hash check).
   clip_dir: "{root}/clip_processed"
   # 201-nt windows, read only, each split with its run report (load_sequence_set checks the
@@ -20,8 +20,8 @@ paths:
   train_report: "{window_sets}/reports/L201/train"
   val_windows: "{window_sets}/L201"
   val_report: "{window_sets}/reports/L201/val"
-  # Hugging Face cache the encoders are read from; scripts/download_pretrained_weights.sh
-  # fills it (docs/WEIGHTS.md).
+  # Hugging Face cache the encoders are read from; scripts/download_weights.py
+  # fills it (README.md).
   hf_cache: "{root}/protein_embedding/huggingface_cache/hub"
   # Outputs. The site table and results are kept; the embeddings are large and cheap to remake.
   output_dir: "{root}/linear_probing"

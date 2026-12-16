@@ -6,9 +6,7 @@
 #   Check run (first 2,000 sites, written to <embedding_dir>/debug-2000/MODEL):
 #     sbatch --qos=job_debug --time=00:20:00 scripts/slurm/probing/embed.sbatch rna_fm --limit 2000
 #SBATCH --job-name=rrb-lp-embed
-#SBATCH --account=gratis
-#SBATCH --partition=gpu
-#SBATCH --gres=gpu:rtx4090:1
+#SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
@@ -21,14 +19,14 @@ W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 MODEL="${1:?MODEL: dnabert2, rna_fm, rinalmo_mega or hydra_rna}"
 shift
-case "$MODEL" in  # each encoder needs its own conda environment (docs/WEIGHTS.md)
+case "$MODEL" in  # each encoder needs its own conda environment (README.md)
   dnabert2) ENV=coral ;;
   rna_fm | rinalmo_mega) ENV=coral-rna-fm ;;
   hydra_rna) ENV=coral-hydra-rna ;;
   *) echo "unknown MODEL '$MODEL': dnabert2, rna_fm, rinalmo_mega or hydra_rna" >&2; exit 2 ;;
 esac
 
-module load Anaconda3
+command -v conda >/dev/null || module load "${CONDA_MODULE:-Anaconda3}"
 eval "$(conda shell.bash hook)"
 conda activate "$ENV"
 export PYTHONPATH="$W" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_PROGRESS_BARS=1 TQDM_DISABLE=1

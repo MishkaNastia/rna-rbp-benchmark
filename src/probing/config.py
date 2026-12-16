@@ -38,8 +38,10 @@ def load_config(path: str | Path = CONFIG_FILE) -> dict[str, Any]:
     if os.environ.get("RNA_BENCHMARK_SCRATCH"):
         paths["scratch"] = os.environ["RNA_BENCHMARK_SCRATCH"]
     values = {"user": os.environ.get("USER", "unknown")}
-    values["root"] = os.environ.get(ROOT_ENV, str(paths["root"]))
-    unresolved = {key: str(value) for key, value in paths.items() if key != "root"}
+    values["root"] = os.environ.get(ROOT_ENV, os.path.expanduser(str(paths["root"])))
+    unresolved = {
+        key: os.path.expanduser(str(value)) for key, value in paths.items() if key != "root"
+    }
     while unresolved:
         ready = [key for key, value in unresolved.items() if _names(value) <= values.keys()]
         if not ready:

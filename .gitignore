@@ -10,32 +10,30 @@ __pycache__/
 .venv/
 .env
 
-# Large / generated artifacts (keep the folders via .gitkeep)
-data/**
-!data/**/
-!data/**/.gitkeep
-checkpoints/*
-!checkpoints/.gitkeep
-outputs/*
-!outputs/.gitkeep
-results/*
-!results/.gitkeep
+# External inputs and generated artifacts
+data/
+checkpoints/
+outputs/
+results/
 multirun/
-logs/*
-!logs/.gitkeep
-
-# OS / editors
+logs/
+notebooks/
+cache/
+*.log
+*.ipynb
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.h5
+*.safetensors
+*.parquet
+*.npy
+*.npz
+*.pkl
 .DS_Store
 .vscode/
 .idea/
-
-# Notebooks (local only; keep the folder via .gitkeep)
-notebooks/*
-!notebooks/.gitkeep
-
-# Generated figures (the committed CSVs under final_report/*/data are the source)
-final_report/*/figs/
-
 .pixi/
 .venv*/
 generated/
