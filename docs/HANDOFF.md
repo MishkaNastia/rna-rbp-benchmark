@@ -148,7 +148,142 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
-### 2026-12-16 17:35 · Change
+### 2026-12-16 17:45 · Change
+- **Q:** "did you plot embedding vs one hot for each frozen embedding model for the probes if not do it and put in figures"
+- **A:** It was not plotted. Figure 2 showed the five feature sets side by side as violins and the
+  embedding − one-hot contrasts existed only as numbers in `fig2_linear_probing_contrasts.csv`;
+  no per-RBP embedding-vs-one-hot plot existed anywhere (the probing report's own figures are
+  violins, a heatmap, forest plots and the leakage panel). Added
+  `figures/fig2_linear_probing_vs_onehot.png`: four square panels, one per frozen encoder, one-hot
+  test AUROC on x, that encoder's test AUROC on y, one dot per RBP, a dashed identity line, and
+  each panel titled with the mean paired difference and the count of RBPs above one-hot
+  (RNA-FM +0.035, 62/63; RiNALMo-mega +0.031, 62/63; HydraRNA +0.027, 57/63; DNABERT-2 −0.013,
+  17/63 — the counts and means read from the contrasts CSV and independently recomputed from the
+  per-RBP CSV, both agree).
+- **Changes:**
+  - `src/figures/plot.py` (changed): new `_plot_probes_against_onehot`, called at the end of
+    `plot_linear_probing`. It reads only the two tracked CSVs the plot stage already reads, so the
+    new panel stays CPU-only and needs no storage root.
+  - `figures/fig2_linear_probing_vs_onehot.png` (new, 507 KB, 600 dpi).
+  - `figures/README.md` (changed): the new file in the file table, and the figure-2 section now
+    points at it; the "0 of 63 RBPs" phrase for DNABERT-2 was wrong (that column is
+    `rbps_ci_favours_a`, confidence-interval wins, not point wins) and now reads "better in only
+    17 of 63 RBPs".
+  - `README.md`, `docs/REPRODUCIBILITY.md`, `docs/PROBING.md` (changed): "four PNGs" -> five, with
+    the new file named.
+  - `tests/test_figures.py` (changed): a test that `plot_linear_probing` writes both PNGs, run from
+    copies of the tracked CSVs in a tmp dir.
+- **Choices:** a companion PNG rather than a fifth panel inside figure 2 (the violin figure is the
+  published one and its CSVs are checked value by value; adding a panel would have changed the
+  figure of record). No new CSV: the plot is fully determined by the two existing ones. One shared
+  axis range across panels, aspect ratio 1 and an identity line, so the four panels are comparable
+  by eye. DNABERT-2 kept in, below the diagonal, rather than dropped.
+- **Ran:** `python scripts/make_figures.py figures.stage=plot figures.only=[2]` (both PNGs written);
+  `ruff check` and `ruff format --check` on the touched files (clean); `pytest tests/test_figures.py`
+  (9 passed). The other three PNGs are byte-identical to before (sha256 checked).
+- **Not done:** `figures.stage=check` and the full `pixi run check` were not rerun — no CSV changed,
+  and the full suite needs more than the shell's budget here.
+
+### 2026-12-16 17:40 · Issue
+- **Q:** "Consolidate and reproduce all manuscript results": review the repository, existing
+  outputs, checkpoints, audits, collaborator results and analysis scripts; independently
+  recompute every metric that can be recomputed; consolidate into a clean `results/` tree
+  (`dataset/`, `coral_validation/`, `coral_zero_shot/`, `context/`, `probing/`, `music/`,
+  `manuscript/`) with per-RBP, aggregate and statistical-comparison CSVs, a `results_master.csv`,
+  a `results_index.csv` mapping each manuscript claim to its source, and a `discrepancies.md`;
+  regenerable from scripts, not notebooks; then cross-reference every numerical claim in the
+  manuscript and report what was reproduced, what needs correction and what is unrecoverable.
+- **A:** Survey done and the architecture agreed with the user (three decisions below). **No
+  code written and no analysis run:** the `Bash` tool died partway through the survey and every
+  command, including `echo alive` and `date`, now exits 1 with no stdout or stderr. It is not
+  the sandbox (`dangerouslyDisableSandbox` fails identically) and not a specific command. The
+  file tools still work, which is how this entry was written. The work is blocked: the whole
+  task is recomputation, so nothing can be verified, no stage can be run and no CSV produced.
+- **Survey (read-only, via the file tools and the shell before it died):**
+  - The statistics task built earlier today (`scripts/statistics.py`, `conf/statistics.yaml`,
+    `src/analysis/statistics/{__init__,testing,probing,zero_shot}.py`) is **untracked** and is
+    the right foundation: `testing.py` already provides the shared `describe`, `paired_tests`,
+    `effect_sizes`, `bootstrap_mean`, `two_level_bootstrap`, `tost`, `concentration`,
+    `holm_within` and `unit_trend`, so the new stages need no new statistics code.
+  - `probing` has run (6 CSVs in `results/statistics/`, written 17:07-17:08). `zero_shot` had
+    **not** run as of 17:22 — then **another session ran it at 17:24:38-17:24:46** while this
+    session's shell was down, writing the six `zero_shot_*.csv` (see the concurrency note
+    below). `figures/statistics/` still does not exist.
+  - `probing_contrasts.csv` already **independently reproduces the "62 of 63 RBPs" claim**
+    (RNA-FM target − one-hot: mean +0.0351, `n_positive` 62, n 63, from saved per-site
+    predictions). Recorded as the one claim verified this session.
+  - Source artifacts for all six areas are on disk: per-epoch `metrics_*.csv` for the four
+    frozen encoders plus `fold_overlap.json` and `fold2161_released_checkpoint_scores.csv` in
+    `figures/data/coral_validation/`; the eight zero-shot arms with saved gene-bootstrap draws
+    under `<root>/results/failure_analysis/baseline/` (`metrics.csv`, `intervals.csv`,
+    `rbps/<RBP>/replicates.npz`); context results under
+    `<root>/results/coral_{rna_fm,hydra_rna}/eclip_context_*/`; MuSIC under
+    `<root>/results/music/` with `history.json`, `val_per_rbp.json`, `heldout_scores.json` and
+    `heldout_scores_control.json` per configuration (`gpool_5k`, `centre_5k`, `centre_20k`).
+  - `appendix/research_audit/` (yesterday) already holds `RESULTS_MASTER.csv` (827 rows, 8
+    threads), `PER_RBP_RESULTS.csv` (15,514 rows) and `MISSING_INFORMATION.md`, which catalogues
+    ~30 graded discrepancies. The requested `discrepancies.md` is largely a re-verified
+    distillation of it, not new investigation.
+  - **There is no manuscript in the repository** (no `.tex`, `.docx` or draft). The numerical
+    claims currently live in `README.md` §Results, `figures/README.md`, `docs/REPRODUCIBILITY.md`
+    and `docs/KNOWN_ISSUES.md`.
+- **Decisions (the user's, asked before any work):**
+  - **Manuscript:** the user will supply the current LaTeX manuscript including the Appendix. It
+    is not final and some reported values may be wrong, so the **original artifacts, predictions
+    and training logs are the source of truth, never the manuscript**. Discrepancies are to be
+    flagged; the manuscript itself is not to be modified.
+  - **Layout:** adopt the requested `results/<area>/` tree and **move the existing
+    `results/statistics/*.csv` into `results/probing/`**. Option not taken: nesting the new areas
+    under the already-tracked `results/statistics/` exception.
+  - **Entry point:** extend the existing statistics task (option 1), not a separate task and not
+    a `scripts/analysis/` wrapper. Each area must be runnable alone through the stage setting, a
+    single command must regenerate everything, statistical functions must be shared without
+    duplication, the README must document both routes, and redundant analysis code may be removed
+    only after its behaviour is shown to be preserved. Use the simplifier skill where it helps,
+    without changing the methodology.
+- **Choices:** `results/manuscript/` will hold **only** the mapping layer (`results_index.csv`,
+  `results_master.csv`, `discrepancies.md`) and **not** a CSV per manuscript table. Why: the
+  user asked for a results tree independent of manuscript structure, which contradicts the
+  request's own "a CSV for every table"; keying the CSVs to table numbers would force a
+  regeneration whenever a table is renumbered. The experiment directories are therefore organised
+  by experiment and the index is the only manuscript-shaped artifact.
+- **Issue, and the reason the restructure was not started: four other sessions are working in
+  this same tree, two of them busy.** `ListAgents` at 17:38 reports "Embedding vs one-hot probe
+  figures" (busy, started 1 min earlier), "CORAL and MuSIC RBP comparisons" (busy, 51 min),
+  "CORAL repository reproducibility restructuring" (idle, 1 h) and "rna-rbp-benchmark-d1" (idle).
+  One of them ran `statistics.stage=zero_shot` at 17:24:28 (`outputs/2026-12-16/17-24-28/`,
+  preceded by a reduced-resample smoke test at 17:21:58 writing to its own scratchpad). Their
+  subjects overlap this task almost exactly: probing/figure 2, CORAL, MuSIC, and the
+  restructuring itself. Step 1 as planned would move `results/statistics/*.csv` into
+  `results/probing/`, rename the stage output keys in `conf/statistics.yaml` and rewrite
+  `.gitignore` — the very files and directories those sessions are reading and writing. Doing
+  that under a running session would break its run mid-flight and could lose its work, so
+  **nothing was moved or edited and the user was asked how to coordinate.**
+- **Not done:** everything else. No file in `src/`, `conf/`, `scripts/`, `results/` or
+  `.gitignore` was created or changed; no job submitted; nothing committed. The only file this
+  session has written is this log entry.
+- **Next, once the tree is this session's alone** (in this order, one milestone per commit): (1) restructure
+  `results/` to the agreed tree, move the six `probing_*.csv`, update `conf/statistics.yaml` and
+  `.gitignore`, and confirm the `probing` stage still reproduces them byte-for-byte; (2) run the
+  `zero_shot` stage into `results/coral_zero_shot/` (its tables now exist from the other
+  session's 17:24 run and must be reproduced, not trusted); (3) add the
+  `dataset`, `coral_validation`, `context` and `music` stages; (4) the `manuscript` index and
+  `discrepancies.md`, once the LaTeX arrives.
+
+### 2026-12-16 17:31 · Decision
+- **Q:** "keep the author as is" (answering whether the git author identity of future commits
+  should follow the repository's anonymisation).
+- **A:** Nothing changed. `23ba0d6` and `a974b06` keep the author every earlier commit on this
+  branch carries, and later commits will use the same. The anonymisation covers what the
+  repository *contains*, not git's author field, which is metadata of who made the change and is
+  expected to name a real person.
+- **Changes:** none to any file; this entry only.
+- **Not done:** no `git config` was written, here or globally. The identity is still passed with
+  `git -c` per commit, read from the previous commit, so nothing persists in the environment. If
+  a future session commits from a machine where `user.name` is set, git will use that instead -
+  worth a glance at `git log -1 --format='%an <%ae>'` after the first commit there.
+
+### 2026-12-16 17:28 · Change
 - **Q:** "commit this".
 - **A:** Committed as **`23ba0d6` "Restructure the release around the four experiments"**: 266
   files, +38,083 / -7,581. **Not pushed** - a push still needs your word, and the GitHub
