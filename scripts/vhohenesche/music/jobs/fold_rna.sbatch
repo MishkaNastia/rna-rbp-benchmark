@@ -24,6 +24,9 @@
 
 set -euo pipefail
 V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+# The code this job runs: this repository, so a clone is self-contained.
+REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
+MUSIC_CODE="${MUSIC_CODE:-$REPO/scripts/vhohenesche/music}"
 # Overridable so a second cache can be built alongside the first without touching it:
 #   sbatch --export=ALL,MUSIC_DATA=/storage/scratch/.../music_data_20k/within_species,SPLITS=train ...
 DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
@@ -55,8 +58,8 @@ RNAfold --version
 #   sbatch --export=ALL,SPLITS=test <script>
 # "test" is the held-out set (heldout.fa); "val" is MuSIC's early-stopping set.
 for SPLIT in ${SPLITS:-train val}; do
-  python "$V/code/embed_rna.py" \
-    --music-dir "$V/code/music_joint" \
+  python "$MUSIC_CODE/embed_rna.py" \
+    --music-dir "$MUSIC_CODE/music" \
     --data-root "$DATA" \
     --rbp "$RBP" \
     --split "$SPLIT" \

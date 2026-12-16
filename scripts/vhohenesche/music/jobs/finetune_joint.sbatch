@@ -70,6 +70,9 @@
 
 set -euo pipefail
 V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+# The code this job runs: this repository, so a clone is self-contained.
+REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
+MUSIC_CODE="${MUSIC_CODE:-$REPO/scripts/vhohenesche/music}"
 SHARED="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 LOCAL="${TMPDIR:?TMPDIR is not set; node-local staging needs it}/music_data/within_species"
 RBP_LIST="$V/music_data/rbp_lists/rbps_train63.txt"
@@ -91,7 +94,7 @@ df -h "$TMPDIR" | tail -1
 
 echo "=== staging cache to node-local disk ==="
 stage_start=$(date +%s)
-python "$V/code/stage_cache.py" \
+python "$MUSIC_CODE/stage_cache.py" \
   --src "$SHARED" \
   --dst "$LOCAL" \
   --rbp-list "$RBP_LIST" \
@@ -120,7 +123,7 @@ done
 echo "no other training job running; proceeding"
 
 echo "=== training ==="
-cd "$V/code/music_joint"
+cd "$MUSIC_CODE/music"
 python train_joint.py \
   --data-root "$LOCAL" \
   --dataset-id "$SHARED" \
@@ -136,6 +139,10 @@ python train_joint.py \
   --scheduler cosine \
   --early-stopping 12 \
   --init-weights "$V/results/music_joint/joint63/model_best.pth" \
+  # Explicit: these jobs predate --readout, whose default is now `centre`. The
+  # checkpoints they build and read are gpool ones, and load_state_dict would
+  # fail on a different graph. Overridable, since "$@" comes after.
+  --readout gpool \
   "$@"
 
 echo "done=$(date)"

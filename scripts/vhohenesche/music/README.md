@@ -27,10 +27,25 @@ environment variables, so nothing has to be edited to run them elsewhere:
 |---|---|---|
 | `MUSIC_WORK` | `/storage/research/dbmr_luisierlab/temp/vhohenesche` | code, envs, run outputs, RBP lists |
 | `MUSIC_DATA` | `/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species` | the per-RBP HDF5 RNA-embedding tree (`music_data_20k/...` for the 20 k run) |
+| `MUSIC_CODE` | `$SLURM_SUBMIT_DIR/scripts/vhohenesche/music` | the code the jobs run — **this repository**, so a clone is self-contained |
 
 ```bash
 MUSIC_WORK=/my/work MUSIC_DATA=/my/data sbatch scripts/vhohenesche/music/jobs/score_heldout.sbatch <w> <o>
 ```
+
+Until 2026-12-16 the jobs ran the untracked twin in `temp/vhohenesche/code/`, so a clone
+of this repository could not execute them at all. They now `cd` into this repo's own
+`music/` tree, which was verified to be the same code: every difference against the tree
+that produced the published numbers is a ruff auto-fix with no behavioural effect
+(`int(len(y))` → `len(y)`, `state['model'] if 'model' in state else state` →
+`state.get('model', state)`, string annotations unquoted, `import torch.nn as nn` →
+`from torch import nn`), confirmed by comparing the parsed syntax trees.
+
+One trap came with that move: `--readout` did not exist when the four `*_joint` /
+`overfit_check` jobs were written, and its default in this tree is `centre`. Those four
+now pass `--readout gpool` explicitly, because `load_state_dict` fails on a checkpoint
+trained with the other graph. `score_heldout.py` also takes `--expect-auroc`, which makes
+a scoring run assert its own result against a known figure.
 
 Three scripts take their own variables for the same reason: `RNA_BENCHMARK_ROOT` and
 `MICHAEL_DIR` (`make_rbp_splits.py`), `MUSIC_RESULTS` (`plot_music_train_val.py`) and

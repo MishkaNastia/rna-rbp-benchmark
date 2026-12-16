@@ -16,6 +16,9 @@
 
 set -euo pipefail
 V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+# The code this job runs: this repository, so a clone is self-contained.
+REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
+MUSIC_CODE="${MUSIC_CODE:-$REPO/scripts/vhohenesche/music}"
 DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 RBP_LIST="$V/music_data/rbp_lists/rbps_train63.txt"
 
@@ -32,5 +35,5 @@ if [[ -z "$RBP" ]]; then
 fi
 
 echo "host=$(hostname) job=${SLURM_ARRAY_JOB_ID}_${SLURM_ARRAY_TASK_ID} rbp=$RBP start=$(date)"
-python "$V/code/rechunk_h5.py" --data-root "$DATA" --rbp "$RBP" "$@"
+python "$MUSIC_CODE/rechunk_h5.py" --data-root "$DATA" --rbp "$RBP" "$@"
 echo "rbp=$RBP done=$(date)"

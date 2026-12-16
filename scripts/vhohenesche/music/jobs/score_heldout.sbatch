@@ -28,6 +28,9 @@ OUT="${2:?usage: sbatch score_heldout.sbatch <weights.pth> <out.json> [extra arg
 shift 2
 
 V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+# The code this job runs: this repository, so a clone is self-contained.
+REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
+MUSIC_CODE="${MUSIC_CODE:-$REPO/scripts/vhohenesche/music}"
 DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 RBP_LIST="$V/music_data/rbp_lists/rbps_train63.txt"
 EMB="$V/results/prott5_music/embeddings"
@@ -43,7 +46,7 @@ export TQDM_DISABLE=1
 echo "host=$(hostname) job=${SLURM_JOB_ID} start=$(date)"
 nvidia-smi --query-gpu=name --format=csv,noheader
 
-cd "$V/code/music_joint"
+cd "$MUSIC_CODE/music"
 python score_heldout.py \
   --data-root "$DATA" \
   --rbp-list "$RBP_LIST" \
@@ -51,6 +54,10 @@ python score_heldout.py \
   --weights "$WEIGHTS" \
   --out "$OUT" \
   --workers "${SLURM_CPUS_PER_TASK:-4}" \
+  # Explicit: these jobs predate --readout, whose default is now `centre`. The
+  # checkpoints they build and read are gpool ones, and load_state_dict would
+  # fail on a different graph. Overridable, since "$@" comes after.
+  --readout gpool \
   "$@"
 
 echo "done=$(date)"

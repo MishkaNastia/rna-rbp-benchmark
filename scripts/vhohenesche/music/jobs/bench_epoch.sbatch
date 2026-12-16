@@ -17,6 +17,9 @@
 
 set -euo pipefail
 V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+# The code this job runs: this repository, so a clone is self-contained.
+REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
+MUSIC_CODE="${MUSIC_CODE:-$REPO/scripts/vhohenesche/music}"
 DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 
 module purge
@@ -30,8 +33,8 @@ export TQDM_DISABLE=1
 echo "host=$(hostname) job=${SLURM_JOB_ID} cpus=${SLURM_CPUS_PER_TASK:-?} start=$(date)"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 
-python "$V/code/bench_epoch.py" \
-  --music-dir "$V/code/music_joint" \
+python "$MUSIC_CODE/bench_epoch.py" \
+  --music-dir "$MUSIC_CODE/music" \
   --data-root "$DATA" \
   --rbp-list "$V/music_data/rbp_lists/rbps_train63.txt" \
   --embedding-dir "$V/results/prott5_music/embeddings" \

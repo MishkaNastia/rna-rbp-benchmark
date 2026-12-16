@@ -77,6 +77,9 @@ case "$READOUT" in
 esac
 
 V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+# The code this job runs: this repository, so a clone is self-contained.
+REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
+MUSIC_CODE="${MUSIC_CODE:-$REPO/scripts/vhohenesche/music}"
 SHARED="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 LOCAL="${TMPDIR:?TMPDIR is not set; node-local staging needs it}/music_data/within_species"
 RBP_LIST="$V/music_data/rbp_lists/rbps_train63.txt"
@@ -108,7 +111,7 @@ df -h "$TMPDIR" | tail -1
 
 echo "=== staging cache to node-local disk ==="
 stage_start=$(date +%s)
-python "$V/code/stage_cache.py" \
+python "$MUSIC_CODE/stage_cache.py" \
   --src "$SHARED" \
   --dst "$LOCAL" \
   --rbp-list "$RBP_LIST" \
@@ -135,7 +138,7 @@ done
 echo "no competing run; proceeding"
 
 echo "=== training ==="
-cd "$V/code/music_201_b"
+cd "$MUSIC_CODE/music"
 python train_joint.py \
   --data-root "$LOCAL" \
   --dataset-id "$SHARED" \
