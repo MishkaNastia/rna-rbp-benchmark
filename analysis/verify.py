@@ -4,7 +4,7 @@ import hashlib
 import json
 import numpy as np
 import pandas as pd
-from scipy.stats import wilcoxon
+from scipy.stats import t, wilcoxon
 
 import metrics
 from tables import ARCHIVE, validation, probing, transfer, context
@@ -43,7 +43,7 @@ def verify():
         )
     transfer()
     comparisons = context()
-    units = pd.read_csv(ARCHIVE / "context/units.csv", float_precision="round_trip")
+    units = pd.read_csv(ARCHIVE / "context/units.csv", converters={"auroc": float})
     for row in comparisons.itertuples():
         sub = units[units.experiment == row.experiment]
         a, b = row.name.split(" - ")
@@ -51,7 +51,13 @@ def verify():
         if not counts[a].equals(counts[b]) or len(counts) != 140:
             raise ValueError(f"Unpaired units in {row.experiment}")
         auc = sub.groupby(["rbp", "source"]).auroc.mean().unstack()
+        if len(auc) != 98 or auc[[a, b]].isna().any().any():
+            raise ValueError("Expected paired AUROC for every RBP")
         delta = auc[a] - auc[b]
+        half = t.ppf(0.975, len(delta) - 1) * delta.sem()
+        np.testing.assert_allclose(
+            [delta.mean() - half, delta.mean() + half], [row.ci_low, row.ci_high], atol=1e-10
+        )
         np.testing.assert_allclose(delta.mean(), row.mean, atol=1e-12)
         # A few nearly tied differences round differently in the CSV export.
         np.testing.assert_allclose(wilcoxon(delta).pvalue, row.wilcoxon_p, rtol=1e-5)

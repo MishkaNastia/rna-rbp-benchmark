@@ -5,8 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.probing.config import CONFIG_FILE, load_config
 from src.probing.extension import (
@@ -18,6 +17,9 @@ from src.probing.extension import (
 )
 from src.probing.selection import load_selection_config
 from src.probing.sites import write_site_table
+
+
+REPO = Path(__file__).resolve().parents[2]
 
 
 def main() -> None:

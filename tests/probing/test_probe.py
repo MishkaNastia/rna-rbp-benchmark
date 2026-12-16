@@ -9,7 +9,6 @@ import pytest
 from src.probing import probe as P
 from src.probing.baselines import encode_letters, onehot
 from src.probing.leakage import nearest_distance
-from src.probing.selection import nearby_sites
 
 SETTINGS = {
     "C_exponents": [-3, -2, -1, 0, 1],

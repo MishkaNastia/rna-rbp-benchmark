@@ -10,7 +10,9 @@ CONF_DIR = Path(__file__).resolve().parents[1] / "conf"
 
 
 def load_config(
-    config_name: str | list[str] = "config", overrides: list[str] | None = None, config_dir: str | Path | None = None
+    config_name: str | list[str] = "config",
+    overrides: list[str] | None = None,
+    config_dir: str | Path | None = None,
 ) -> DictConfig:
     """Compose the config of one task from ``conf/``, as its entry point sees it.
 

@@ -8,8 +8,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from src.probing.config import CONFIG_FILE, load_config
 from src.probing.embed import (
@@ -22,6 +21,8 @@ from src.probing.embed import (
     to_alphabet,
 )
 from src.probing.extension import group_config, load_extension
+
+REPO = Path(__file__).resolve().parents[2]
 
 MODELS = ("dnabert2", "rna_fm", "rinalmo_mega", "hydra_rna")
 

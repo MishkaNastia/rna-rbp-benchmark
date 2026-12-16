@@ -8,8 +8,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 import pandas as pd
@@ -25,6 +24,8 @@ from src.probing.probe import (
     run_probe,
     task,
 )
+
+REPO = Path(__file__).resolve().parents[2]
 
 COLUMNS = [
     "site_id",

@@ -288,7 +288,7 @@ MCC per epoch and phase) and `arguments.txt` to `<paths.coral_rna_fm_results_dir
 A checkpoint has the collaborator's format, `{"trainable_state_dict", "arguments"}`: only the trained
 weights, so a run cannot be resumed and the job uses the normal queue. `evaluate_rna_fm(cfg)`
 loads `evaluate.checkpoint` (default: the collaborator's selected epoch 4 in
-`paths.coral_rna_fm_reference_dir`) and returns the validation row.
+`BENCHMARK_WEIGHTS/coral_rna_fm`) and returns the validation row.
 
 Differences from the collaborator's script: values from the config; checkpoints and results in two
 folders under our paths; `arguments.txt` is YAML; no progress bar; the protein states are
