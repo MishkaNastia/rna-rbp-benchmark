@@ -1,0 +1,35 @@
+# Task: the research audit of the released results (docs/RESEARCH_AUDIT.md, results/audit/).
+#   python scripts/audit.py                    claims + check
+#   python scripts/audit.py audit.stage=check  verify only, writes results/audit/audit_checks.csv
+#
+# The audit covers *only* what the repository releases: the CSVs under figures/ and the tables
+# under results/. It reads nothing under paths.root, runs no model and refits nothing, so it
+# reproduces on a laptop from a clone, like `make_figures.py figures.stage=plot`. Every number
+# in docs/RESEARCH_AUDIT.md is one row of results/audit/audit_claims.csv, which names the file,
+# the rows and the column it was taken from; `audit.stage=check` re-derives each one and
+# compares it with the table and with the document.
+defaults:
+  - paths: default   # storage layout, shared by all tasks (unused here: nothing reads the root)
+  - data: default    # dataset definition, shared by all tasks
+  - _self_
+
+audit:
+  stage: all          # all (= claims + check) | claims | check
+
+  # Everything is relative to the directory the command is run from (the repository root), not
+  # to paths.root: the audit's sources and its outputs are all tracked files.
+  root: ${hydra:runtime.cwd}
+  dir: ${hydra:runtime.cwd}/results/audit
+  figures_dir: ${hydra:runtime.cwd}/figures
+  results_dir: ${hydra:runtime.cwd}/results
+  document: ${hydra:runtime.cwd}/docs/RESEARCH_AUDIT.md
+
+  # A claim is reproduced if the value re-derived from its source equals the value in
+  # audit_claims.csv to this tolerance. The sources are tables, not resampling, so the only
+  # difference expected is the CSV's own float round-trip.
+  tolerance: 1.0e-9
+
+  # Checking the document means finding each claim's id in docs/RESEARCH_AUDIT.md and the
+  # claim's value, formatted to the digits it declares, on that same line. Switch off to write
+  # the tables without the document (e.g. while the document is being rewritten).
+  check_document: true

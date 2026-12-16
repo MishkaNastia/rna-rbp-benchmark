@@ -1,0 +1,4 @@
+check,value,expected,note,passed
+encoder runs read,4.0,4.0,one metrics_<encoder>.csv per frozen variant,True
+frozen arms share one fold,1.0,1.0,folds: 256,True
+rows with an AUROC,0.0,0.0,per-pair scores not saved; needs re-running inference on val.csv,True

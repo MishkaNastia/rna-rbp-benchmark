@@ -1,0 +1,4 @@
+check,value,expected,tolerance,passed
+RBPs,98.0,98.0,0.0,True
+run x metric x RBP values,2352.0,2352.0,0.0,True
+max |mean of the draws - per-RBP value|,0.004003772036242581,0.0,0.005,True

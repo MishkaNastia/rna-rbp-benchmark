@@ -1,0 +1,5 @@
+model,fold,split,epoch,metric,value
+RNA-FM,componentwise_splits_60_80/256,validation,4,mcc,0.6169959148597318
+RiNALMo-mega,componentwise_splits_60_80/256,validation,4,mcc,0.5363618267987006
+HydraRNA,componentwise_splits_60_80/256,validation,3,mcc,0.5182197466593602
+DNABERT-2,componentwise_splits_60_80/256,validation,3,mcc,0.5822034154361957

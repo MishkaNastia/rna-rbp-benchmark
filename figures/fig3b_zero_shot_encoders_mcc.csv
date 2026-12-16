@@ -1,0 +1,5 @@
+run,arm,label,encoder,length,metric,group,rbps,mean,rbps_low,rbps_high,wilcoxon_p,source
+frozen_rna_fm_l1001,frozen_rna_fm,"CORAL head, frozen RNA-FM (fold 256)",RNA-FM,1001,mcc,all,98,-0.0027849698751795265,-0.022839271609187268,0.017269331858828212,,"P2 (all 1,170,006 sites)"
+frozen_rinalmo_l1001,frozen_rinalmo,"CORAL head, frozen RiNALMo-mega (fold 256)",RiNALMo-mega,1001,mcc,all,98,0.0019079448349687096,-0.014481438898469725,0.018297328568407146,,"P2 (all 1,170,006 sites)"
+frozen_dnabert2_l1001,frozen_dnabert2,"CORAL head, frozen DNABERT-2 (fold 256)",DNABERT-2,1001,mcc,all,98,0.04485821827665326,0.03399296748599204,0.055723469067314485,,"P2 (all 1,170,006 sites)"
+pretrained_dnabert2_l1001,pretrained_dnabert2,"CORAL, DNABERT-2 (released model)",DNABERT-2,1001,mcc,all,98,0.024327353797311508,0.012429280778833889,0.03622542681578913,,"P2 (all 1,170,006 sites)"

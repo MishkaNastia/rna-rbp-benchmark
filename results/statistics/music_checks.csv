@@ -1,0 +1,7 @@
+check,value,expected,tolerance,passed
+RBPs in both tables,63.0,63.0,0.0,True
+RBPs only in MuSIC,0.0,0.0,0.0,True
+RBPs only in the probes,0.0,0.0,0.0,True
+RBPs with identical test-window counts,45.0,45.0,63.0,True
+largest per-RBP window difference,4.0,0.0,20.0,True
+total window difference as a share of the test set,5.432989890758096e-05,0.0,0.001,True

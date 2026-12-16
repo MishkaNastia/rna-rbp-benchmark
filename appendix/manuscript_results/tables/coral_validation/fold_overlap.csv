@@ -1,0 +1,3 @@
+evaluation_fold,released_training_set,negatives_seen_as_training_positives,positives_seen_as_training_positives,positives_seen_fraction,proteins_seen_fraction,rnas_seen_fraction,val_negatives,val_pairs,val_positives,note
+2161,redundant_split/fold_1596 (train + val),0,1726,0.8227,0.763,0.6018,2098,4196,2098,positives of this fold that are training positives of the released checkpoint; absolute metrics on this fold reflect reuse of pairs
+256,redundant_split/fold_1596 (train + val),0,1320,0.7051,0.6421,0.5222,1872,3744,1872,positives of this fold that are training positives of the released checkpoint; absolute metrics on this fold reflect reuse of pairs

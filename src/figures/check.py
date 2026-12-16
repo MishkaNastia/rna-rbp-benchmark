@@ -14,7 +14,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from src.figures.collect import CONTEXT_ARM_ACCOUNT, ZERO_SHOT_METRICS
+from src.figures.collect import (
+    CONTEXT_ARM_ACCOUNT,
+    ZERO_SHOT_METRICS,
+    probe_predictions,
+    summarise_threshold_metrics,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -203,6 +208,57 @@ def check_linear_probing(cfg: DictConfig) -> None:
                 f"{list(published.columns)} vs {list(source.columns)}",
             )
             report.compare(f"fig2 {name}", published, source, list(published.columns))
+
+        # The thresholded metrics are the one part of figure 2 the collect stage computes. It
+        # builds them from the confusion matrix by hand, so the check asks sklearn instead.
+        from sklearn.metrics import (
+            accuracy_score,
+            balanced_accuracy_score,
+            f1_score,
+            matthews_corrcoef,
+        )
+
+        published = _published(cfg, "fig2_linear_probing_metrics.csv")
+        threshold = float(conf.threshold)
+        expected = []
+        for (rbp, feature_set), path in probe_predictions(conf).items():
+            frame = pd.read_parquet(path, columns=["label", "score"], use_threads=False)
+            y = frame.label.to_numpy().astype(int)
+            p = (frame.score.to_numpy() > threshold).astype(int)
+            expected.append(
+                {
+                    "rbp": rbp,
+                    "feature_set": feature_set,
+                    "test_windows": len(y),
+                    "positives": int(y.sum()),
+                    "accuracy": accuracy_score(y, p),
+                    "balanced_accuracy": balanced_accuracy_score(y, p),
+                    "macro_f1": f1_score(y, p, average="macro"),
+                    "f1_pos": f1_score(y, p, pos_label=1),
+                    "f1_neg": f1_score(y, p, pos_label=0),
+                    "mcc": matthews_corrcoef(y, p),
+                }
+            )
+        keys = ["rbp", "feature_set"]
+        merged = published.merge(
+            pd.DataFrame(expected), on=keys, how="inner", suffixes=("", "_src")
+        )
+        columns = [c for c in expected[0] if c not in keys]
+        report.compare_merged("fig2 thresholded metrics, recomputed with sklearn", merged, columns)
+        report.check(
+            "fig2 thresholded metrics, every published row was matched",
+            len(merged) == len(published),
+            f"{len(published) - len(merged)} unmatched",
+        )
+
+        means = _published(cfg, "fig2_linear_probing_metrics_mean.csv")
+        recomputed = summarise_threshold_metrics(published)
+        report.compare(
+            "fig2 thresholded means, re-aggregated over RBPs",
+            means.sort_values(["feature_set", "metric"], ignore_index=True),
+            recomputed.sort_values(["feature_set", "metric"], ignore_index=True),
+            ["n", "mean", "sd", "median", "min", "max"],
+        )
 
 
 def check_zero_shot_length(cfg: DictConfig) -> None:

@@ -1,0 +1,6 @@
+arm,encoder,trained_on,evaluated_on,evaluation_pairs,positives_seen_in_training,has_auroc,comparable_with
+CORAL (released checkpoint),DNABERT-2,redundant_split/fold_1596 (train + val),fold 2161 validation,4196,0.8227,True,nothing in this table: a different fold and a different head
+frozen dnabert2,dnabert2,componentwise_splits_60_80 fold 256 train,fold 256 validation,3744,0.7051,False,"the other frozen arms only (same fold, head and width)"
+frozen rna_fm,rna_fm,componentwise_splits_60_80 fold 256 train,fold 256 validation,3744,0.7051,False,"the other frozen arms only (same fold, head and width)"
+frozen rinalmo_mega,rinalmo_mega,componentwise_splits_60_80 fold 256 train,fold 256 validation,3744,0.7051,False,"the other frozen arms only (same fold, head and width)"
+frozen hydra_rna,hydra_rna,componentwise_splits_60_80 fold 256 train,fold 256 validation,3744,0.7051,False,"the other frozen arms only (same fold, head and width)"

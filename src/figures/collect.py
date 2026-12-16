@@ -1,18 +1,22 @@
 """Collect stage: saved results -> the tracked CSVs in ``figures/``.
 
-Reads only files that other steps wrote; it recomputes nothing except the classification
-metrics of the released checkpoint's own validation fold, which were saved as per-pair scores
-rather than as metrics.
+Reads only files that other steps wrote; it recomputes nothing except two sets of
+classification metrics that were never saved as metrics: those of the released checkpoint's own
+validation fold (figure 1 panel B, from its per-pair scores) and the thresholded metrics of the
+linear probes (figure 2, from each probe's saved test scores).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import pandas as pd
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from omegaconf import DictConfig
 
 #: Metrics of figure 3 kept from the P2 tables, out of the 71 that step records: discrimination,
@@ -153,7 +157,7 @@ def collect_coral_validation(cfg: DictConfig) -> None:
 
 
 def collect_linear_probing(cfg: DictConfig) -> None:
-    """Figure 2: per-RBP probe AUROCs, their aggregates and the paired contrasts."""
+    """Figure 2: per-RBP probe AUROCs, their aggregates, the contrasts and the hard metrics."""
     conf = cfg.figures.probing
     summary_dir = Path(conf.summary_dir)
     for suffix, filename in conf.tables.items():
@@ -164,6 +168,134 @@ def collect_linear_probing(cfg: DictConfig) -> None:
             else f"fig2_linear_probing_{suffix}.csv"
         )
         _write(frame, _out(cfg, name))
+    per_rbp = probe_threshold_metrics(conf)
+    _write(per_rbp, _out(cfg, "fig2_linear_probing_metrics.csv"))
+    _write(summarise_threshold_metrics(per_rbp), _out(cfg, "fig2_linear_probing_metrics_mean.csv"))
+
+
+def probe_predictions(conf: Mapping[str, Any]) -> dict[tuple[str, str], Path]:
+    """``(RBP, feature set) -> predictions.parquet`` over every probe directory of ``conf``.
+
+    Parameters
+    ----------
+    conf : mapping
+        ``figures.probing``: ``prediction_dirs``.
+
+    Returns
+    -------
+    dict
+        One entry per probe that scored its test split.
+    """
+    found: dict[tuple[str, str], Path] = {}
+    for directory in conf["prediction_dirs"]:
+        for path in sorted(Path(directory).glob("*/*/predictions.parquet")):
+            found[(path.parents[1].name, path.parent.name)] = path
+    return found
+
+
+def threshold_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, float]:
+    """Confusion-matrix metrics of one probe at one decision threshold.
+
+    Parameters
+    ----------
+    labels : numpy.ndarray
+        0/1 test labels.
+    scores : numpy.ndarray
+        The probe's test scores (log-odds).
+    threshold : float
+        Scores above it are called positive.
+
+    Returns
+    -------
+    dict
+        ``accuracy``, ``balanced_accuracy``, ``macro_f1``, ``f1_pos``, ``f1_neg``, ``mcc``,
+        ``tpr``, ``tnr`` and the four cell counts.
+    """
+    predicted = scores > threshold
+    positive = labels == 1
+    tp = int((positive & predicted).sum())
+    tn = int((~positive & ~predicted).sum())
+    fp = int((~positive & predicted).sum())
+    fn = int((positive & ~predicted).sum())
+    f1_pos = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else 0.0
+    f1_neg = 2 * tn / (2 * tn + fn + fp) if 2 * tn + fn + fp else 0.0
+    tpr = tp / (tp + fn) if tp + fn else float("nan")
+    tnr = tn / (tn + fp) if tn + fp else float("nan")
+    denominator = float((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
+    return {
+        "accuracy": (tp + tn) / len(labels),
+        "balanced_accuracy": (tpr + tnr) / 2,
+        "macro_f1": (f1_pos + f1_neg) / 2,
+        "f1_pos": f1_pos,
+        "f1_neg": f1_neg,
+        "mcc": (tp * tn - fp * fn) / np.sqrt(denominator) if denominator else 0.0,
+        "tpr": tpr,
+        "tnr": tnr,
+        "tp": tp,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+    }
+
+
+def probe_threshold_metrics(conf: Mapping[str, Any]) -> pd.DataFrame:
+    """Accuracy, macro F1 and the other hard metrics of every probe, one row per probe.
+
+    Parameters
+    ----------
+    conf : mapping
+        ``figures.probing``: ``prediction_dirs`` and ``threshold``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``rbp``, ``feature_set``, ``threshold``, ``test_windows``, ``positives`` and the
+        metrics of :func:`threshold_metrics`, sorted by RBP then feature set.
+    """
+    threshold = float(conf["threshold"])
+    rows = []
+    for (rbp, feature_set), path in probe_predictions(conf).items():
+        frame = pd.read_parquet(path, columns=["label", "score"], use_threads=False)
+        labels = frame.label.to_numpy().astype(int)
+        rows.append(
+            {
+                "rbp": rbp,
+                "feature_set": feature_set,
+                "threshold": threshold,
+                "test_windows": len(labels),
+                "positives": int(labels.sum()),
+                **threshold_metrics(labels, frame.score.to_numpy(), threshold),
+            }
+        )
+    return pd.DataFrame(rows).sort_values(["rbp", "feature_set"], ignore_index=True)
+
+
+def summarise_threshold_metrics(per_rbp: pd.DataFrame) -> pd.DataFrame:
+    """Mean, SD and median over RBPs of each metric, one row per feature set and metric.
+
+    Parameters
+    ----------
+    per_rbp : pandas.DataFrame
+        :func:`probe_threshold_metrics`'s table.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``feature_set``, ``metric``, ``n``, ``mean``, ``sd``, ``median``, ``min``, ``max``.
+    """
+    metrics = ["accuracy", "balanced_accuracy", "macro_f1", "f1_pos", "f1_neg", "mcc", "tpr", "tnr"]
+    long = per_rbp.melt(
+        id_vars=["rbp", "feature_set"], value_vars=metrics, var_name="metric", value_name="value"
+    )
+    summary = (
+        long.groupby(["feature_set", "metric"], sort=False)
+        .value.agg(n="count", mean="mean", sd="std", median="median", min="min", max="max")
+        .reset_index()
+    )
+    order = {name: i for i, name in enumerate(metrics)}
+    return summary.sort_values(
+        ["feature_set", "metric"], key=lambda s: s.map(order) if s.name == "metric" else s
+    ).reset_index(drop=True)
 
 
 def collect_zero_shot_length(cfg: DictConfig) -> None:

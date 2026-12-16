@@ -1,0 +1,8 @@
+run,arm,label,encoder,length,metric,group,rbps,mean,rbps_low,rbps_high,wilcoxon_p,source
+frozen_rna_fm_l201,frozen_rna_fm,"CORAL head, frozen RNA-FM (fold 256)",RNA-FM,201,auprc,all,98,0.4764193815215599,0.46701358289847283,0.48582518014464693,,"context experiment, 201 nt arm"
+frozen_rna_fm_l1001,frozen_rna_fm,"CORAL head, frozen RNA-FM (fold 256)",RNA-FM,1001,auprc,all,98,0.48579315836928244,0.47425902194022224,0.49732729479834265,,"P2 (all 1,170,006 sites)"
+pretrained_dnabert2_l101,pretrained_dnabert2,"CORAL, DNABERT-2 (released model)",DNABERT-2,101,auprc,all,98,0.4816140944361975,0.4764423916294212,0.48678579724297383,,"P2 (all 1,170,006 sites)"
+pretrained_dnabert2_l201,pretrained_dnabert2,"CORAL, DNABERT-2 (released model)",DNABERT-2,201,auprc,all,98,0.49050204392870955,0.48520480217892664,0.49579928567849246,,"P2 (all 1,170,006 sites)"
+pretrained_dnabert2_l401,pretrained_dnabert2,"CORAL, DNABERT-2 (released model)",DNABERT-2,401,auprc,all,98,0.4940792515426513,0.4875566144047774,0.5006018886805252,,"P2 (all 1,170,006 sites)"
+pretrained_dnabert2_l801,pretrained_dnabert2,"CORAL, DNABERT-2 (released model)",DNABERT-2,801,auprc,all,98,0.5045557518409947,0.4965025565896739,0.5126089470923154,,"P2 (all 1,170,006 sites)"
+pretrained_dnabert2_l1001,pretrained_dnabert2,"CORAL, DNABERT-2 (released model)",DNABERT-2,1001,auprc,all,98,0.5133622557107291,0.505107756851331,0.5216167545701272,,"P2 (all 1,170,006 sites)"

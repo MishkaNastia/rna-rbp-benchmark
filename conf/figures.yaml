@@ -28,6 +28,13 @@ figures:
   # 600 dpi for print; the PNG is the figure of record, the PDF/SVG are not written.
   dpi: 600
 
+  # Size of every figure, in inches. One column of a two-column paper is about 3.25 in wide;
+  # the palette and the rcParams (7 pt text, thin axes) are in src/analysis/style.py.
+  size:
+    width: 3.25
+    height: 2.2
+    narrow_width: 1.6   # a figure with three bars or fewer (the released CORAL checkpoint)
+
   # Figure 1 - CORAL validation and encoder replacement.
   # The four frozen-encoder runs on fold 256 of componentwise_splits_60_80, and the released
   # checkpoint's only scored validation fold (2161). The folds differ and the released
@@ -52,6 +59,13 @@ figures:
       per_rbp: auroc_per_rbp.csv
       summary: auroc_mean.csv
       contrasts: contrasts.csv
+    # Step 5 aggregates AUROC only. Accuracy and macro F1 need a decision, so they are
+    # recomputed here from each probe's saved test predictions,
+    # <dir>/<RBP>/<feature set>/predictions.parquet (site_id, label, score).
+    prediction_dirs:
+      - ${paths.root}/linear_probing/results            # the first 15 RBPs
+      - ${paths.root}/linear_probing/extension/results  # the other 48
+    threshold: 0.0       # score is a log-odds (decision_function), so 0 is probability 0.5
 
   # Figure 3 - zero-shot CORAL on eCLIP and the window-length ladder. P2 of the failure
   # analysis scored all eight runs on the same 1,170,006 sites.
@@ -61,6 +75,12 @@ figures:
     # RNA-FM has no five-length ladder: its two comparable window widths come from the
     # context experiment's window (201) and whole_window (1001) arms.
     rna_fm_context_dir: ${paths.root}/results/coral_rna_fm/eclip_context_l1001_test/HepG2_K562
+    # Dashed chance line per metric. AUROC 0.5 and MCC 0 hold for any classifier that ignores
+    # its input. AUPRC's chance level is the positive share of the sites and macro F1 has none
+    # that does not depend on the predicted-positive rate, so neither gets a line.
+    chance:
+      auroc: 0.5
+      mcc: 0.0
 
   # Figure 4 - extended sequence context: the same 201-nt readout, encoded inside longer input.
   context:

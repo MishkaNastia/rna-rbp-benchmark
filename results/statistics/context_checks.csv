@@ -1,0 +1,7 @@
+experiment,check,value,expected,passed
+RNA-FM (whole benchmark),declared contrasts present,1.0,1.0,True
+RNA-FM (whole benchmark),RBPs in the primary contrast,98.0,98.0,True
+"HydraRNA (genes 1,001-10,240 nt)",declared contrasts present,3.0,3.0,True
+"HydraRNA (genes 1,001-10,240 nt)",RBPs in the primary contrast,98.0,98.0,True
+"HydraRNA (genes over 10,240 nt)",declared contrasts present,5.0,5.0,True
+"HydraRNA (genes over 10,240 nt)",RBPs in the primary contrast,98.0,98.0,True

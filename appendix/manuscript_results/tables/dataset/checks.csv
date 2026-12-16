@@ -1,0 +1,4 @@
+check,value,expected,note,passed
+positives equal negatives in every split,0.0,0.0,rbpkit matches 1:1 per gene and region; any other value is a build fault,True
+splits with a recorded count,837.0,837.0,a missing count means a report without a splits block,True
+distinct rbpkit versions,1.0,1.0,versions: 0.1.0,True

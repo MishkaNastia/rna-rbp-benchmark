@@ -1,0 +1,331 @@
+# Task: the statistical analysis of the retained experiments (results/statistics/).
+#   python scripts/statistics.py                            every stage
+#   python scripts/statistics.py statistics.stage=probing   one stage
+#
+# It is a downstream analysis: it reads tables and saved predictions that the model steps
+# wrote, refits nothing and runs no inference. Everything is CPU and needs paths.root.
+defaults:
+  - paths: default   # storage layout, shared by all tasks
+  - data: default    # dataset definition, shared by all tasks
+  - _self_
+
+statistics:
+  stage: all          # all | one of src.analysis.statistics.STAGES
+
+  # Tracked output folders, relative to the directory the command is run from (the repository
+  # root). The tables and the report are tracked (.gitignore), as are the figures.
+  dir: ${hydra:runtime.cwd}/results/statistics
+  figure_dir: ${hydra:runtime.cwd}/figures/statistics
+
+  # Resampling draws (one .npz per stage) are large and are not tracked: they go to the
+  # storage root. A stage reuses them when they match its inputs, so a rerun of the tables
+  # does not repeat the gene bootstrap.
+  cache_dir: ${paths.root}/results/statistics/cache
+  reuse_cache: true
+
+  level: 0.95         # every interval in this task
+
+  # Paired sign-flip permutation on the per-RBP differences: the primary test. Exact
+  # enumeration of all 2^n sign vectors up to exact_max units, Monte Carlo above it.
+  permutations: 100000
+  exact_max: 20
+
+  # Bootstrap over the statistical units. resamples is used for the interval of a mean over
+  # RBPs and for the two-level (RBP, then gene within RBP) interval.
+  bootstrap:
+    resamples: 10000
+    # The gene bootstrap inside one RBP. These two mirror conf/probing/report.yaml so that the
+    # per-RBP intervals recomputed here are identical to the published ones, which the stage
+    # checks; changing them breaks that check on purpose.
+    gene_resamples: 1000
+    gene_seed: 42
+
+  seed: 20261216      # every other draw in this task
+
+  # Equivalence margin for a claim of *no* effect (TOST), in AUROC. A difference smaller than
+  # this is below what any conclusion in the paper rests on: the smallest effect the project
+  # reports as real is the +0.0275 embedding gain, and the leakage control that the project
+  # itself calls negligible is 0.0013. 0.01 sits between them, so rejecting both one-sided
+  # hypotheses at this margin means "smaller than anything we would interpret".
+  equivalence_margin: 0.01
+
+  # Differences at or below this are called practically small whatever their p-value, so that
+  # significance and relevance are reported apart. Half the margin above.
+  relevance_threshold: 0.005
+
+  # How many of the largest per-unit differences carry this share of the total improvement:
+  # the "driven by a few RBPs or spread over all of them" statistic.
+  concentration_share: 0.5
+
+  # ---------------------------------------------------------------------------------------
+  # Linear probing: 63 HepG2 RBPs, one L2 logistic probe per RBP and feature set, scored once
+  # on the test split (docs/PROBING.md, figures/README.md figure 2). The statistical unit is
+  # the RBP: every feature set is fitted and scored on the same windows of the same RBP, so
+  # the 63 differences are matched. Site-level predictions carry gene_id, so the per-RBP
+  # interval is a bootstrap over whole test genes.
+  probing:
+    # <RBP>/<feature set>/predictions.parquet, the first 15 RBPs and the extension's 48.
+    results_dirs:
+      - ${paths.root}/linear_probing/results
+      - ${paths.root}/linear_probing/extension/results
+    # The published tables of step 5 (src/probing/report.py): auroc_per_rbp.csv names the 63
+    # RBPs and their subset and holds the values this stage checks itself against.
+    summary_dir: ${paths.root}/linear_probing/appendix/summary_all63
+    feature_sets: [rna_fm_target, rinalmo_mega_target, hydra_rna_target, dnabert2_target, onehot]
+
+    # The comparisons, declared before the tests are run. Holm corrects within a family.
+    # confirmatory: the question the experiment was designed to answer (does a pretrained
+    # representation beat position-aware one-hot?). exploratory: the encoder ranking, which no
+    # part of the design controls for - one seed, one layer, one readout.
+    contrasts:
+      - {family: embedding vs one-hot, role: confirmatory, a: rna_fm_target, b: onehot}
+      - {family: embedding vs one-hot, role: confirmatory, a: rinalmo_mega_target, b: onehot}
+      - {family: embedding vs one-hot, role: confirmatory, a: hydra_rna_target, b: onehot}
+      - {family: embedding vs one-hot, role: confirmatory, a: dnabert2_target, b: onehot}
+      - {family: encoder vs encoder, role: exploratory, a: rna_fm_target, b: rinalmo_mega_target}
+      - {family: encoder vs encoder, role: exploratory, a: rna_fm_target, b: hydra_rna_target}
+      - {family: encoder vs encoder, role: exploratory, a: rna_fm_target, b: dnabert2_target}
+      - {family: encoder vs encoder, role: exploratory, a: rinalmo_mega_target, b: hydra_rna_target}
+      - {family: encoder vs encoder, role: exploratory, a: rinalmo_mega_target, b: dnabert2_target}
+      - {family: encoder vs encoder, role: exploratory, a: hydra_rna_target, b: dnabert2_target}
+
+    # Contrasts repeated on a sensitivity analysis: the leakage-controlled AUROC (test windows
+    # overlapping a train window of the same RBP removed) and each half of the honest
+    # replication (the first 15 RBPs reported before the other 48 were run).
+    sensitivity: [rna_fm_target, rinalmo_mega_target, hydra_rna_target, dnabert2_target]
+
+  # ---------------------------------------------------------------------------------------
+  # Zero-shot CORAL on eCLIP and the window-length ladder: eight runs scored on the same
+  # 1,170,006 sites, 98 RBPs, 140 experiments (figures/README.md figure 3). The statistical
+  # unit is again the RBP, and an RBP's value is the mean over its cell lines, which is the
+  # aggregation the project published. P2 of the failure analysis saved the gene bootstrap of
+  # every experiment, so nothing here is recomputed: the draws are read, averaged over cell
+  # lines inside each draw, and carried into the intervals and the paired tests.
+  zero_shot:
+    baseline_dir: ${paths.root}/results/failure_analysis/baseline
+    metrics: [auroc, auprc, macro_f1]
+    # Metrics whose chance value is 0.5 because every RBP and split is exactly 1:1. macro_f1
+    # is not one of them - a degenerate classifier does not score 0.5 - so it is described and
+    # compared but never tested against a null.
+    chance_metrics: [auroc, auprc]
+    null_value: 0.5
+
+    # What each run holds fixed. Two groups, and a comparison may only be made inside one:
+    # the five length arms share the released checkpoint and differ in window width; the three
+    # fold-256 arms share the training fold, the head and the width, and differ in the encoder.
+    # pretrained_dnabert2_l1001 and frozen_dnabert2_l1001 are the same encoder at the same
+    # width and are still not comparable - different training data and a different head.
+    runs:
+      pretrained_dnabert2_l101:
+        {label: "CORAL (released), 101 nt", group: length, encoder: DNABERT-2, length: 101,
+         training: CORAL redundant_split fold 1596 train+val}
+      pretrained_dnabert2_l201:
+        {label: "CORAL (released), 201 nt", group: length, encoder: DNABERT-2, length: 201,
+         training: CORAL redundant_split fold 1596 train+val}
+      pretrained_dnabert2_l401:
+        {label: "CORAL (released), 401 nt", group: length, encoder: DNABERT-2, length: 401,
+         training: CORAL redundant_split fold 1596 train+val}
+      pretrained_dnabert2_l801:
+        {label: "CORAL (released), 801 nt", group: length, encoder: DNABERT-2, length: 801,
+         training: CORAL redundant_split fold 1596 train+val}
+      pretrained_dnabert2_l1001:
+        {label: "CORAL (released), 1,001 nt", group: length, encoder: DNABERT-2, length: 1001,
+         training: CORAL redundant_split fold 1596 train+val}
+      frozen_dnabert2_l1001:
+        {label: "frozen DNABERT-2, 1,001 nt", group: encoder, encoder: DNABERT-2, length: 1001,
+         training: CORAL componentwise_splits_60_80 fold 256}
+      frozen_rna_fm_l1001:
+        {label: "frozen RNA-FM, 1,001 nt", group: encoder, encoder: RNA-FM, length: 1001,
+         training: CORAL componentwise_splits_60_80 fold 256}
+      frozen_rinalmo_l1001:
+        {label: "frozen RiNALMo-mega, 1,001 nt", group: encoder, encoder: RiNALMo-mega,
+         length: 1001, training: CORAL componentwise_splits_60_80 fold 256}
+
+    # Paired contrasts, inside one group only. The length family is each width against the
+    # shortest; the steps family is each consecutive doubling, which is what a claim of
+    # monotonicity rests on.
+    contrasts:
+      - {family: "encoder (fold 256, 1,001 nt)", role: confirmatory,
+         a: frozen_rna_fm_l1001, b: frozen_dnabert2_l1001}
+      - {family: "encoder (fold 256, 1,001 nt)", role: confirmatory,
+         a: frozen_rinalmo_l1001, b: frozen_dnabert2_l1001}
+      - {family: "encoder (fold 256, 1,001 nt)", role: exploratory,
+         a: frozen_rna_fm_l1001, b: frozen_rinalmo_l1001}
+      - {family: window length vs 101 nt, role: confirmatory,
+         a: pretrained_dnabert2_l201, b: pretrained_dnabert2_l101}
+      - {family: window length vs 101 nt, role: confirmatory,
+         a: pretrained_dnabert2_l401, b: pretrained_dnabert2_l101}
+      - {family: window length vs 101 nt, role: confirmatory,
+         a: pretrained_dnabert2_l801, b: pretrained_dnabert2_l101}
+      - {family: window length vs 101 nt, role: confirmatory,
+         a: pretrained_dnabert2_l1001, b: pretrained_dnabert2_l101}
+      - {family: "window length, consecutive steps", role: secondary,
+         a: pretrained_dnabert2_l201, b: pretrained_dnabert2_l101}
+      - {family: "window length, consecutive steps", role: secondary,
+         a: pretrained_dnabert2_l401, b: pretrained_dnabert2_l201}
+      - {family: "window length, consecutive steps", role: secondary,
+         a: pretrained_dnabert2_l801, b: pretrained_dnabert2_l401}
+      - {family: "window length, consecutive steps", role: secondary,
+         a: pretrained_dnabert2_l1001, b: pretrained_dnabert2_l801}
+
+    # The trend fitted inside each RBP: the slope per doubling of the window, and whether the
+    # five values rise monotonically.
+    trend:
+      runs: [pretrained_dnabert2_l101, pretrained_dnabert2_l201, pretrained_dnabert2_l401,
+             pretrained_dnabert2_l801, pretrained_dnabert2_l1001]
+      lengths: [101, 201, 401, 801, 1001]
+
+  # ---------------------------------------------------------------------------------------
+  # Extended sequence context: does the encoder gain from seeing more than the 201 nt it is
+  # asked about? Three experiments that must never be pooled (figures/README.md figure 4):
+  # RNA-FM on the whole benchmark, HydraRNA on two gene-length-selected subsets, and a
+  # collaborator's probe ladder on a different dataset build. In the first two the readout is
+  # the same 201-nt slice in every arm and only the encoder's input grows; in the third the
+  # probe reads a representation built from more and more context.
+  #
+  # Each experiment's own comparison saved metrics.csv (absolute values per arm) and
+  # differences.csv (paired differences per RBP x cell line, with the gene bootstrap's
+  # interval). The per-RBP *draws* were not saved, so a mean over RBPs here carries the
+  # between-RBP uncertainty only; the per-experiment intervals are reported beside it as a
+  # description. This is the one stage without a two-level interval, and it says so in its
+  # `clustering` column.
+  context:
+    metric: auroc
+    # The same contrast within each gene rather than over the pooled ranking: a sensitivity
+    # check, because a between-gene effect would otherwise be read as a within-gene one.
+    sensitivity_metric: within_gene_auroc
+    subsets: [all, centred]     # centred: windows that were not shifted at a gene boundary
+
+    experiments:
+      "RNA-FM (whole benchmark)":
+        dir: ${paths.root}/results/coral_rna_fm/eclip_context_l1001_test/HepG2_K562
+        encoder: RNA-FM
+        sites: "1,170,006 (every test site)"
+        contrasts:
+          - {pair: context - window, role: confirmatory,
+             question: "201 nt read out of a 1,001-nt input, against the 201-nt window"}
+      "HydraRNA (genes 1,001-10,240 nt)":
+        dir: ${paths.root}/results/coral_hydra_rna/eclip_context_test/full_length
+        encoder: HydraRNA
+        sites: "13,398 (1.15 % of the benchmark)"
+        contrasts:
+          - {pair: context_1001 - window_201, role: confirmatory,
+             question: "201 nt read out of a 1,001-nt input"}
+          - {pair: full_context - window_201, role: confirmatory,
+             question: "201 nt read out of the whole pre-mRNA"}
+          - {pair: full_context - context_1001, role: secondary,
+             question: "whole pre-mRNA against 1,001 nt"}
+      "HydraRNA (genes over 10,240 nt)":
+        dir: ${paths.root}/results/coral_hydra_rna/eclip_context_test/increasing_context_100k
+        encoder: HydraRNA
+        sites: "99,957 (8.5 % of the benchmark)"
+        contrasts:
+          - {pair: context_1001 - window_201, role: confirmatory,
+             question: "201 nt read out of a 1,001-nt input"}
+          - {pair: context_4095 - window_201, role: confirmatory,
+             question: "201 nt read out of a 4,095-nt input"}
+          - {pair: context_10239 - window_201, role: confirmatory,
+             question: "201 nt read out of a 10,239-nt input"}
+          - {pair: context_4095 - context_1001, role: secondary,
+             question: "4,095 nt against 1,001 nt"}
+          - {pair: context_10239 - context_4095, role: secondary,
+             question: "10,239 nt against 4,095 nt"}
+
+    # The region strata of the two HydraRNA experiments: the project's one claim of a local
+    # effect is in CDS, so it is tested where it was claimed and in the other regions beside it.
+    strata:
+      stratum: region
+      # "levels", not "values": DictConfig resolves .values to the mapping's own method.
+      levels: [CDS, intron, five_prime_UTR, three_prime_UTR]
+      pairs: [context_1001 - window_201]
+
+    # A collaborator's frozen-embedding probe ladder (thread T6 of the audit): RiNALMo-giga,
+    # one logistic probe per RBP, the layer chosen on validation, context widened from +-5 nt
+    # to the whole sequence. A different dataset build, a different encoder size and a
+    # different probe family from everything else in this repository, so its numbers are never
+    # placed beside the benchmark's. The two eval sets are also different protocols and are
+    # tested apart first; the pooled row exists only because the audit quotes it.
+    probe_ladder:
+      table: ${hydra:runtime.cwd}/appendix/research_audit/PER_RBP_RESULTS.csv
+      thread_prefix: T6
+      encoder: RiNaLMoModelGiga
+      metric: auroc
+      datasets: [eCLIP_HepG2, iCLIP]
+      conditions: [context_5, context_10, context_50, context_500, context_all]
+      baseline: context_5
+      # The trend is fitted on the four widths that are a number of nucleotides; context_all is
+      # not a width, so it enters only as the saturation contrast against context_500.
+      trend_conditions: [context_5, context_10, context_50, context_500]
+      trend_levels: [5, 10, 50, 500]
+      saturation: {a: context_all, b: context_500}
+
+  # ---------------------------------------------------------------------------------------
+  # MuSIC: a model trained on this data, and the only comparison in the project where a
+  # trained model and the linear probes can be placed side by side. They share the 63 HepG2
+  # RBPs and, to 28 windows in 515,398, the same test split - so the comparison is paired on
+  # the RBP, with the per-RBP window counts reported and a sensitivity on the RBPs whose counts
+  # match exactly. What they do not share is the protocol: MuSIC is one model fitted jointly
+  # across all 63 RBPs, a probe is one fit per RBP on a frozen representation.
+  #
+  # Only two configurations were ever scored on the held-out split. centre_20k exists on
+  # validation alone, so it is described and never tabulated beside them.
+  music:
+    # Per-RBP MuSIC values. The audit's table is the only source in this repository; a
+    # consolidated per-RBP table from the run files would be closer to the source and can
+    # replace it here without touching the code.
+    table: ${hydra:runtime.cwd}/appendix/research_audit/PER_RBP_RESULTS.csv
+    thread_prefix: T5
+    # The probes' published per-RBP table, which also carries each RBP's test-window count.
+    probing_table: ${statistics.probing.summary_dir}/auroc_per_rbp.csv
+    metrics: [auroc, auprc]
+    test_split: test(heldout)
+    val_split: val
+    real: real protein embeddings
+    permuted: protein embeddings permuted between RBPs
+    # What the check table is asked to reproduce. These are facts about the published run, not
+    # thresholds: 63 RBPs in both tables, and 45 of them with identical test-window counts.
+    # They live here so the stage holds no dataset constant of its own.
+    expect: {rbps: 63, matching_windows: 45}
+
+    runs:
+      centre:
+        {experiment: "joint63_centre (201nt, centre readout)", label: "MuSIC, centre readout",
+         scored_on_test: true}
+      gpool:
+        {experiment: "joint63_finetune (201nt, gpool readout)",
+         label: "MuSIC, global pooling", scored_on_test: true}
+      centre_20k:
+        {experiment: "joint63_centre_20k (201nt, centre, 20k/class)",
+         label: "MuSIC, centre, 20k per class", scored_on_test: false}
+
+    # Does the protein channel contribute anything? Permuting the protein embeddings between
+    # RBPs is the control, and for the better readout a claim of no effect, so it is tested for
+    # equivalence as well.
+    protein_control: [centre, gpool]
+    # Which readout, on the held-out split.
+    readout: {a: centre, b: gpool}
+    # MuSIC against every probe feature set, on the 63 RBPs they share.
+    versus_probes:
+      run: centre
+      feature_sets: [rna_fm_target, rinalmo_mega_target, hydra_rna_target, dnabert2_target, onehot]
+
+  # ---------------------------------------------------------------------------------------
+  # Variability across RBPs: is the spread between RBPs real, does it replicate, and do the
+  # models agree about which RBPs are hard? Three things are kept apart - how much of the
+  # observed spread survives the within-RBP sampling noise, whether an RBP's value repeats in
+  # the other cell line, and whether the arms rank the RBPs alike.
+  variability:
+    baseline_dir: ${statistics.zero_shot.baseline_dir}
+    metric: auroc
+    cell_lines: [HepG2, K562]
+    null_value: ${statistics.zero_shot.null_value}
+    # Groups whose members may be ranked against each other (the zero-shot groups of
+    # statistics.zero_shot.runs, and the probes' feature sets).
+    groups:
+      "CORAL window-length arms":
+        [pretrained_dnabert2_l101, pretrained_dnabert2_l201, pretrained_dnabert2_l401,
+         pretrained_dnabert2_l801, pretrained_dnabert2_l1001]
+      "frozen-encoder arms (fold 256)":
+        [frozen_dnabert2_l1001, frozen_rna_fm_l1001, frozen_rinalmo_l1001]
+    # How many RBPs to list at each end of the per-RBP ranking.
+    extremes: 10

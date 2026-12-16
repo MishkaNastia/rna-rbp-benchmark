@@ -13,21 +13,28 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.analysis.style import BASELINE_COLOR, MODEL_COLORS, TEXT_2, use_style
+from src.analysis.style import (
+    BASELINE_COLOR,
+    FILL_ALPHA,
+    LABEL_COLORS,
+    MODEL_LABELS,
+    MODEL_ORDER,
+    PAPER_STYLE,
+    TEXT,
+    TEXT_2,
+    dark,
+    light,
+    use_paper_style,
+    use_style,
+)
 
 if TYPE_CHECKING:
+    from matplotlib.axes import Axes
     from matplotlib.figure import Figure
     from omegaconf import DictConfig
 
-#: Model label (as the CSVs spell it) -> its colour. Everything else is the baseline grey.
-COLORS: dict[str, str] = {
-    "RNA-FM": MODEL_COLORS["rna_fm"],
-    "RiNALMo-mega": MODEL_COLORS["rinalmo_mega"],
-    "HydraRNA": MODEL_COLORS["hydra_rna"],
-    "DNABERT-2": MODEL_COLORS["dnabert2"],
-    "CORAL (released)": BASELINE_COLOR,
-    "one-hot": BASELINE_COLOR,
-}
+#: Model label (as the CSVs spell it) -> its colour; the one palette of src.analysis.style.
+COLORS: dict[str, str] = LABEL_COLORS
 
 #: Probing feature set -> the name every figure and table uses.
 PROBE_LABELS: dict[str, str] = {
@@ -44,12 +51,49 @@ def _read(cfg: DictConfig, name: str) -> pd.DataFrame:
     return pd.read_csv(Path(cfg.figures.dir) / name)
 
 
-def _save(cfg: DictConfig, figure: Figure, name: str) -> None:
-    """Write ``<name>.png`` into ``figures.dir`` at ``figures.dpi`` and say so."""
-    path = Path(cfg.figures.dir) / f"{name}.png"
+def _save(cfg: DictConfig, figure: Figure, name: str, data: pd.DataFrame | None = None) -> None:
+    """Write ``<name>.png`` (and ``<name>.csv``, the exact values drawn) into ``figures.dir``.
+
+    Parameters
+    ----------
+    cfg : omegaconf.DictConfig
+        ``conf/figures.yaml``: ``figures.dir`` and ``figures.dpi``.
+    figure : matplotlib.figure.Figure
+        The figure; closed once written.
+    name : str
+        File stem, e.g. ``fig1a_coral_validation_accuracy``.
+    data : pandas.DataFrame, optional
+        The values the figure draws, one row per mark, written next to the PNG.
+    """
+    directory = Path(cfg.figures.dir)
+    path = directory / f"{name}.png"
     figure.savefig(path, dpi=int(cfg.figures.dpi))
     plt.close(figure)
+    if data is not None:
+        data.to_csv(directory / f"{name}.csv", index=False)
     print(f"{path.name:<44} {path.stat().st_size // 1024:>5} KB")
+
+
+def _paper_figure(cfg: DictConfig, width: float | None = None) -> tuple[Figure, Axes]:
+    """One standalone axes in the paper style, ``figures.size`` unless ``width`` is given."""
+    use_paper_style()
+    size = cfg.figures.size
+    figure, ax = plt.subplots(
+        figsize=(float(width or size.width), float(size.height)), layout="constrained"
+    )
+    return figure, ax
+
+
+def _bars(ax: Axes, labels: list[str], values: list[float], colors: list[str]) -> None:
+    """Vertical bars with a thin darker outline and the value printed above each bar."""
+    x = np.arange(len(labels))
+    bars = ax.bar(
+        x, values, width=0.62, color=colors, edgecolor=[dark(c) for c in colors], linewidth=0.6
+    )
+    ax.bar_label(bars, fmt="%.3f", fontsize=6, padding=1.5, color=TEXT_2)
+    ax.set_xticks(x, labels)
+    ax.tick_params(axis="x", length=0)
+    ax.set_xlim(-0.55, len(labels) - 0.45)
 
 
 def _color(label: str) -> str:
@@ -57,216 +101,344 @@ def _color(label: str) -> str:
     return COLORS.get(label, BASELINE_COLOR)
 
 
+#: CORAL validation metrics, as the CSV names them -> the axis label.
+VALIDATION_METRICS: dict[str, str] = {"accuracy": "Accuracy", "f1": "F1", "mcc": "MCC"}
+
+
 def plot_coral_validation(cfg: DictConfig) -> None:
-    """Figure 1: validation accuracy, F1 and MCC of the four heads, and of released CORAL."""
-    use_style()
-    table = _read(cfg, "fig1_coral_validation.csv")
-    folds = _read(cfg, "fig1_coral_validation_folds.csv")
+    """Figure 1: validation metrics of the four retrained heads, and of the released checkpoint.
 
-    panel_a = table[(table.panel == "A") & table.is_selected]
-    metrics = ("accuracy", "f1", "mcc")
-    names = {"accuracy": "Accuracy", "f1": "F1", "mcc": "MCC"}
-    models = [
-        m for m in ("RNA-FM", "RiNALMo-mega", "HydraRNA", "DNABERT-2") if m in set(panel_a.model)
-    ]
-
-    figure, (left, right) = plt.subplots(
-        1, 2, figsize=(9.2, 3.6), gridspec_kw={"width_ratios": [3.0, 1.0]}
-    )
-    width = 0.8 / len(models)
-    for i, model in enumerate(models):
-        values = [
-            float(panel_a[(panel_a.model == model) & (panel_a.metric == m)].value.iloc[0])
-            for m in metrics
-        ]
-        x = np.arange(len(metrics)) + i * width - 0.4 + width / 2
-        bars = left.bar(x, values, width=width, color=_color(model), label=model)
-        left.bar_label(bars, fmt="%.3f", fontsize=6.5, padding=2, color=TEXT_2)
-    left.set_xticks(np.arange(len(metrics)), [names[m] for m in metrics])
-    left.set_ylim(0, 1.0)
-    left.set_ylabel("validation score")
-    left.set_title(
-        "A · CORAL head on four frozen encoders\nfold 256, epoch of best validation MCC", loc="left"
-    )
-    left.legend(ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.1))
-    left.grid(axis="x", visible=False)
-
-    panel_b = table[table.panel == "B"].set_index("metric").value
-    values = [float(panel_b[m]) for m in ("accuracy", "f1", "mcc")]
-    bars = right.bar(np.arange(3), values, width=0.6, color=BASELINE_COLOR)
-    right.bar_label(bars, fmt="%.3f", fontsize=6.5, padding=2, color=TEXT_2)
-    right.set_xticks(np.arange(3), [names[m] for m in metrics])
-    right.set_ylim(0, 1.0)
-    overlap = folds[folds.fold.astype(str) == "2161"].iloc[0]
-    right.set_title(
-        "B · released CORAL, fold 2161\n"
-        f"{overlap.positives_seen_fraction:.1%} of these positive pairs\nwere training pairs",
-        loc="left",
-    )
-    right.grid(axis="x", visible=False)
-    figure.suptitle("")
-    figure.tight_layout()
-    _save(cfg, figure, "fig1_coral_validation")
-
-
-def plot_linear_probing(cfg: DictConfig) -> None:
-    """Figure 2: per-RBP test AUROC as violins, and each embedding against one-hot."""
-    use_style()
-    per_rbp = _read(cfg, "fig2_linear_probing.csv")
-    summary = _read(cfg, "fig2_linear_probing_summary.csv")
-
-    order = [f for f in PROBE_LABELS if f in set(per_rbp.feature_set)]
-    data = [per_rbp[per_rbp.feature_set == f].auroc.to_numpy() for f in order]
-
-    figure, ax = plt.subplots(figsize=(7.2, 4.0))
-    parts = ax.violinplot(data, showextrema=False, widths=0.8)
-    for body, feature in zip(parts["bodies"], order, strict=True):
-        body.set_facecolor(_color(PROBE_LABELS[feature]))
-        body.set_alpha(0.35)
-        body.set_edgecolor(_color(PROBE_LABELS[feature]))
-    for i, (feature, values) in enumerate(zip(order, data, strict=True), start=1):
-        ax.scatter(
-            np.full(values.size, i) + np.random.default_rng(0).uniform(-0.07, 0.07, values.size),
-            values,
-            s=5,
-            color=_color(PROBE_LABELS[feature]),
-            alpha=0.55,
-            linewidths=0,
-        )
-        mean = float(summary[summary.feature_set == feature]["mean"].iloc[0])
-        ax.hlines(mean, i - 0.3, i + 0.3, color=_color(PROBE_LABELS[feature]), linewidth=1.8)
-        ax.text(i + 0.33, mean, f"{mean:.3f}", va="center", fontsize=7, color=TEXT_2)
-
-    ax.set_xticks(range(1, len(order) + 1), [PROBE_LABELS[f] for f in order])
-    ax.set_ylabel("test AUROC")
-    n_rbps = int(summary.n.iloc[0])
-    ax.set_title(
-        f"Linear probes of frozen embeddings, {n_rbps} HepG2 RBPs\n"
-        "one L2 logistic regression per RBP; the bar is the mean over RBPs",
-        loc="left",
-    )
-    ax.grid(axis="x", visible=False)
-    figure.tight_layout()
-    _save(cfg, figure, "fig2_linear_probing")
-    _plot_probes_against_onehot(cfg, per_rbp)
-
-
-def _plot_probes_against_onehot(cfg: DictConfig, per_rbp: pd.DataFrame) -> None:
-    """Figure 2, companion: one panel per frozen encoder, one dot per RBP, one-hot on x.
+    One figure per metric for the four retrained heads (fold 256, each run at its epoch of best
+    validation MCC), and one figure for the released checkpoint on its own fold (2161), which is
+    never drawn on the same axes: the folds differ and that fold overlaps its training data. No
+    error bars: each head is a single run, so there is no distribution to draw. The fold and
+    overlap details go in the caption (``figures/CAPTIONS.md``).
 
     Parameters
     ----------
     cfg : omegaconf.DictConfig
         ``conf/figures.yaml``.
-    per_rbp : pandas.DataFrame
-        ``fig2_linear_probing.csv``: ``rbp``, ``feature_set``, ``auroc``.
     """
-    contrasts = _read(cfg, "fig2_linear_probing_contrasts.csv")
-    contrasts = contrasts[contrasts.b == "onehot"].set_index("a")
-    auroc = per_rbp.pivot(index="rbp", columns="feature_set", values="auroc")
-    encoders = [f for f in PROBE_LABELS if f in contrasts.index]
-    low, high = float(auroc.min().min()) - 0.01, float(auroc.max().max()) + 0.01
+    table = _read(cfg, "fig1_coral_validation.csv")
+    table["epoch"] = table.epoch.astype("Int64")  # the released checkpoint has none
+    columns = ["model", "fold", "split", "epoch", "metric", "value"]
+    retrained = table[(table.panel == "A") & table.is_selected & (table.split == "validation")]
+    models = [m for m in (MODEL_LABELS[k] for k in MODEL_ORDER) if m in set(retrained.model)]
 
-    figure, axes = plt.subplots(
-        1, len(encoders), figsize=(2.6 * len(encoders), 3.4), sharex=True, sharey=True
+    for metric, axis_label in VALIDATION_METRICS.items():
+        rows = (
+            retrained[retrained.metric == metric]
+            .set_index("model")
+            .loc[models]
+            .reset_index()[columns]
+        )
+        figure, ax = _paper_figure(cfg)
+        _bars(ax, models, rows.value.tolist(), [_color(m) for m in models])
+        ax.set_ylim(0, 1)
+        ax.set_ylabel(axis_label)
+        _save(cfg, figure, f"fig1a_coral_validation_{metric}", rows)
+
+    released = table[(table.panel == "B") & table.metric.isin(list(VALIDATION_METRICS))]
+    rows = released.set_index("metric").loc[list(VALIDATION_METRICS)].reset_index()[columns]
+    figure, ax = _paper_figure(cfg, width=float(cfg.figures.size.narrow_width))
+    color = _color("CORAL (released)")
+    _bars(ax, list(VALIDATION_METRICS.values()), rows.value.tolist(), [color] * len(rows))
+    ax.set_ylim(0, 1)
+    ax.set_ylabel("Score")
+    _save(cfg, figure, "fig1b_released_coral_validation", rows)
+
+
+#: Probing metrics drawn as violins: column in the per-RBP CSV -> (that CSV, the axis label).
+PROBE_METRICS: dict[str, tuple[str, str]] = {
+    "auroc": ("fig2_linear_probing.csv", "AUROC"),
+    "macro_f1": ("fig2_linear_probing_metrics.csv", "Macro F1"),
+    "mcc": ("fig2_linear_probing_metrics.csv", "MCC"),
+}
+
+
+def _probe_means(cfg: DictConfig) -> pd.DataFrame:
+    """The mean over RBPs of every probing metric, as the summary CSVs record it.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``feature_set``, ``metric``, ``mean``: AUROC from ``fig2_linear_probing_summary.csv``,
+        the thresholded metrics from ``fig2_linear_probing_metrics_mean.csv``.
+    """
+    auroc = _read(cfg, "fig2_linear_probing_summary.csv")[["feature_set", "mean"]]
+    thresholded = _read(cfg, "fig2_linear_probing_metrics_mean.csv")
+    return pd.concat(
+        [auroc.assign(metric="auroc"), thresholded[["feature_set", "metric", "mean"]]],
+        ignore_index=True,
     )
-    for ax, feature in zip(np.atleast_1d(axes), encoders, strict=True):
-        row = contrasts.loc[feature]
+
+
+def plot_linear_probing(cfg: DictConfig) -> None:
+    """Figure 2: one violin figure per metric, and each embedding against one-hot.
+
+    Each violin is the distribution over the RBPs of one feature set's per-RBP test score
+    (one probe per RBP); the dots are the RBPs and the horizontal line is the mean over RBPs,
+    read from the summary CSVs, not recomputed here.
+
+    Parameters
+    ----------
+    cfg : omegaconf.DictConfig
+        ``conf/figures.yaml``.
+    """
+    means = _probe_means(cfg)
+    for metric, (source, axis_label) in PROBE_METRICS.items():
+        per_rbp = _read(cfg, source)
+        order = [f for f in PROBE_LABELS if f in set(per_rbp.feature_set)]
+        drawn = per_rbp[["rbp", "feature_set", metric]].rename(columns={metric: "value"})
+        drawn = drawn.assign(
+            label=drawn.feature_set.map(PROBE_LABELS),
+            metric=metric,
+            feature_order=drawn.feature_set.map({f: i for i, f in enumerate(order)}),
+        )
+        drawn = drawn.merge(
+            means[means.metric == metric].drop(columns="metric"), on="feature_set", how="left"
+        ).rename(columns={"mean": "mean_over_rbps"})
+        drawn = drawn.sort_values(["feature_order", "rbp"]).drop(columns="feature_order")
+        drawn = drawn[["rbp", "feature_set", "label", "metric", "value", "mean_over_rbps"]]
+
+        figure, ax = _paper_figure(cfg)
+        _violins(ax, [drawn[drawn.feature_set == f] for f in order])
+        # Five names do not fit side by side in one column: slanted, anchored at the tick.
+        ax.set_xticks(
+            range(len(order)),
+            [PROBE_LABELS[f] for f in order],
+            rotation=30,
+            ha="right",
+            rotation_mode="anchor",
+        )
+        ax.tick_params(axis="x", length=0)
+        ax.set_ylabel(axis_label)
+        _save(cfg, figure, f"fig2a_linear_probing_{metric}", drawn.reset_index(drop=True))
+    _plot_probes_against_onehot(cfg)
+
+
+def _violins(ax: Axes, groups: list[pd.DataFrame]) -> None:
+    """One violin per group: light fill, dark outline, one dark dot per row, a line at the mean.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        Target axes; group ``i`` is drawn at ``x = i``.
+    groups : list of pandas.DataFrame
+        Each with ``label`` (one value), ``value`` (one row per observation) and
+        ``mean_over_rbps`` (one value).
+    """
+    rng = np.random.default_rng(0)  # the jitter only; fixed so the PNG is reproducible
+    parts = ax.violinplot(
+        [g.value.to_numpy() for g in groups],
+        positions=range(len(groups)),
+        widths=0.75,
+        showextrema=False,
+    )
+    for i, (body, group) in enumerate(zip(parts["bodies"], groups, strict=True)):
+        color = _color(str(group.label.iloc[0]))
+        body.set_facecolor(light(color))
+        body.set_alpha(FILL_ALPHA)
+        body.set_edgecolor(dark(color))
+        body.set_linewidth(0.6)
+        values = group.value.to_numpy()
+        ax.scatter(
+            i + rng.uniform(-0.1, 0.1, values.size),
+            values,
+            s=2.5,
+            color=dark(color),
+            alpha=0.85,
+            linewidths=0,
+            zorder=3,
+        )
+        mean = float(group.mean_over_rbps.iloc[0])
+        ax.hlines(mean, i - 0.24, i + 0.24, color=TEXT, linewidth=1.1, zorder=4)
+    ax.set_xlim(-0.6, len(groups) - 0.4)
+
+
+def _plot_probes_against_onehot(cfg: DictConfig) -> None:
+    """Figure 2b: each frozen embedding against one-hot, 2 x 2 panels, one dot per RBP.
+
+    The model is named inside its own panel, in its own colour; no titles and no table (the
+    paired contrasts stay in ``fig2_linear_probing_contrasts.csv`` and the caption).
+
+    Parameters
+    ----------
+    cfg : omegaconf.DictConfig
+        ``conf/figures.yaml``.
+    """
+    per_rbp = _read(cfg, "fig2_linear_probing.csv")
+    auroc = per_rbp.pivot(index="rbp", columns="feature_set", values="auroc")
+    encoders = [f for f in PROBE_LABELS if f != "onehot" and f in auroc.columns]
+    low, high = float(auroc.min().min()) - 0.01, float(auroc.max().max()) + 0.01
+    ticks = np.arange(np.ceil(low * 10) / 10, high, 0.1)  # the same ticks on both axes
+
+    use_paper_style()
+    width = float(cfg.figures.size.width)
+    columns = 2
+    figure, grid = plt.subplots(
+        -(-len(encoders) // columns),
+        columns,
+        figsize=(width, width),
+        sharex=True,
+        sharey=True,
+        layout="constrained",
+    )
+    rows = []
+    for ax, feature in zip(np.ravel(grid), encoders, strict=False):
         label = PROBE_LABELS[feature]
-        ax.plot([low, high], [low, high], color=TEXT_2, linewidth=0.9, linestyle="--", zorder=1)
+        color = _color(label)
+        ax.plot([low, high], [low, high], color=TEXT_2, linewidth=0.6, linestyle="--", zorder=1)
         ax.scatter(
             auroc["onehot"],
             auroc[feature],
-            s=14,
-            color=_color(label),
-            alpha=0.7,
-            linewidths=0,
+            s=5,
+            color=color,
+            edgecolors=dark(color),
+            linewidths=0.3,
             zorder=2,
         )
-        ax.set_title(
-            f"{label}\nmean difference {row['mean']:+.3f}\n"
-            f"better than one-hot in {int(row.rbps_a_better)} of {int(row.n)} RBPs",
-            loc="left",
-            fontsize=8,
-        )
+        ax.text(0.05, 0.95, label, transform=ax.transAxes, ha="left", va="top", color=dark(color))
         ax.set_xlim(low, high)
         ax.set_ylim(low, high)
         ax.set_aspect("equal")
-        ax.set_xlabel("one-hot test AUROC")
-    np.atleast_1d(axes)[0].set_ylabel("embedding test AUROC")
-    figure.tight_layout()
-    _save(cfg, figure, "fig2_linear_probing_vs_onehot")
+        ax.set_xticks(ticks)
+        ax.set_yticks(ticks)
+        ax.grid(True, axis="both")
+        rows.append(
+            pd.DataFrame(
+                {
+                    "rbp": auroc.index,
+                    "feature_set": feature,
+                    "label": label,
+                    "onehot_auroc": auroc["onehot"].to_numpy(),
+                    "embedding_auroc": auroc[feature].to_numpy(),
+                }
+            ).assign(difference=lambda d: d.embedding_auroc - d.onehot_auroc)
+        )
+    figure.supxlabel("One-hot AUROC", fontsize=PAPER_STYLE["axes.labelsize"])
+    figure.supylabel("Embedding AUROC", fontsize=PAPER_STYLE["axes.labelsize"])
+    _save(cfg, figure, "fig2b_linear_probing_vs_onehot", pd.concat(rows, ignore_index=True))
+
+
+#: Zero-shot metrics drawn, as the CSV names them -> the axis label. The other 14 metrics of
+#: ``fig3_zero_shot_length.csv`` (calibration, rates, probabilities) stay in the CSV.
+ZERO_SHOT_METRICS: dict[str, str] = {
+    "auroc": "AUROC",
+    "auprc": "AUPRC",
+    "macro_f1": "Macro F1",
+    "mcc": "MCC",
+}
+
+#: Columns of the zero-shot CSV written next to each figure.
+ZERO_SHOT_COLUMNS: list[str] = [
+    "run",
+    "arm",
+    "label",
+    "encoder",
+    "length",
+    "metric",
+    "group",
+    "rbps",
+    "mean",
+    "rbps_low",
+    "rbps_high",
+    "wilcoxon_p",
+    "source",
+]
+
+
+def _zero_shot_display(arm: str, encoder: str) -> str:
+    """The name a zero-shot arm carries in the figures, which is also its colour key."""
+    return "CORAL (released)" if arm == "pretrained_dnabert2" else encoder
+
+
+def _interval(
+    ax: Axes, x: np.ndarray, rows: pd.DataFrame, color: str, label: str | None = None
+) -> None:
+    """Means as points joined by a line, with the 95 % interval as a darker error bar."""
+    ax.errorbar(
+        x,
+        rows["mean"],
+        yerr=[rows["mean"] - rows.rbps_low, rows.rbps_high - rows["mean"]],
+        fmt="-o",
+        color=color,
+        markerfacecolor=color,
+        markeredgecolor=dark(color),
+        markeredgewidth=0.5,
+        ecolor=dark(color),
+        elinewidth=0.7,
+        capsize=1.5,
+        capthick=0.7,
+        label=label,
+        zorder=3,
+    )
+
+
+def _chance(ax: Axes, cfg: DictConfig, metric: str) -> None:
+    """The dashed chance line of ``metric``, when ``figures.zero_shot.chance`` defines one."""
+    chance = cfg.figures.zero_shot.chance.get(metric)
+    if chance is not None:
+        ax.axhline(float(chance), color=TEXT_2, linewidth=0.6, linestyle="--", zorder=1)
 
 
 def plot_zero_shot_length(cfg: DictConfig) -> None:
-    """Figure 3: AUROC against window length, and every encoder at 1,001 nt."""
-    use_style()
+    """Figure 3: zero-shot CORAL on eCLIP, one figure per metric for each of two experiments.
+
+    ``fig3a_zero_shot_length_<metric>``: the released checkpoint at five window lengths over the
+    same sites, and the CORAL head on frozen RNA-FM at the lengths it was scored at.
+    ``fig3b_zero_shot_encoders_<metric>``: every evaluated arm at 1,001 nt, P2 runs only (the
+    same 1,170,006 sites). Points are the mean over RBPs (per RBP and cell line, then over cell
+    lines, then over RBPs, as the CSV records it); bars are the 95 % intervals over RBPs.
+
+    Parameters
+    ----------
+    cfg : omegaconf.DictConfig
+        ``conf/figures.yaml``.
+    """
     table = _read(cfg, "fig3_zero_shot_length.csv")
-    auroc = table[(table.metric == "auroc") & (table.group == "all")]
-
-    figure, (left, right) = plt.subplots(
-        1, 2, figsize=(9.6, 3.8), gridspec_kw={"width_ratios": [1.15, 1.0]}
-    )
-    for arm, label in (("pretrained_dnabert2", "CORAL (released)"), ("frozen_rna_fm", "RNA-FM")):
-        series = auroc[auroc.arm == arm].sort_values("length")
-        if series.empty:
-            continue
-        color = _color("CORAL (released)" if arm == "pretrained_dnabert2" else "RNA-FM")
-        left.errorbar(
-            series.length,
-            series["mean"],
-            yerr=[series["mean"] - series.rbps_low, series.rbps_high - series["mean"]],
-            marker="o",
-            markersize=4,
-            capsize=2,
-            linewidth=1.4,
-            color=color,
-            label=label if arm == "pretrained_dnabert2" else "CORAL head, frozen RNA-FM",
-        )
-    left.axhline(0.5, color=TEXT_2, linewidth=0.9, linestyle="--")
-    left.text(105, 0.5015, "chance", fontsize=7, color=TEXT_2)
-    left.set_xscale("log")
-    left.set_xticks(
-        list(cfg.figures.zero_shot.lengths), [str(x) for x in cfg.figures.zero_shot.lengths]
-    )
-    left.set_xlabel("window length (nt)")
-    left.set_ylabel("macro-RBP AUROC")
-    left.set_title(
-        "A · zero-shot on eCLIP, by window length\n98 RBPs, 95 % CI over RBPs", loc="left"
-    )
-    left.legend(loc="lower right")
-
-    at_1001 = auroc[(auroc.length == 1001) & (auroc.source.str.startswith("P2"))].copy()
-    at_1001["display"] = [
-        "CORAL (released)" if a == "pretrained_dnabert2" else f"frozen {e}"
-        for a, e in zip(at_1001.arm, at_1001.encoder, strict=True)
+    table = table[table.group == "all"].copy()
+    table["display"] = [
+        _zero_shot_display(a, e) for a, e in zip(table.arm, table.encoder, strict=True)
     ]
-    at_1001 = at_1001.sort_values("mean", ascending=False)
-    y = np.arange(len(at_1001))
-    right.barh(
-        y,
-        at_1001["mean"],
-        xerr=[at_1001["mean"] - at_1001.rbps_low, at_1001.rbps_high - at_1001["mean"]],
-        color=[
-            _color(d) if d.startswith("CORAL") else _color(e)
-            for d, e in zip(at_1001.display, at_1001.encoder, strict=True)
-        ],
-        height=0.62,
-        error_kw={"elinewidth": 1.0, "capsize": 2, "ecolor": TEXT_2},
-    )
-    for i, (value, high) in enumerate(zip(at_1001["mean"], at_1001.rbps_high, strict=True)):
-        right.text(high + 0.0015, i, f"{value:.4f}", va="center", fontsize=7, color=TEXT_2)
-    right.axvline(0.5, color=TEXT_2, linewidth=0.9, linestyle="--")
-    right.set_yticks(y, at_1001.display)
-    right.set_xlim(0.44, 0.525)
-    right.set_xlabel("macro-RBP AUROC")
-    right.set_title(
-        "B · every evaluated encoder at 1,001 nt\nsame sites, 95 % CI over RBPs", loc="left"
-    )
-    right.grid(axis="y", visible=False)
-    right.invert_yaxis()
-    figure.tight_layout()
-    _save(cfg, figure, "fig3_zero_shot_length")
+    lengths = [int(x) for x in cfg.figures.zero_shot.lengths]
+    length_arms = {"pretrained_dnabert2": "CORAL (released)", "frozen_rna_fm": "RNA-FM"}
+    frozen = [MODEL_LABELS[k] for k in MODEL_ORDER]
+
+    for metric, axis_label in ZERO_SHOT_METRICS.items():
+        rows = table[table.metric == metric]
+
+        # Window length: one line per arm that was scored at more than one width.
+        drawn = rows[rows.arm.isin(list(length_arms))].sort_values(["arm", "length"])
+        figure, ax = _paper_figure(cfg)
+        _chance(ax, cfg, metric)
+        # The two arms share 201 and 1,001 nt: each is nudged sideways so the bars stay apart.
+        for (arm, display), nudge in zip(length_arms.items(), (-12, 12), strict=True):
+            series = drawn[drawn.arm == arm]
+            if not series.empty:
+                x = series.length.to_numpy() + nudge
+                _interval(ax, x, series, _color(display), display)
+        ax.set_xticks(lengths, [f"{x:,}" for x in lengths])
+        ax.set_xlim(lengths[0] - 60, lengths[-1] + 60)
+        ax.set_xlabel("Window length (nt)")
+        ax.set_ylabel(axis_label)
+        ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.0), ncol=2)
+        _save(cfg, figure, f"fig3a_zero_shot_length_{metric}", drawn[ZERO_SHOT_COLUMNS])
+
+        # Encoder comparison at 1,001 nt, P2 runs only: frozen heads in the fixed model order,
+        # then the released checkpoint.
+        at_1001 = rows[(rows.length == 1001) & rows.source.str.startswith("P2")]
+        order = [d for d in [*frozen, "CORAL (released)"] if d in set(at_1001.display)]
+        at_1001 = at_1001.set_index("display").loc[order].reset_index()
+        figure, ax = _paper_figure(cfg)
+        _chance(ax, cfg, metric)
+        for i, display in enumerate(order):
+            _interval(ax, np.array([i]), at_1001.iloc[[i]], _color(display))
+        ax.set_xticks(range(len(order)), [d.replace(" (", "\n(") for d in order])
+        ax.tick_params(axis="x", length=0)
+        ax.set_xlim(-0.5, len(order) - 0.5)
+        ax.set_ylabel(axis_label)
+        _save(cfg, figure, f"fig3b_zero_shot_encoders_{metric}", at_1001[ZERO_SHOT_COLUMNS])
 
 
 def plot_sequence_context(cfg: DictConfig) -> None:

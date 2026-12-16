@@ -1,0 +1,65 @@
+# Task: consolidate every quantitative result behind the manuscript into one verified set of
+# CSVs (appendix/manuscript_results/, its README.md). It is a downstream consolidation: every
+# stage reads tables, saved predictions and build reports that earlier steps wrote, refits
+# nothing, runs no inference and trains nothing.
+#
+#   python appendix/manuscript_results/scripts/manuscript_results.py                                  # every stage
+#   python appendix/manuscript_results/scripts/manuscript_results.py manuscript_results.stage=dataset # one stage
+#
+# The manuscript is NOT the source of truth: where a reported value disagrees with the artifact
+# it came from, the artifact wins and the disagreement is recorded. Nothing here edits the
+# manuscript, and no stage writes into another piece of work's output tree.
+defaults:
+  - paths: default   # storage layout, shared by all tasks
+  - data: default    # dataset definition; paths/default.yaml resolves ${data.*}
+  - _self_
+
+manuscript_results:
+  stage: all          # all | one of appendix.manuscript_results.STAGES
+
+  # Tracked output, one subfolder per experiment. `tables/` and not `results/`, because
+  # .gitignore excludes /appendix/*/results/ and these CSVs are the point of the task: they are
+  # the quantitative reference for the paper and must be readable without the storage root.
+  tables_dir: ${hydra:runtime.cwd}/appendix/manuscript_results/tables
+
+  level: 0.95         # every interval in this task
+
+  # ---------------------------------------------------------------------------------------
+  # Dataset statistics of the eCLIP benchmark, for the Methods and the appendix. Read from
+  # rbpkit's own build reports (${paths.clip_dir}/<protocol>_<cell_line>/<RBP>/rep<N>_report.json),
+  # which are the artifact that recorded the build, so nothing is recomputed from the parquet
+  # tables and the stage needs no sequence data.
+  dataset:
+    # Both replicates, not data.replicates: the dataset statistics describe the whole benchmark,
+    # while data.replicates is the subset a model run consumes. HNRNPU K562 has rep1 only, and a
+    # report that is absent is skipped rather than failing the stage.
+    replicates: [1, 2]
+
+  # ---------------------------------------------------------------------------------------
+  # CORAL pair-level validation (figure 1): the released checkpoint and the four frozen-encoder
+  # variants. Reads the tracked inputs of figure 1, so it needs no storage root and no GPU.
+  # NO significance test is computed, and the stage says why in its own output: n = 1 per
+  # encoder, the epoch is selected on the same validation split it is reported on, and the two
+  # panels are different folds.
+  coral_validation:
+    data_dir: ${hydra:runtime.cwd}/figures/data/coral_validation
+    # metrics_<encoder>.csv and arguments_<encoder>.txt, one pair per frozen variant. All four
+    # are fold 256 of componentwise_splits_60_80; the stage checks that rather than assuming it.
+    encoders: [dnabert2, rna_fm, rinalmo_mega, hydra_rna]
+    # The published rule: the epoch with the highest validation MCC. MCC and not accuracy or F1
+    # because it is the metric the project selected and reported on; changing it here would
+    # report a different checkpoint from the one whose weights were kept.
+    selection_metric: mcc
+    # The released checkpoint's own per-pair scores on fold 2161: the only arm with saved
+    # scores, so the only one with a recoverable AUROC and AUPRC, and the project's
+    # inference-consistency check.
+    released_scores_file: fold2161_released_checkpoint_scores.csv
+    overlap_file: fold_overlap.json
+
+hydra:
+  # paths/ and data/ are the repository's shared config groups, read from conf/ at the
+  # repository root; only this task's own file lives here.
+  searchpath:
+    - file://conf
+  run:
+    dir: outputs/${hydra.job.name}/${manuscript_results.stage}/${now:%Y-%m-%d}/${now:%H-%M-%S}

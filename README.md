@@ -55,6 +55,7 @@ in [`appendix/`](appendix/README.md), out of the pipeline.
 
 ```
 figures/        the four figures, their CSVs, and figure 1's vendored inputs (tracked)
+results/        the statistical analysis of the experiments and the audit's claim tables (tracked)
 conf/           Hydra configs, one per task, plus the shared groups paths/, data/, fold/
 src/            the package: no Hydra, no hard-coded paths
   data/           rbpkit input -> fixed-length windows
@@ -63,14 +64,16 @@ src/            the package: no Hydra, no hard-coded paths
   coral_pipeline/ CORAL loading, tokenization, inference, the RNA-FM / HydraRNA variants
   probing/        linear probing of frozen encoders, including its evaluation (report.py)
   figures/        collect: saved results -> CSVs;  plot: CSVs -> PNGs
-  analysis/       dataset description tables and the shared figure style
+  analysis/       dataset tables, the shared figure style, the statistics and the audit
+    audit/          the research audit: which released table every claimed number comes from
 scripts/        thin entry points, one per task; scripts/slurm/ holds one sbatch per job
 external/       code installed into an external checkout, not imported from src/
   coral_overlay/  the frozen-encoder overlay for a pinned CORAL clone (a collaborator's)
 appendix/       everything outside the four experiments (appendix/README.md)
 tests/          pytest, CPU only, synthetic data, no checkpoints
 envs/           conda environment files for the three model environments
-docs/           the details: data, weights, CORAL, probing, reproducibility, known issues
+docs/           the details: data, weights, CORAL, probing, reproducibility, known issues,
+                and RESEARCH_AUDIT.md, the audit of the released results
 metadata/       the committed RBP protein registry
 ```
 
@@ -338,6 +341,31 @@ its README say so.
 | What the probes use | the site vector beats one-hot by +0.028 to +0.035 in 57–62 of 63 RBPs; the window mean does not |
 
 Every number is read from a saved output file. `figures/*.csv` holds them with their intervals.
+
+### The research audit of these results
+
+[docs/RESEARCH_AUDIT.md](docs/RESEARCH_AUDIT.md) audits the four experiments through the tables
+this repository actually ships — the CSVs in `figures/` and the tables in `results/`, and
+nothing else. Each number in it carries an id, e.g. `[E2-gain-rna_fm]`, which is one row of
+`results/audit/audit_claims.csv` naming the file, the rows, the column and the reduction it came
+from; `results/audit/audit_sources.csv` lists the 18 source tables with their checksums.
+
+Reproduce it from a clone, on a CPU, with no storage root and no GPU:
+
+```bash
+pixi run -- python scripts/audit.py                     # derive every claim, then check it
+pixi run -- python scripts/audit.py audit.stage=claims  # the two tables under results/audit/
+pixi run -- python scripts/audit.py audit.stage=check   # re-derive and compare; audit_checks.csv
+```
+
+`audit.stage=check` fails if a claim no longer matches its source table, if the document stops
+citing a claim or quotes a different value, or if it cites an id that
+`src/analysis/audit/declared.py` does not declare — so the document, the claim table and the
+released CSVs cannot drift apart silently.
+
+The audit's own sources are rebuilt one level up: the statistics tables with
+`python scripts/statistics.py` and the figure CSVs with
+`python scripts/make_figures.py figures.stage=collect`, both of which need the storage root.
 
 ## Limitations
 

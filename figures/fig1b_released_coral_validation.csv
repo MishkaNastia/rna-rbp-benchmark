@@ -1,0 +1,4 @@
+model,fold,split,epoch,metric,value
+CORAL (released),componentwise_splits_60_80/2161,validation,,accuracy,0.9087225929456625
+CORAL (released),componentwise_splits_60_80/2161,validation,,f1,0.9132895630518452
+CORAL (released),componentwise_splits_60_80/2161,validation,,mcc,0.8220185417384097

@@ -12,25 +12,32 @@ python scripts/make_figures.py figures.only=[2]     # one figure
 
 `figures.stage=plot` needs nothing but this folder and the pixi environment: no cluster, no
 `RNA_BENCHMARK_ROOT`, no GPU, a few seconds. `figures.stage=collect` re-reads the saved results
-under `$RNA_BENCHMARK_ROOT` and rewrites the CSVs; it recomputes nothing except the
-classification metrics of the released checkpoint, which were saved as per-pair scores.
+under `$RNA_BENCHMARK_ROOT` and rewrites the CSVs; it recomputes nothing except two sets of
+classification metrics that were never saved as metrics — those of the released checkpoint
+(figure 1 panel B, from its per-pair scores) and the thresholded metrics of the linear probes
+(figure 2, from each probe's saved test scores).
 
 `figures.stage=check` writes nothing. It reads each CSV here and each table it came from, joins
 them on their keys and compares every cell, so a changed number, a dropped row or a duplicated
-one is caught. Last run 2026-12-16: **38,588 values compared, 0 mismatches**.
+one is caught. Last run 2026-12-16: **41,349 values compared, 0 mismatches** (664 for figure 1, 8,024 for
+figure 2, 23,223 for figure 3, 9,438 for figure 4).
 
 | file | what |
 |---|---|
-| `fig1_coral_validation.{png,csv}` | validation metrics of the four CORAL heads, every epoch and both phases, plus the released checkpoint's metrics |
+| `fig1_coral_validation.csv` | validation metrics of the four CORAL heads, every epoch and both phases, plus the released checkpoint's metrics |
+| `fig1a_coral_validation_{accuracy,f1,mcc}.{png,csv}` | one figure per metric: the four heads at their selected epoch, and the values each draws |
+| `fig1b_released_coral_validation.{png,csv}` | the released checkpoint on fold 2161 |
 | `fig1_coral_validation_folds.csv` | how much of each evaluation fold the released checkpoint had already seen in training |
 | `fig2_linear_probing.{png,csv}` | per-RBP test AUROC of the five feature sets, with bootstrap intervals and the leakage-controlled value |
 | `fig2_linear_probing_vs_onehot.png` | each frozen embedding against one-hot, one panel per encoder, one dot per RBP; drawn from `fig2_linear_probing.csv` and the contrasts CSV |
-| `fig2_linear_probing_summary.csv` | mean, sd, median, range and t-interval over the 63 RBPs |
+| `fig2_linear_probing_summary.csv` | mean, sd, median, range and t-interval of the test AUROC over the 63 RBPs |
+| `fig2_linear_probing_metrics.csv` | accuracy, balanced accuracy, macro F1, F1 per class, MCC, TPR, TNR and the four confusion-matrix counts of each probe, from its saved test scores |
+| `fig2_linear_probing_metrics_mean.csv` | mean, sd, median and range of each of those metrics over the 63 RBPs |
 | `fig2_linear_probing_contrasts.csv` | the paired contrasts: mean difference, t-interval, t and Wilcoxon p, Holm-adjusted p, RBPs favouring each side |
 | `fig3_zero_shot_length.{png,csv}` | the eight zero-shot runs: 18 metrics × 3 groups, with intervals, Wilcoxon p and the run's training provenance |
 | `fig3_zero_shot_length_per_rbp.csv` | the same metrics per RBP and cell line (1,120 rows) |
 | `fig4_sequence_context.{png,csv}` | absolute AUROC of every context arm |
-| `fig4_sequence_context_differences.csv` | the paired differences against the 201-nt control, by cell line, subset and stratum |
+| `fig4_sequence_context_differences.csv` | the paired differences against the 201-nt control, by cell line and subset. It carries no region strata: those stay in each experiment's own `strata_summary.csv` under `$RNA_BENCHMARK_ROOT` |
 | `data/coral_validation/` | the four runs' `metrics.csv`, their `arguments.txt`, the released checkpoint's per-pair scores, the fold-overlap counts and `SHA256SUMS` over all of them |
 
 The vendored `arguments_*.txt` are the original runs' argument dumps with one change: the absolute paths of the collaborator who produced the first three runs are written as `COLLAB_A/…` instead of that person's home directory, so no account name is tracked. Every hyperparameter is untouched.
@@ -38,6 +45,17 @@ The vendored `arguments_*.txt` are the original runs' argument dumps with one ch
 ---
 
 ## Figure 1 · CORAL validation and encoder replacement
+
+> **Caption (`fig1a_coral_validation_{accuracy,f1,mcc}.png`).** CORAL's cross-attention head
+> trained on four frozen RNA/DNA encoders and scored on fold 256 of
+> `componentwise_splits_60_80` (3,744 pairs), one figure per metric: accuracy, positive-class
+> F1 and MCC at the epoch of each run's highest validation MCC. Each encoder keeps its own
+> colour. One run per encoder, so there are no error bars.
+>
+> **Caption (`fig1b_released_coral_validation.png`).** The released CORAL checkpoint on fold
+> 2161, the only validation fold it was ever scored on. It is a separate figure, not a fifth
+> bar: the fold differs from fold 256 and the checkpoint had already seen 82.3 % of this fold's
+> positive pairs in training, so it is not a better version of the figures above.
 
 **Panel A.** CORAL's cross-attention head trained on four frozen RNA/DNA encoders, scored on
 **fold 256** of `componentwise_splits_60_80` (3,744 pairs, 1,872 positive). The four runs differ
@@ -105,10 +123,27 @@ as "the released model is better than the retrained heads".
 
 ## Figure 2 · Linear probing
 
+> **Caption (`fig2_linear_probing.png`).** Test AUROC of one L2 logistic regression per RBP on
+> frozen target-nucleotide embeddings and on the positional one-hot baseline, over 63 HepG2
+> RBPs. One dot per RBP, the violin its distribution, the horizontal bar and the printed number
+> the mean over the RBPs. Each feature set is named under its own violin in its own colour; the
+> figure carries no title and no table, so this sentence is its caption.
+>
+> **Caption (`fig2_linear_probing_vs_onehot.png`).** The same probes paired RBP by RBP: one
+> panel per frozen encoder, one-hot test AUROC on the x axis, that encoder's on the y axis, one
+> dot per RBP, the dashed line `y = x`. A dot above the line is an RBP whose embedding probe
+> beats one-hot. Each panel is labelled with its encoder, in that encoder's colour, with the
+> mean paired difference and the number of RBPs the embedding wins.
+
 One L2 logistic regression per RBP, on frozen final-layer embeddings of the **target
 nucleotide**, against a **positional one-hot** baseline (804-d); 63 HepG2 RBPs, 5,190,065
 201-nt windows, exactly 50/50 classes in every RBP and split. `C` is chosen on validation
 AUROC; the test split is scored once, with no refit.
+
+That window count is the number probed. Step 1 selected 5,190,184 windows and dropped 119 of
+them for non-ACGT letters (`linear_probing/.../sites_report.csv` under `$RNA_BENCHMARK_ROOT`,
+`dropped_alphabet`); the selection tables in `results/probing/selection/` count the 5,190,184
+before that filter, so the two numbers are both right and are not the same quantity.
 
 | feature set | mean test AUROC | 95 % t-interval |
 |---|---:|---|
@@ -122,20 +157,42 @@ Paired over the same RBPs: RNA-FM **+0.0351**, RiNALMo **+0.0314**, HydraRNA **+
 one-hot (better in 62/62/57 of 63 RBPs, Holm p ≤ 7e-13); DNABERT-2 is **−0.0129 below** it on
 average and better in only 17 of 63 RBPs.
 
-`fig2_linear_probing_vs_onehot.png` shows the same pairing RBP by RBP: one panel per encoder,
-one-hot test AUROC on x, embedding test AUROC on y. A dot above the dashed diagonal is an RBP
-whose embedding probe beats one-hot.
+### The thresholded metrics
+
+AUROC ignores the decision. The probes' saved test scores give the rest of the picture at their
+own threshold (the score is a log-odds, so 0 is probability 0.5), as the mean over the same 63
+RBPs. Classes are exactly 50/50 in every RBP, so accuracy and macro F1 are directly readable.
+
+| feature set | AUROC | macro F1 | accuracy | MCC |
+|---|---:|---:|---:|---:|
+| RNA-FM target | 0.790 | 0.719 | 0.719 | 0.439 |
+| RiNALMo-mega target | 0.786 | 0.715 | 0.715 | 0.431 |
+| HydraRNA target | 0.783 | 0.712 | 0.712 | 0.425 |
+| **positional one-hot** | **0.755** | **0.690** | **0.690** | **0.379** |
+| DNABERT-2 target | 0.742 | 0.680 | 0.680 | 0.360 |
+
+The ordering is the one AUROC gives. Per RBP, and with balanced accuracy, F1 per class, TPR,
+TNR and the four confusion-matrix counts, these are in `fig2_linear_probing_metrics.csv`, and
+their aggregates in `fig2_linear_probing_metrics_mean.csv`. No threshold was tuned: a tuned
+threshold would be a different experiment and would need its own validation sweep.
 
 **Caveats.** The RNA encoders read one nucleotide's vector while DNABERT-2's BPE token spans a
-mean of 5.74 nt, so its deficit is confounded with tokenisation. One-hot is window-aligned
-while the embeddings are site-aligned (~0.4 % of windows shifted), slightly favouring the
-embeddings. Positives are GC-richer than their matched negatives in 60 of 63 RBPs, and GC was
+mean of 5.74 nt (median 6, max 32; recomputed in `appendix/research_audit/METHODOLOGY.md`, not
+in any CSV here), so its deficit is confounded with tokenisation. One-hot is window-aligned
+while the embeddings are site-aligned (19,676 of 5,190,065 windows shifted, 0.38 %,
+`sites_report.csv` under `$RNA_BENCHMARK_ROOT`), slightly favouring the embeddings. Positives are GC-richer than their matched negatives in 60 of 63 RBPs, and GC was
 not matched, so part of the +0.035 may be composition (`appendix/motifs/`). There is no
 untrained-encoder control. Only the final layer was probed. Near-duplicate leakage *was*
 measured and is negligible: removing the 2.20 % of test windows that overlap a training window
 of the same RBP changes the mean AUROC by −0.0002 to −0.0013 (`auroc_clean` in the CSV).
 
 ## Figure 3 · Zero-shot CORAL on eCLIP, and window length
+
+> **Caption.** Zero-shot CORAL on eCLIP. **A**: macro-RBP AUROC against the width of the window
+> the model is given, for the released checkpoint at five widths and for the CORAL head on
+> frozen RNA-FM at the two widths it was scored at; the dashed line is chance. **B**: every
+> evaluated encoder at 1,001 nt on the same sites. Bars and points are the mean over 98 RBPs
+> with a 95 % interval over RBPs; all eight runs sit at or below chance.
 
 All eight runs scored on the same 1,170,006 matched eCLIP test sites, 98 RBPs, 140
 experiments. AUROC is computed per RBP and cell line, averaged over cell lines, then over RBPs.
@@ -163,6 +220,11 @@ five-length ladder, which was never run for it; its 1,001-nt arm there reproduce
 to 6e-5. The `source` column of the CSV records which pipeline each row came from.
 
 ## Figure 4 · Extended sequence context
+
+> **Caption.** Paired AUROC difference between a wider encoder input and the 201-nt control,
+> with a 95 % interval over RBPs; the readout is the same 201-nt slice in every arm. Each arm
+> is paired inside its own subset of sites, and the subsets differ between rows, so the arms
+> are read against zero and not against one another.
 
 Does the encoder benefit from seeing more than the 201 nt it is asked about? In every arm the
 **readout is the same 201-nt slice**; only the extent of the encoder's input changes.

@@ -1,0 +1,8 @@
+check,value,expected,passed
+probes read,315.0,315.0,True
+rows matched to the published table,315.0,315.0,True
+max |auroc - published|,0.0,0.0,True
+max |auroc_clean - published|,0.0,0.0,True
+max |test_windows - published|,0.0,0.0,True
+max |test_genes - published|,0.0,0.0,True
+RBPs whose feature sets share one test set,63.0,63.0,True

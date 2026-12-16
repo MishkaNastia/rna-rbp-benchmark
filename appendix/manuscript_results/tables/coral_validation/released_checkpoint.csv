@@ -1,0 +1,2 @@
+arm,evaluation_fold,partition,n_pairs,n_positives,n_negatives,positive_share,auroc,auprc,accuracy,f1,macro_f1,mcc,prediction_matches_rule,prediction_rule,proteins,rnas,source_file,prediction_rule_mismatches
+CORAL (released checkpoint),2161,validation,4196,2098,2098,0.5,0.9577610798245367,0.9447371296749063,0.9087225929456625,0.9132895630518452,0.9084686808969917,0.8220185417384097,4196,interaction_probability >= 0.5,211,869,fold2161_released_checkpoint_scores.csv,0

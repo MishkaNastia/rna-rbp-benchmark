@@ -1,0 +1,5 @@
+model,fold,split,epoch,metric,value
+RNA-FM,componentwise_splits_60_80/256,validation,4,accuracy,0.8031517094017094
+RiNALMo-mega,componentwise_splits_60_80/256,validation,4,accuracy,0.7681623931623932
+HydraRNA,componentwise_splits_60_80/256,validation,3,accuracy,0.7542735042735043
+DNABERT-2,componentwise_splits_60_80/256,validation,3,accuracy,0.7876602564102564
