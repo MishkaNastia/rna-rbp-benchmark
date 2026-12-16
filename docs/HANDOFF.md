@@ -65,6 +65,30 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 05:05 · Change · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
+- **Q:** "check all the data that has been generated (prot, rna embeddings, unnecessary duplicates, …) and delete the big things that are not really needed […] do first an investigation […] make sure to look in the scratch", then "oui supprime les 1620Gb. Et pour ce qu'il y a dans mon temp, supprime ou pas en fonction de si misaac ou aganshof a aussi pas de modèle d'embedder ou non. Et regarde aussi dans /storage/homefs/vd26l494".
+- **A:** **1,619.6 GB deleted** from scratch (the training RiNALMo embeddings of both caches) plus 12 MB of stray RNAfold dot plots. The evaluation and validation embeddings were kept. The ProtT5 model is **kept**, because both teammates keep their embedder weights. Nothing odd in `/storage/homefs/vd26l494`: 4.6 GB of tooling caches and no data.
+
+- **Deleted, after reporting first and getting an explicit go-ahead:**
+
+  | path | what | freed |
+  |---|---|---|
+  | `scratch/.../music_data_20k/*/train_RiNALMo_rnaembedding.h5` | RiNALMo embeddings of the 20 k/class training set, 126 files | 1,294.8 GB |
+  | `scratch/.../music_data/*/train_RiNALMo_rnaembedding.h5` | the 5 k/class training set, 126 files | 324.8 GB |
+  | `temp/vhohenesche/*.ps` | 200 ViennaRNA dot plots dumped into the working directory on 2026-12-10 | 12 MB |
+
+  Scratch went from 1.8 TB to 327 GB. The deletion matched on `train_RiNALMo_rnaembedding.h5` exactly, and the file list was checked to contain no `heldout` or `test` path before running.
+- **Kept on purpose, with the reason:**
+  - `music_data/*/heldout_RiNALMo_*.h5`, 265.8 GB — **the evaluation set**, the 515,398 windows every published number is computed on. Any re-score needs it.
+  - `music_data/*/test_RiNALMo_*.h5`, 81.2 GB — the 157,500 validation windows, hardlinked into both caches so they cost disk once.
+  - the FASTA and RNAfold annotations of both caches, 3.2 GB — small, and roughly 5 h 30 of CPU array time to regenerate.
+  - **Consequence, stated because it is not reversible for free:** the three models can no longer be retrained without rebuilding the training embeddings, about 7 h of array jobs (fold ~5 h 30, embed ~1 h 30). Weights, scores, per-window predictions and tables are all published, so nothing in the report depends on it.
+  - Scratch deletes files after 30 days regardless, so this returned 1.6 TB to a 93 %-full filesystem about three weeks early rather than preventing a loss.
+- **The embedder question, answered from the evidence rather than assumed.** Both teammates keep their embedder weights, and they keep them **in `projects/`, not in `temp/`**: `protein_embedding/huggingface_cache/hub/` holds `facebook/esm2_t30_150M_UR50D` and `multimolecule/rnafm` (948 MB, ag26j014), and `protein_embedding_esm2raw/huggingface_cache/hub/` holds `facebook/esm2_t33_650M_UR50D` (2.5 GB, im26w275). So `temp/vhohenesche/models/prot_t5_xl_uniref50` (11 GB) was **not** deleted. It is four times the largest of theirs, and it sits in `temp/` rather than beside the embeddings it produced in `projects/protein_embedding_prott5/`, which is where theirs live — offered as a follow-up, not done unasked.
+- **`/storage/homefs/vd26l494`: nothing unexpected.** 4.1 GB `.vscode-server`, 456 MB `.conda`, 83 MB `.claude`, 45 MB `.cache/pip`, 17 MB `.copilot`, plus a `.cache/rattler` (the pixi package cache) too slow to size on GPFS within a timeout. No datasets, no model weights, no run outputs — only tooling caches, none of it this project's.
+- **Found while surveying, not acted on:** `temp/vhohenesche/worktrees/aganshof-seqsets`, a git worktree created 2026-12-09 to read Anastasia's branch, detached at `a4f5082`. **1.9 GB, of which `.pixi` is 1.9 GB** — a second copy of the repo environment; `outputs/` is 230 KB and `data/` 1.5 KB. `git status` is clean, so removing it with `git worktree remove` would lose nothing. Also still open: `downloads/music_zenodo` (163 MB, MuSIC's own Zenodo dataset, never used because the project works from `clip_processed`) and the six `last.pth` under `results/` (973 MB, Adam state, worse than the `model_best.pth` already published).
+- **Not deleted and must not be:** `downloads/music_src` is the **upstream MuSIC download**, now the reference the published `lab_changes/*.patch` files are diffed against (see the 01:15 entry). Its `pretrained_model/RNA/` holds the RiNALMo weights (2.5 GB) needed to re-embed anything.
+
 ### 2026-12-16 01:15 · Issue · Vincent du Fresne (branch `vhohenesche/prott5-embedding`)
 - **Q:** found while surveying storage for the cleanup pass: `temp/vhohenesche/downloads/music_src` is the **upstream MuSIC download**, kept since 2026-12-07 and never used as a reference.
 - **A:** It contradicts what was published yesterday. `MODIFIED_FROM_UPSTREAM.md` in `projects/rna_benchmark/Models/MuSIC/` claimed **exactly one** upstream file was modified, and explicitly listed `data_gerenate/` among the untouched directories. Comparing against the download instead of against our vendored working copy shows **two** modified files, and a third change inside `model.py` that was not described. Corrected in place, with the correction stated at the top of the file rather than silently folded in.
