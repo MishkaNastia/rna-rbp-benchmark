@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Per-residue ProtT5-XL-UniRef50 embeddings (MuSIC format) for the 111 RBPs.
 #
+# This is the job that actually produced the embeddings (2026-12-02). For a new run use
+# `sbatch scripts/slurm/embed_prott5.sbatch` instead: same stage, Hydra-configured, in
+# the project's pixi env, no hard-coded paths. This file is kept as the record of what ran.
+#
 # Needs an environment with `transformers` (the training env music_pretrain has
 # none): a venv at $V/envs/prott5 with transformers, torch and sentencepiece.
 # Build it once by hand -- an sbatch file carries no setup logic:
@@ -27,7 +31,7 @@ echo "host=$(hostname)  job=${SLURM_JOB_ID:-none}  commit=$(git rev-parse --shor
 start=$(date)
 echo "start=$start"
 
-V=/storage/research/dbmr_luisierlab/temp/vhohenesche
+V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
 VENV="$V/envs/prott5"
 export HF_HOME="$V/.cache/huggingface"   # never write to the shared ~/.cache
 

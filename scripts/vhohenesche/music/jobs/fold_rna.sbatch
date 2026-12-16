@@ -23,10 +23,10 @@
 #SBATCH --error=logs/%x-%A_%a.err
 
 set -euo pipefail
-V=/storage/research/dbmr_luisierlab/temp/vhohenesche
+V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
 # Overridable so a second cache can be built alongside the first without touching it:
-#   sbatch --export=ALL,DATA_ROOT=/storage/scratch/.../music_data_20k/within_species,SPLITS=train ...
-DATA="${DATA_ROOT:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
+#   sbatch --export=ALL,MUSIC_DATA=/storage/scratch/.../music_data_20k/within_species,SPLITS=train ...
+DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 RBP_LIST="$V/music_data/rbp_lists/rbps_train63.txt"
 
 module purge

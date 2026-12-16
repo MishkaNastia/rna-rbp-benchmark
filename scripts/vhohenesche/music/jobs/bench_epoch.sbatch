@@ -16,8 +16,8 @@
 #SBATCH --error=logs/%x-%j.err
 
 set -euo pipefail
-V=/storage/research/dbmr_luisierlab/temp/vhohenesche
-DATA=/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species
+V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 
 module purge
 module load Anaconda3/2024.02-1

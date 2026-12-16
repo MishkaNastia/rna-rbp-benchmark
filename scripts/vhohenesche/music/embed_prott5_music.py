@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Per-residue ProtT5-XL-UniRef50 embeddings of the RBPs, in the format used by MuSIC.
 
+**This is the script that actually produced the 111 embeddings** (2026-12-02 23:38 UTC,
+per their ``run.json``), and it is kept for that reason. The maintained, conventions-
+following version of the same stage is ``src/embedding/prott5.py`` with
+``conf/embedding/prott5.yaml`` and ``scripts/slurm/embed_prott5.sbatch``, written the
+next day: Hydra-configured, no hard-coded paths, tested on CPU. **Use that one.** Both
+write the same outputs and the same ``run.json`` schema; this copy exists so the
+provenance of the embeddings in the lab store is not a file nobody can point at.
+
 Reproduces MuSIC's RBP_embedding.py (https://github.com/GALE1228/MuSIC_pretrain):
   - model: Rostlab/prot_t5_xl_uniref50 (encoder only, full precision fp32)
   - rare amino acids U, Z, O, B -> X; residues separated by spaces
@@ -19,6 +27,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,7 +36,7 @@ import numpy as np
 import torch
 from transformers import T5EncoderModel, T5Tokenizer
 
-ROOT = Path("/storage/research/dbmr_luisierlab")
+ROOT = Path(os.environ.get("LAB_ROOT", "/storage/research/dbmr_luisierlab"))
 # Shared lab copy of Isaac's protein list (read-only)
 ISAAC_DATA = ROOT / "projects/rna_benchmark/protein_embedding_esm2raw/data"
 VH = ROOT / "temp/vhohenesche"

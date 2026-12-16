@@ -1,6 +1,7 @@
 """Train/val curves of the MuSIC joint model (joint63 -> joint63_finetune) from history.json."""
 
 import json
+import os
 from pathlib import Path
 
 import matplotlib
@@ -8,7 +9,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-ROOT = Path("/storage/research/dbmr_luisierlab/temp/vhohenesche/results/music_joint")
+ROOT = Path(
+    os.environ.get(
+        "MUSIC_RESULTS",
+        "/storage/research/dbmr_luisierlab/temp/vhohenesche/results/music_joint",
+    )
+)
 OUT = ROOT / "plots"
 TRAIN_C, VAL_C = "#2a6fdb", "#e0672b"
 

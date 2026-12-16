@@ -11,7 +11,7 @@
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --error=logs/%x-%j.err
 set -euo pipefail
-V=/storage/research/dbmr_luisierlab/temp/vhohenesche
+V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
 module purge; module load Anaconda3/2024.02-1 CUDA/11.8.0 cuDNN/8.7.0.84-CUDA-11.8.0
 eval "$(conda shell.bash hook)"; conda activate "$V/envs/music_pretrain"
 nvidia-smi --query-gpu=name --format=csv,noheader

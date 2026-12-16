@@ -14,13 +14,14 @@ Usage:  python bench_rinalmo_len.py <weights.pt> [lengths...]
 
 from __future__ import annotations
 
+import os
 import random
 import sys
 import time
 
 import torch
 
-V = "/storage/research/dbmr_luisierlab/temp/vhohenesche"
+V = os.environ.get("MUSIC_WORK", "/storage/research/dbmr_luisierlab/temp/vhohenesche")
 sys.path.insert(0, f"{V}/code/music_joint")
 
 from train_code.rna_embedding_RiNALMo import RiNALMo_Embedder

@@ -37,8 +37,18 @@ protein sequence identity before publishing the held-out number.
 from __future__ import annotations
 
 import argparse
+import os
 import random
 from pathlib import Path
+
+# Paths, overridable so the script runs outside this lab's storage layout.
+RNA_BENCHMARK_ROOT = os.environ.get(
+    "RNA_BENCHMARK_ROOT", "/storage/research/dbmr_luisierlab/projects/rna_benchmark"
+)
+# Michael's probe trees: read only, never written to.
+MICHAEL_DIR = os.environ.get(
+    "MICHAEL_DIR", "/storage/research/dbmr_luisierlab/temp/mjopiti/rbpkit/datasets/eCLIP_HepG2"
+)
 
 #: Name prefixes treated as one family, longest-first so IGF2BP wins over IGF2.
 FAMILY_PREFIXES = (
@@ -99,12 +109,12 @@ def main() -> None:
     ap.add_argument(
         "--clip-dir",
         type=Path,
-        default=Path("/storage/research/dbmr_luisierlab/projects/rna_benchmark/clip_processed"),
+        default=Path(RNA_BENCHMARK_ROOT) / "clip_processed",
     )
     ap.add_argument(
         "--michael-dir",
         type=Path,
-        default=Path("/storage/research/dbmr_luisierlab/temp/mjopiti/rbpkit/datasets/eCLIP_HepG2"),
+        default=Path(MICHAEL_DIR),
         help="read only; never written to",
     )
     ap.add_argument("--out-dir", type=Path, required=True)

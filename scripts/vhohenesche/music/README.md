@@ -18,6 +18,31 @@ jobs/             SLURM scripts, one per task
 *.py              data preparation, embedding, staging and benchmarking
 ```
 
+## Running these outside this lab's storage
+
+The scripts and SLURM jobs here keep absolute paths as **defaults**, overridable by two
+environment variables, so nothing has to be edited to run them elsewhere:
+
+| Variable | Default | What it points at |
+|---|---|---|
+| `MUSIC_WORK` | `/storage/research/dbmr_luisierlab/temp/vhohenesche` | code, envs, run outputs, RBP lists |
+| `MUSIC_DATA` | `/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species` | the per-RBP HDF5 RNA-embedding tree (`music_data_20k/...` for the 20 k run) |
+
+```bash
+MUSIC_WORK=/my/work MUSIC_DATA=/my/data sbatch scripts/vhohenesche/music/jobs/score_heldout.sbatch <w> <o>
+```
+
+Three scripts take their own variables for the same reason: `RNA_BENCHMARK_ROOT` and
+`MICHAEL_DIR` (`make_rbp_splits.py`), `MUSIC_RESULTS` (`plot_music_train_val.py`) and
+`LAB_ROOT` (`embed_prott5_music.py`). `RNA_BENCHMARK_ROOT` is the same variable
+`conf/paths/default.yaml` uses, so it carries the same meaning across the repo.
+
+This stage does **not** use Hydra, unlike `src/` — see `docs/HANDOFF.md` ("Open
+questions") for why that deviation was kept. The protein-embedding stage *does* have a
+conforming Hydra version: use `src/embedding/prott5.py` + `scripts/slurm/embed_prott5.sbatch`,
+not the `embed_prott5_music.*` pair here, which is kept only as the record of the run that
+produced the embeddings.
+
 `music/` is **vendored third-party code with our additions**, not something written here:
 
 | Path | Origin |

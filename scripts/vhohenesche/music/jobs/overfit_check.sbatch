@@ -25,8 +25,8 @@
 
 set -euo pipefail
 
-V=/storage/research/dbmr_luisierlab/temp/vhohenesche
-DATA=/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species
+V="${MUSIC_WORK:-/storage/research/dbmr_luisierlab/temp/vhohenesche}"
+DATA="${MUSIC_DATA:-/storage/scratch/dbmr_luisierlab/vhohenesche/music_data/within_species}"
 RBP_LIST="$V/music_data/rbp_lists/rbps_train63.txt"
 EMB="$V/results/prott5_music/embeddings"
 
