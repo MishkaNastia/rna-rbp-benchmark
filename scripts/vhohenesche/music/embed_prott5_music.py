@@ -31,6 +31,10 @@ ROOT = Path("/storage/research/dbmr_luisierlab")
 # Shared lab copy of Isaac's protein list (read-only)
 ISAAC_DATA = ROOT / "projects/rna_benchmark/protein_embedding_esm2raw/data"
 VH = ROOT / "temp/vhohenesche"
+# The ProtT5 weights moved out of temp/vhohenesche/models on 2026-12-16, to sit beside
+# the embeddings they produce and next to where the other embedders are kept
+# (protein_embedding/huggingface_cache, protein_embedding_esm2raw/huggingface_cache).
+PROTT5_MODEL = ROOT / "projects/rna_benchmark/protein_embedding_prott5/model/prot_t5_xl_uniref50"
 
 
 def read_fasta(path: Path) -> list[tuple[str, str]]:
@@ -58,7 +62,7 @@ def main() -> None:
     p.add_argument(
         "--metadata", type=Path, default=ISAAC_DATA / "rbp_proteins_esm2_input_metadata.csv"
     )
-    p.add_argument("--model", type=Path, default=VH / "models/prot_t5_xl_uniref50")
+    p.add_argument("--model", type=Path, default=PROTT5_MODEL)
     p.add_argument("--output-dir", type=Path, default=VH / "results/prott5_music")
     p.add_argument("--device", default=None, help="Default: cuda if available, else cpu.")
     args = p.parse_args()
