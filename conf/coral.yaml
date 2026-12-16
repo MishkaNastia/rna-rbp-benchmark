@@ -1,0 +1,38 @@
+# CORAL inference (src/coral_pipeline): the model, and scoring the prepared windows of one RBP
+# with the saved protein states (python scripts/predict_coral.py predict.rbp=QKI).
+defaults:
+  - paths: default
+  - data: default
+  - _self_
+
+model:
+  repo: ${paths.models.coral.repo}                # original CORAL clone, never edited
+  checkpoint: ${paths.models.coral.checkpoint}    # trained LoRA adapter (coral-epoch-9)
+  rna_encoder: ${paths.models.coral.rna_encoder}  # DNABERT-2 base model
+  protein_encoder: facebook/esm2_t30_150M_UR50D   # ESM-2 base model, read from paths.hf_cache_dir
+  device: cuda
+
+# Defaults are those of the collaborator's runs (scripts/originals/coral/predict_window_attention_profiles.py).
+predict:
+  rbp: ???              # one RBP per run; input ${paths.rbp_sequences_dir}/<rbp>/${data.split}.parquet
+  batch_size: 4         # windows per model call
+  rows_per_shard: 512   # rows per output file part-XXXXXX.parquet
+  # Windows with more RNA tokens (with [CLS] and [SEP]) are skipped, not truncated. This is an
+  # experimental restriction, not a model limit: 512 is the value the collaborator took from DNABERT-2's
+  # max_position_embeddings, but DNABERT-2 has relative positions (ALiBi) and accepts longer
+  # input. Real limits: GPU memory, and CORAL was trained on RNAs below 6000 nt. null = no limit.
+  max_rna_tokens: 512
+  seed: 42
+
+# Encode the proteins once with the fine-tuned ESM-2 (python scripts/cache_coral_protein_states.py).
+# The default output is the existing file, which is never overwritten: name another one.
+protein_states:
+  fasta: ${paths.rbp_fasta}
+  output: ${paths.coral_protein_states}
+  batch_size: 4
+  max_protein_length: 1250   # residues; CORAL's training limit
+  seed: 42
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}

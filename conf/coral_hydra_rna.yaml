@@ -1,0 +1,56 @@
+# Full-length HydraRNA CORAL variant (src/coral_pipeline/hydra_rna.py): CORAL's cross-attention
+# over a frozen HydraRNA RNA encoder and the saved states of CORAL's fine-tuned ESM-2.
+# Trains on exactly the dataset, split and fold of the collaborator's RNA-FM run: the same shared
+# conf/fold/ group, so the two cannot drift apart. The training settings come with the trainer.
+defaults:
+  - paths: default
+  - data: default   # not used by this task; paths/default.yaml refers to it
+  - fold: coral_componentwise_256   # shared with coral_rna_fm.yaml; see that file
+  - _self_
+
+model:
+  repo: ${paths.models.hydra_rna.repo}                 # the HydraRNA clone, never edited
+  checkpoint: ${paths.models.hydra_rna.checkpoint}     # frozen RNA encoder
+  dictionary: ${paths.models.hydra_rna.dictionary}
+  coral_repo: ${paths.models.coral.repo}               # cross-attention, pooler
+  protein_encoder: facebook/esm2_t30_150M_UR50D        # encoder the saved protein states come from
+  rna_hidden_size: 1024                                # HydraRNA's token states
+  protein_hidden_size: 640                             # size of the saved protein states
+  hidden_size: 768                                     # CORAL's cross-attention size
+  num_cross_layers: 2
+  device: cuda
+
+# HydraRNA reads up to 10,240 nt in one pass and the longest RNA of CORAL's folds is 5,999 nt,
+# so every RNA is encoded whole: no windows, no pooling. A sequence longer than this is an
+# error, never a truncation.
+rna:
+  max_length: 10240
+  # The cache always stores HydraRNA's <s>/</s> states, as the collaborator's RNA-FM path keeps them.
+  # use_special_tokens decides whether training reads them, and can change without re-caching.
+  use_special_tokens: true
+  # One folder per fold, built once by scripts/hydrarna/cache_hydra_rna_states.py.
+  states: ${paths.coral_hydra_rna_states_dir}/${fold.split}_fold_${fold.number}
+
+# the collaborator's protocol, value for value (results/coral_rna_fm/.../arguments.txt). The shared
+# values are checked against his file in tests/test_coral_hydra_rna.py, so they cannot drift.
+# No window_length or window_stride: an RNA is never cut.
+train:
+  epochs: 10
+  parent_batch_size: 1  # RNA-protein pairs per optimizer step
+  lr: 1.0e-5
+  warmup_pct: 0.05      # share of all steps with linear warm-up
+  num_workers: 0
+  seed: 42
+  overwrite: false      # refuse to replace a finished run's metrics.csv unless this is true
+
+# python scripts/evaluate_coral_hydra_rna.py: validation pairs scored with one checkpoint.
+evaluate:
+  checkpoint: ${oc.env:BENCHMARK_WEIGHTS,${paths.checkpoint_dir}}/coral_hydra_rna/${fold.split}/fold_${fold.number}/epoch-3.pt
+
+# Forward and backward on the worst pair of the fold, to size the training job.
+probe:
+  pairs: 3   # the longest RNAs, each with the fold's longest protein
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}

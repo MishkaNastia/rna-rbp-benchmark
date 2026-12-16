@@ -1,0 +1,8 @@
+model,metric,value
+CORAL (released),accuracy,0.9087225929456625
+CORAL (released),balanced_accuracy,0.9087225929456625
+CORAL (released),f1,0.9132895630518452
+CORAL (released),f1_macro,0.9084686808969917
+CORAL (released),mcc,0.8220185417384097
+CORAL (released),auroc,0.9577610798245367
+CORAL (released),auprc,0.9447371296749063

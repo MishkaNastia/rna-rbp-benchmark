@@ -1,0 +1,30 @@
+# Environment of the released CORAL model: inference with the published checkpoint, and the
+# ESM-2 protein-state cache (docs/CORAL.md). Separate from the pixi environment because CORAL
+# pins an older PyTorch and needs peft for its LoRA adapters.
+#
+# The versions are those of the environment the reported runs used (read from the installed
+# environment on 2026-12-15); CORAL's own environment.yml was the starting point.
+#
+#   conda env create -f envs/coral.yml
+#   conda activate coral
+#
+# The CORAL clone itself is NOT installed into this environment: its path is put on
+# PYTHONPATH by the entry points (see paths.models.coral.repo in conf/paths/default.yaml).
+name: coral
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - torch==2.6.0
+      - transformers==4.57.3
+      - peft==0.18.0          # the released checkpoint's LoRA adapters
+      - einops==0.8.1
+      - numpy==2.2.6
+      - pandas==2.3.3
+      - pyarrow==22.0.0
+      - scikit-learn==1.7.2
+      - hydra-core==1.3.8     # this repository's entry points
+      - omegaconf==2.3.1
+      - pytest==9.2.0         # to run `pytest -m coral`

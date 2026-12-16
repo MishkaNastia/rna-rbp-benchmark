@@ -5,17 +5,28 @@ verified on the data; the rest comes from the rbpkit `rep*_report.json` files.
 
 ## Provenance
 
-- Produced by rbpkit 0.1.0 (`git_commit` not recorded), 2026-11-28, from
-  `/storage/research/dbmr_luisierlab/temp/misaac/results/rbpkit_hg38_eclip_usable_rigorous_no_gc/`.
-- Code: `python -m rbpkit.prepare` in `/storage/research/dbmr_luisierlab/temp/misaac/code/rbpkit`
-  (not a git repo; job `temp/misaac/jobs/rbpkit_prepare_usable_array.sbatch`). Positives:
-  `src/rbpkit/RBP.py` `_process_gene`; negatives and output rows: `src/rbpkit/kit.py`.
-- Reference: GRCh38.p14 (`.../annotation/hg38/GENCODE/GRCh38.p14.genome.fa`), GENCODE v44
-  annotation, region BEDs from `.../temp/mjopiti/rbpkit/GENECODE_ANNOTATIONS_BED`.
+- Produced by rbpkit 0.1.0 on 2026-11-28, with `python -m rbpkit.prepare`, one RBP per SLURM
+  array task. All 299 reports record `git_commit: null`, because the copy that ran was not a git
+  checkout; its `src/` is **byte-identical** to public commit
+  `e93aef9b087de534f46739480b4eae177e50834f` of `AI-for-RNA-Biology/rbpkit` (established by
+  diffing the two trees, not recorded by the run). Positives: `src/rbpkit/RBP.py` `_process_gene`;
+  negatives and output rows: `src/rbpkit/kit.py`. Only step 1 (`prepare`) of rbpkit was used.
+- Reference: GRCh38.p14 (`GRCh38.p14.genome.fa`) and **`gencode.v44.chr_patch_hapl_scaff.annotation.gtf`**
+  — the patches/haplotypes/scaffolds flavour of GENCODE v44, not the primary-assembly file that
+  `conf/paths/default.yaml` uses for our own transcript models. Region BEDs (CDS 965,218;
+  5'UTR 188,154; 3'UTR 225,921; intron 1,512,055 intervals) were built from that same GTF on
+  2026-06-30 by a `GENECODE_feature_extractor.py` that is no longer on disk.
 - Raw inputs: crosslink-count GFFs in `.../group/genomics/CLIP_for_raphaelle/hg38/`.
-  eCLIP = ENCODE (`<RBP>_<rep>_<ENCSR>_..._.xl.sum.gff`; the K562 folder is spelled `K652`).
-  iCLIP = CLIPZ-style `group_<id>_..._sum_G_hg38...gff`, one file per RBP, often several
-  experiments merged.
+  eCLIP = ENCODE (`<RBP>_<rep>_<ENCSR>_<ENCFF>_<ENCFF>.unique.single_end.xl.sum.gff`; both
+  replicates of an RBP share the ENCSR, so the accessions are recoverable from the file names;
+  the K562 folder is spelled `K652`). iCLIP = CLIPZ-style
+  `group_<id>_..._sum_G_hg38...gff`, one file per RBP, often several experiments merged.
+- **The hg38 coordinates are lift-overs, not native alignments.** The GFFs were produced from
+  hg19 files with CrossMap and the chain `hg19ToHg38.over.chain` (`liftOver_script.sh` next to
+  them, 2026-01-08); a `*.unmap` sidecar beside each GFF records the sites that failed to lift.
+  Neither the CrossMap version nor the unmapped counts are recorded anywhere.
+- The ENCODE release, download date and file checksums are **not recorded anywhere**; the
+  ENCSR/ENCFF accessions in the file names are the only link back to the portal.
 - All 299 reports use identical parameters (see below).
 
 ## Layout
@@ -38,19 +49,8 @@ clip_processed/<dataset>/<RBP>/
 - iCLIP uses other names: `HUR`=ELAVL1, `TDP43`=TARDBP, `U2AF65`=U2AF2, `SMB`=SNRPB,
   `CGI99` (mapped to NUDT21 in the embedding metadata, see Open questions). With aliases,
   TARDBP and U2AF2 are also in eCLIP.
-- Protein embeddings, ESM-2 (`protein_embedding_esm2raw/esm2_t33_650M/embedding_metadata.csv`,
-  `paths.protein_embedding_dir`): one row per CLIP RBP name, matched by `rbp_label` (111/111).
-  `gene_symbol` holds the HGNC symbol. The RBP FASTA and metadata both stages read are in
-  `protein_embedding_esm2raw/data/` (`paths.protein_data_dir`).
-- Protein embeddings, ProtT5 (`protein_embedding_prott5/prot_t5_xl_uniref50/`,
-  `paths.protein_prott5_dir`): the same 111 RBPs in MuSIC's format, one
-  `embeddings/<p_id>_protein_features.npz` per protein holding an `(L_P, 1024)` float32
-  matrix (one row per residue, keyed by `p_id` = `HUMAN_<rbp_label>`), plus
-  `rbp_sequences.tsv` (the `p_id`/`protein` table MuSIC reads), `embedding_metadata.csv` and
-  `run.json` (model, method, device, date). 230 MB. `TARDBP`/`TDP43` and `U2AF2`/`U2AF65` are
-  bit-identical pairs: 111 labels, 109 distinct proteins. Produced by
-  `python -m src.embedding.prott5 +embedding=prott5`; look at them with
-  `python scripts/peek_prott5.py`.
+- Protein embeddings (`protein_embedding/esm2_t33_650M/embedding_metadata.csv`): one row per
+  CLIP RBP name, matched by `rbp_label` (111/111). `gene_symbol` holds the HGNC symbol.
 
 ## Tables (`rep<N>_<split>.parquet`)
 
@@ -75,8 +75,8 @@ its negatives, with identical gene-level columns. Genes whose sites were all dro
 two empty rows (AUH rep1 val: 385 of 1,316 genes; iCLIP FUS: 36 of 1,139).
 
 Coordinate rules (*checked* on AUH, HNRNPU K562, FUS iCLIP; confirmed in the rbpkit code,
-`RBP.py` lines 3-12, 247-299 and `kit.py` 1812-1815; walk-through in
-`notebooks/train_file_exploration.ipynb`):
+`RBP.py` lines 3-12, 247-299 and `kit.py` 1812-1815; walk-through and proof in Part 2 of
+`notebooks/01_dataset.ipynb`, which runs `src.verify.genome.check_gene_sequences`):
 
 - `seq_col` = genome[`start`:`end`], reverse-complemented on −: 150/150 genes exact.
 - `pos_col = start_col − gene_start` on +, `gene_end − end_col` on −: all sites.
@@ -91,7 +91,16 @@ Coordinate rules (*checked* on AUH, HNRNPU K562, FUS iCLIP; confirmed in the rbp
 Parameters (same for all): `seed 42`, `split_by gene`, `splits 80/10/10`, `max_pos 150000`,
 `positive_selection random`, `min_score null`, `match_per_gene true`,
 `match_per_gene_region true`, `match_center_base true`, `match_region_position 10`,
-`neg_exclusion_nt 512`, `backfill false`, `replicate_sites separate`.
+`neg_exclusion_nt 512`, `backfill false`, `replicate_sites separate`,
+`match_composition null` (GC is **not** matched), `preserve_region_mix true`,
+`sample_spacing_nt null`, `n_workers 8`, `multiRBP false`.
+
+The two production configs also carry an `rbp_filter` list, which is not reproduced here
+because it is derivable from the committed registry: the hg38 eCLIP rows of
+`metadata/rbp_registry/rbp_manifest_availability.csv` for the cell line, intersected with the
+111 RBP labels of `rbp_proteins_esm2_input_metadata.csv`, give exactly the 63 HepG2 and 77
+K562 labels of the configs (*checked*, both sets equal with no differences; their union is the
+98 RBPs of the benchmark).
 
 - Positives: crosslink sites from the GFF in annotated regions, randomly sampled. No score
   filter: most sites have a crosslink count of 1.
@@ -110,6 +119,12 @@ Parameters (same for all): `seed 42`, `split_by gene`, `splits 80/10/10`, `max_p
   replicates (AUH: 12,071/12,071, *checked*), so replicates can be pooled without leakage.
 - Homologous genes cross splits (AUH rep1: 3,397 cross-split links; report `split_leakage`).
 - Replicates are processed separately; raw-site overlap between them is low (AUH Jaccard 0.03).
+- Each RBP and cell line has its own split (shared by its replicates): across RBPs and cell
+  lines the splits are independent. A gene in two rep1 files is in the same split 65–68% of
+  the time (all 9,730 pairs of the 140 files; QKI HepG2 vs K562: 66%), as independent
+  80/10/10 splits give (*checked*). So a test gene of one RBP that another RBP's file also
+  holds is a training gene there about 80% of the time, and RBPs share test genes only by
+  chance (about 9%).
 
 ## Things to handle in preprocessing
 

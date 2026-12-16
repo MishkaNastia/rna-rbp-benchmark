@@ -1,0 +1,28 @@
+model:
+  repo: /storage/research/dbmr_luisierlab/projects/rna_benchmark/Models/HydraRNA
+  checkpoint: /storage/research/dbmr_luisierlab/projects/rna_benchmark/Models/HydraRNA/weights/HydraRNA_model.pt
+  dictionary: /storage/research/dbmr_luisierlab/projects/rna_benchmark/Models/HydraRNA/dict
+  coral_repo: /storage/research/dbmr_luisierlab/projects/rna_benchmark/Models/Coral
+  protein_encoder: facebook/esm2_t30_150M_UR50D
+  rna_hidden_size: 1024
+  protein_hidden_size: 640
+  hidden_size: 768
+  num_cross_layers: 2
+  device: cuda
+fold:
+  split: componentwise_splits_60_80
+  number: 256
+  dir: /storage/research/dbmr_luisierlab/projects/rna_benchmark/Models/Coral/data/datasets/componentwise_splits_60_80/fold_256
+  protein_states: /storage/research/dbmr_luisierlab/projects/rna_benchmark/CORAL/protein_embedding/rna_fm_coral/componentwise_splits_60_80_fold_256_esm2_states.pt
+rna:
+  max_length: 10240
+  use_special_tokens: true
+  states: /storage/research/dbmr_luisierlab/projects/rna_benchmark/CORAL/rna_embedding/hydra_rna/componentwise_splits_60_80_fold_256
+train:
+  epochs: 10
+  parent_batch_size: 1
+  lr: 1.0e-05
+  warmup_pct: 0.05
+  num_workers: 0
+  seed: 42
+  overwrite: false

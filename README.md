@@ -1,153 +1,55 @@
-# rna-rbp-benchmark
+# RNA–RBP binding benchmark
 
-Benchmark of models for RNA–RBP binding prediction.
+Can models identify a crosslinked nucleotide from its RNA sequence and binding protein?
+This submission separates validation on CORAL RNA–protein pairs from transfer to matched eCLIP sites.
 
-## Layout
+## Start here · CPU reproduction
 
-```
-conf/            Hydra configs: config.yaml + groups paths/, data/, preprocessing/ (see Configuration)
-src/             Python package: data, models, inference, evaluation, analysis, visualization
-scripts/         Entry points (run.py, slurm/)
-notebooks/       Exploratory notebooks (not tracked)
-tests/           pytest tests
-outputs/         Hydra run directories (not tracked)
-docs/            Documentation
-```
-
-## Data
-
-Data and outputs are not in the repo. They live under one storage root, set in
-`conf/paths/default.yaml`:
-
-```
-$RNA_BENCHMARK_ROOT/
-  clip_processed/<dataset>/<RBP>/rep<N>_{train,val,test}.parquet   # eCLIP_HepG2, eCLIP_K562, iCLIP
-  protein_embedding/{data,<model>}/                                 # RBP sequences, ESM-2 embeddings
-  sequences/  predictions/  results/  checkpoints/                  # written by this repo
-```
-
-The default root is the lab's storage on UBELIX. Elsewhere, point it to your copy:
+Use Python 3.13. Run these commands from a terminal. If already in the submission checkout, start at the virtual environment step. The archived scores are ordinary Git files. Skipping LFS avoids downloading about 640 MB of trained weights.
 
 ```bash
-export RNA_BENCHMARK_ROOT=/path/to/rna_benchmark
+GIT_LFS_SKIP_SMUDGE=1 git clone --branch submission https://github.com/MishkaNastia/rna-rbp-benchmark.git
+cd rna-rbp-benchmark
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-figures.txt
+python analysis/verify.py
+python analysis/figures.py
 ```
 
-In notebooks: `from src.config import load_config; cfg = load_config()` (optionally with
-overrides, e.g. `load_config(["data.length=51"])`).
+Verification checks the input hashes, scores, matched groups and paired tests. It writes 11 CSVs across four folders under `generated/`. The second command creates four PDF figures and PNG previews in `generated/figures/`. No GPU, lab login or model download is needed. Repeating these commands replaces generated files only.
 
-## Configuration
-
-One shared Hydra config, `conf/config.yaml`, composed of groups. Every stage of the project
-reads the groups it needs, so settings shared by several stages are defined once:
-
-| group | file | contents | used by |
+| Question | Archived input | Generated tables | Figure |
 |---|---|---|---|
-| `paths/` | `paths/default.yaml` | storage layout under `paths.root`: inputs (`clip_dir`, `protein_embedding_dir`, ...) and outputs (`sequences_dir`, `sequence_set_dir`, `prediction_dir`, `results_dir`, `checkpoint_dir`) | all stages |
-| `data/` | `data/default.yaml` | dataset definition: `protocol`, `cell_lines`, `replicates`, `splits`, the `split` to use, the sequence `length`; one example file (`cell_line`, `rbp`, `replicate`, `dir`) for notebooks | all stages |
-| `preprocessing/` | `preprocessing/default.yaml` | sequence preparation only: `drop_columns`, `validate`, `overwrite`, file selection (`files`, `max_files`, `integration_files`) | `src.data.prepare_sequences` |
+| How do four frozen encoders perform on CORAL pairs? | [Validation histories and released scores](archive/validation) | `01_validation/{epochs,validation}.csv` | [Grouped validation scores](figures/01_validation.png) |
+| How well can a logistic probe read the target nucleotide? | [63 HepG2 RBPs × five features](archive/probing) | `02_probing/{per_rbp,summary,paired}.csv` | [AUROC distributions](figures/02_probing.png) |
+| Does CORAL transfer to eCLIP across window lengths? | [Matched and full-population metrics](archive/transfer) | `03_transfer/{matched,matched_per_rbp,full_population,attention}.csv` | [Window lengths and encoders](figures/03_transfer.png) |
+| Does more context help the same 201-nt readout? | [Paired context results](archive/context) | `04_context/{absolute,paired}.csv` | [Within-cohort differences](figures/04_context.png) |
 
-Later stages add their own group next to these (`embedding/`, `inference/`, `evaluation/`,
-`experiment/`; `model/` and `evaluation/` are still the empty placeholders of the scaffold).
-They read `data.length` and `paths.sequence_set_dir` from the shared groups instead of
-repeating them.
+### How to interpret the results
 
-- `data.length` is the sequence length L of every stage: an odd number, the site in the
-  middle and W = (L - 1) / 2 nucleotides on each side.
-- Paths are built by interpolation, e.g.
-  `sequence_set_dir: ${paths.sequences_dir}/L${data.length}/${data.split}`, so changing
-  `data.length` or `data.split` also moves the outputs. No storage path is written in Python.
-- Override any value on the command line (`data.length=201`, `data.split=val`,
-  `paths.root=/elsewhere`) or with `RNA_BENCHMARK_ROOT`. Show the resolved config without
-  running anything: `python -m src.data.prepare_sequences --cfg job --resolve`.
-- Hydra writes each run's composed config (`.hydra/`) and log to
-  `outputs/<job name>/<date>/<time>/` (multiruns: `outputs/<job name>/multirun/...`).
+1. **Validation.** Select the maximum validation MCC on fold 256 and read accuracy and positive-class F1 at the same epoch. DNABERT-2, RNA-FM, RiNALMo-mega and HydraRNA select epochs 3, 4, 4 and 3. The published checkpoint is separate. Its fold 2161 shares 1,726 of 2,098 positive ID pairs with the released training data. Its score is not an independent comparison. See [overlap counts](archive/validation/fold_overlap.json).
+2. **Probing.** Each of the 63 proteins has a separate logistic regression for each frozen target representation and positional one-hot. Compare each encoder only against one-hot on the same RBPs. The per-protein 95% intervals use a gene bootstrap. Aggregate mean intervals use a t distribution across RBPs. The paired table retains the original bootstrap intervals and two-sided Wilcoxon tests with Holm correction across four comparisons.
+3. **Transfer.** The primary table covers the common 1,170,006 sites across five released lengths and three frozen variants at 1,001 nt. Average each metric over cell lines within protein, then over 98 proteins. Undefined metrics are missing. AUPRC uses average precision. The supplementary full-population table combines sites within each RBP before scoring and uses each run's available sites. It includes up to 1,170,020 windows. The released 1,001-nt run scored 14 fewer controls. The 201-nt attention summary is descriptive.
+4. **Context.** Compare the 201-nt slice of an extended encoding with direct encoding of those same 201 nt. RNA-FM covers 1,170,006 sites. HydraRNA uses two distinct cohorts. Long genes exceed 10,240 nt and contribute 99,957 scored sites. Shorter eligible genes span 1,001–10,240 nt and contribute 13,398 sites. Only this latter cohort supports the full pre-mRNA comparison. Use the paired changes within each cohort. The figure shows 95% t intervals across RBPs. The CSV applies Holm correction to the two-sided paired Wilcoxon tests within each cohort and metric. Only the 1,001-nt input on the shorter HydraRNA cohort shows an AUROC difference at adjusted p < 0.05 (Δ = +0.02670, adjusted p = 0.0000256). The full pre-mRNA comparison has adjusted p = 0.273.
 
-## Setup
+## What requires additional inputs?
 
-```bash
-conda env create -f environment.yml
-conda activate rna-rbp-benchmark
-```
+| Level | Starting point | Instructions |
+|---|---|---|
+| 1 · Figures and statistics | Tracked CSVs and JSON | Commands above |
+| 2 · Rescoring | Fold 2161 scores are included. Full eCLIP and probe prediction files are external. | [Saved predictions](docs/RERUN.md#saved-predictions) |
+| 3 · Inference | Four LFS checkpoints, upstream models, token states, prepared windows and GPU | [Inference](docs/RERUN.md#inference) |
+| 4 · Preprocessing and training | Original data, references, RBPKit, public CORAL folds and cluster environments | [Full workflow](docs/RERUN.md) |
 
-## Sequence preparation
+**Data access.** Contact the hosting Luisier Lab to request authorized access to the original eCLIP inputs, manifests, reference resources, processed Parquet files or saved predictions. Ubelix access is separate. Lab contact details will be supplied by the project team. The original preparation did not record an RBPKit commit. [Data provenance](docs/DATA.md) describes the matching source revision and which upstream annotation files must be obtained.
 
-Turns the rbpkit training files of both eCLIP cell lines into one site table per sequence
-length (all functions in `src/data/`, demonstrated in `notebooks/sequence_pipeline.ipynb`):
+## Code map
 
-```bash
-python -m src.data.prepare_sequences                                       # data.length from conf/data/ (101)
-python -m src.data.prepare_sequences data.length=101
-python -m src.data.prepare_sequences -m data.length=21,51,101,201,301,601,1001   # one run per length
-```
+- [analysis](analysis) contains the CPU tables, plots, source checks and matched scorer. [Archive provenance](docs/SOURCES.md) links inputs to the team revisions.
+- [src/data](src/data) and [src/verify](src/verify) construct and independently verify per-RBP sequence sets. [src/proteins](src/proteins) resolves protein sequences.
+- [external/coral_overlay](external/coral_overlay) installs the frozen-encoder workflows into upstream CORAL. [src/coral_pipeline](src/coral_pipeline) implements the native CORAL, HydraRNA and context workflows.
+- [src/probing](src/probing) contains target extraction and logistic regression. [scripts](scripts) contains entry points and job wrappers. [conf](conf) holds the settings.
+- [MuSIC](final_report/music) remains an independent team workflow.
 
-Each run derives W from `data.length`, discovers the files of `data.split` under
-`paths.clip_dir`, processes one file at a time (load, clean, windows, explode, labels,
-metadata, identifiers; every step validated), appends each file to the Parquet output,
-validates the written dataset and only then moves the outputs into
-`paths.sequence_set_dir` (`<root>/sequences/L<length>/<split>/`):
-
-| file | contents |
-|---|---|
-| `sequences.parquet` | one row per site: 19 columns (`gene_id` ... `seq`, `clip_index`, `window`, `length`, `label`, `cell_line`, `replicate`, `split`, `site_id`, `seq_id`) |
-| `summary.csv` | one row per source file: rows and sites kept or removed, labels, checks passed, seconds, peak memory |
-| `excluded.parquet` | sites removed because their gene is shorter than `data.length` |
-| `config.yaml`, `prepare_sequences.log` | resolved configuration and log of the run |
-
-Existing outputs are not replaced unless `preprocessing.overwrite=true`. Quick runs on a
-few files, here into a temporary folder:
-
-```bash
-python -m src.data.prepare_sequences 'preprocessing.files=${preprocessing.integration_files}' \
-    paths.sequences_dir=/tmp/sequences_test
-python -m src.data.prepare_sequences preprocessing.max_files=2 paths.sequences_dir=/tmp/sequences_test
-```
-
-Every run also writes `sources.csv` (size, modification time and SHA-256 of each source
-file, checked again after processing) and checks before starting that every selected file
-is a readable rbpkit file.
-
-### Full dataset on UBELIX
-
-One file needs up to ~10 GB with every check on, so run the full dataset as a SLURM job,
-one job per length (the length is only an override, never hard-coded):
-
-```bash
-sbatch scripts/slurm/prepare_sequences.sbatch data.length=101
-# later, other lengths in parallel:
-for L in 21 51 201 301 601 1001; do sbatch scripts/slurm/prepare_sequences.sbatch data.length=$L; done
-squeue --me; sacct -j <jobid>; tail logs/rrb-prepare-sequences-<jobid>.out
-```
-
-The job activates the pixi environment and writes its Hydra folder to
-`outputs/slurm/<job name>-<job id>/`.
-
-### Validating and exploring a sequence set
-
-```python
-from src.config import load_config
-from src.data import check_sequence_set, check_across_lengths, load_sequence_set
-from src.data.prepare_sequences import select_source_files
-
-cfg = load_config(["data.length=101"])
-files, _ = select_source_files(cfg)  # the training files the run selects (all by default)
-checks = check_sequence_set(cfg.paths.sequence_set_dir, files["path"], cfg.data.length)
-```
-
-`notebooks/sequence_analysis.ipynb` validates the set of `data.length` and shows counts per
-RBP, cell line and replicate, labels, regions, nucleotide composition, crosslink positions
-in the windows, exclusions and identical sequences with conflicting labels
-(`src/analysis/sequences.py`). `check_across_lengths` compares sets of several lengths
-(same site_id, label and metadata, nested windows, retained sites).
-
-## Usage
-
-```bash
-python scripts/run.py                          # default config
-python scripts/run.py data.rbp=FUS            # override a value
-pytest                                         # tests (CPU, synthetic data)
-```
-
-With pixi instead of conda, prefix commands with `pixi run`, e.g.
-`pixi run python -m src.data.prepare_sequences data.length=101`.
-
-To add a stage, add one YAML group in `conf/<group>/` and its module in `src/<group>/`.
+For CPU development tests use a separate Python 3.13 environment without Torch. Install `python -m pip install -e '.[dev]' 'pandas>=3.1.2' 'pyarrow>=26'` and run `python -m pytest -q`. Real-data and model tests are optional and require their own environments. The Linux Pixi and GPU paths are documented separately.

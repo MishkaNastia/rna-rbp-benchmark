@@ -1,4 +1,4 @@
-"""Experimental metadata (cell line, replicate, split) on site tables, from the source path."""
+"""Model labels, and experimental metadata from the source path, on site tables."""
 
 from __future__ import annotations
 
@@ -10,6 +10,37 @@ from src.data.discover import SplitFileInfo, parse_split_path
 
 #: Columns added by :func:`add_experiment_metadata`, with their dtypes.
 METADATA_DTYPES: dict[str, str] = {"cell_line": "str", "replicate": "int64", "split": "str"}
+
+
+def add_binary_label(
+    sites: pd.DataFrame, source: str = "is_crosslinked", target: str = "label"
+) -> pd.DataFrame:
+    """Add a 0/1 label column: 1 for crosslink sites (True), 0 for controls (False).
+
+    Parameters
+    ----------
+    sites : pandas.DataFrame
+        One row per site, e.g. ``WindowSites.sites`` from
+        :func:`src.data.windows.explode_windows`.
+    source : str, default "is_crosslinked"
+        Boolean column to map.
+    target : str, default "label"
+        Name of the new int64 column. ``source`` is kept.
+
+    Returns
+    -------
+    pandas.DataFrame
+        ``sites`` (not modified) plus ``target``.
+
+    Raises
+    ------
+    ValueError
+        If ``source`` is not a boolean column without missing values.
+    """
+    values = sites[source]
+    if not pd.api.types.is_bool_dtype(values) or values.isna().any():
+        raise ValueError(f"Column {source!r} must be boolean without missing values")
+    return sites.assign(**{target: values.astype("int64")})
 
 
 def add_experiment_metadata(
@@ -24,7 +55,7 @@ def add_experiment_metadata(
     ----------
     sites : pandas.DataFrame
         One row per site from one split file (e.g. after
-        :func:`src.data.labels.add_binary_label`).
+        :func:`add_binary_label`).
     source : str, Path or SplitFileInfo
         Path of that split file, or its :func:`src.data.discover.parse_split_path` result.
     rbp_col : str, default "RBP"

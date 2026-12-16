@@ -35,3 +35,9 @@ notebooks/*
 
 # Generated figures (the committed CSVs under final_report/*/data are the source)
 final_report/*/figs/
+
+.pixi/
+.venv*/
+generated/
+slurm-*.out
+slurm-*.err

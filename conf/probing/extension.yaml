@@ -1,0 +1,26 @@
+# Extension of the linear probing experiment to the other 48 HepG2 RBPs (63 with the first 15).
+#
+# The protocol is the first 15's, unchanged: the site-table rules of config.yaml (sites.py),
+# the embeddings of embed.yaml, the probes and evaluation of probe.yaml. Only the RBPs and the
+# folders differ, so the first 15's site table, embeddings and results stay as they are and
+# nothing computed for them is redone.
+#
+# The 48 are step 1's eligible HepG2 RBPs (selection/selection.json) minus selected_rbps.txt;
+# scripts/probing/build_extension_sites.py checks that the groups cover them exactly once. They are
+# split into 4 groups of 12 with about the same number of windows (extension.balanced_groups on
+# selection/split_counts.csv: 971k-976k windows each), so each group is one site table and one
+# embedding job per model, and the four run on separate GPUs.
+
+groups:
+  0: [AUH, BCCIP, CSTF2T, EIF3D, FKBP4, HNRNPA1, HNRNPM, HNRNPU, LSM11, NOL12, SRSF1, XRN2]
+  1: [DDX55, DDX6, GTF2F1, IGF2BP3, LARP7, NKRF, PPIG, RBM15, RBM22, SRSF9, TROVE2, U2AF2]
+  2: [AGGF1, DDX3X, FUBP3, GRSF1, HNRNPUL1, IGF2BP1, LARP4, PCBP2, SND1, TIA1, TRA2A, UCHL5]
+  3: [BUD13, DDX59, EFTUD2, FASTKD2, GRWD1, HNRNPC, ILF3, RBFOX2, RPS5, SRSF7, SUPV3L1, XRCC6]
+
+# Values in braces: the paths of config.yaml, and {group}.
+paths:
+  sites_dir: "{output_dir}/extension/sites/group_{group}"
+  embedding_dir: "{scratch}/linear_probing/extension/embeddings/group_{group}"
+  results_dir: "{output_dir}/extension/results"   # <RBP>/<feature set>/, as for the first 15
+  # The appendix's evaluation of all 63 RBPs (the first 15's summary stays beside it).
+  summary_dir: "{output_dir}/appendix/summary_all63"

@@ -1,11 +1,3 @@
-"""Clean rbpkit row tables and reshape them into site tables (one row per sampled position).
-
-A split file holds rows with aligned site lists (two rows per gene: positives and
-negatives). Pipeline order: :func:`check_sites_aligned` and :func:`clean_gene_rows` (drop
-rows without sites and unused columns), then windows on the rows
-(:func:`src.data.windows.add_windows`), then :func:`explode_sites` without ``seq_col``.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -30,6 +22,69 @@ _SITE_DTYPES: dict[str, str] = {
     "end_col": "int64",
     "is_crosslinked": "bool",
 }
+
+
+#: Fields of ``full_coordinates`` (``chrom:start:end:strand``), the gene span rbpkit writes.
+GENE_SPAN_FIELDS: tuple[str, ...] = ("chrom", "start", "end", "strand")
+
+
+def gene_spans(full_coordinates: pd.Series) -> pd.DataFrame:
+    """Split rbpkit's ``full_coordinates`` into its four fields.
+
+    Parameters
+    ----------
+    full_coordinates : pandas.Series
+        ``"chrom:start:end:strand"`` per row, the gene's 0-based half-open genomic span.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns :data:`GENE_SPAN_FIELDS`, same index as ``full_coordinates``; ``start`` and
+        ``end`` are int64, ``chrom`` and ``strand`` strings.
+
+    Raises
+    ------
+    ValueError
+        If a value does not have the four colon-separated fields.
+    """
+    parts = full_coordinates.str.split(":", expand=True)
+    if parts.shape[1] != len(GENE_SPAN_FIELDS):
+        raise ValueError(
+            f"full_coordinates must be 'chrom:start:end:strand'; got {parts.shape[1]} fields"
+        )
+    parts.columns = list(GENE_SPAN_FIELDS)
+    return parts.astype({"start": "int64", "end": "int64"})
+
+
+def expected_site_offset(sites: pd.DataFrame) -> pd.Series:
+    """rbpkit's 0-based offset of every site into its gene sequence, from the coordinates.
+
+    rbpkit computes ``pos_col`` as ``start_col - gene_start`` on ``+`` and
+    ``(gene_end - 1) - start_col`` on ``-`` (that is ``gene_end - end_col``, since a site is
+    one nucleotide). Comparing this with the stored ``pos_col`` is what shows that ``pos_col``
+    indexes ``seq_col`` and that ``seq_col`` runs along the gene's own strand
+    (``notebooks/01_dataset.ipynb``, docs/DATA.md).
+
+    Parameters
+    ----------
+    sites : pandas.DataFrame
+        Site-level table with ``full_coordinates`` (gene span), ``start_col`` and ``end_col``.
+
+    Returns
+    -------
+    pandas.Series
+        The expected ``pos_col`` per row (int64), named ``pos_col``, same index as ``sites``.
+
+    Raises
+    ------
+    ValueError
+        If ``full_coordinates`` is malformed.
+    """
+    spans = gene_spans(sites["full_coordinates"])
+    on_plus = sites["start_col"] - spans["start"]
+    on_minus = spans["end"] - sites["end_col"]
+    offset = on_plus.where(spans["strand"] == "+", on_minus)
+    return offset.astype("int64").rename("pos_col")
 
 
 def check_sites_aligned(rows: pd.DataFrame, list_cols: Sequence[str] = SITE_LIST_COLS) -> pd.Series:

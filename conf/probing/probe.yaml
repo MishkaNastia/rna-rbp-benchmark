@@ -1,0 +1,30 @@
+# Five features for scripts/probing/probe.py
+#
+# Values in braces are filled in from the paths of conf/probing/config.yaml.
+
+# The 5 feature sets, in this order; probe task i is RBP i // 5 (selected_rbps.txt, sorted)
+# with feature set i % 5. "<model>_target" reads <embedding_dir>/<model>/target.npy, the
+# final-layer state of the token holding the crosslinked nucleotide: the only embedding
+# representation probed (the mean over the window's tokens was dropped, 2026-12-16).
+feature_sets:
+  - dnabert2_target
+  - rna_fm_target
+  - rinalmo_mega_target
+  - hydra_rna_target
+  - onehot   # positional one-hot, 201 x 4 = 804 features (A, C, G, T)
+
+selected_rbps: conf/probing/selected_rbps.txt   # step 1, relative to the repository root
+
+# L2 logistic regression on z-scored features (mean and SD of the RBP's train rows).
+probe:
+  C_exponents: [-5, -4, -3, -2, -1, 0, 1, 2]   # C = 10^e, chosen on validation AUROC
+  C_limits: [-8, 5]       # a best C at a grid edge is extended one decade at a time, up to these
+  max_iter: 2000
+  refit_max_iter: 10000   # a selected fit that did not converge is refitted once with this
+  tol: 1.0e-4
+
+results_dir: "{output_dir}/results"   # <RBP>/<feature set>/: sweep.csv, metrics.json, predictions.parquet
+# Where step 5's evaluation writes its tables, figures and report.md (the folder is called
+# appendix/ on storage, from when that step lived there). The probe step does not write here; it
+# is kept with the other paths so one file names them all.
+summary_dir: "{output_dir}/appendix/summary"

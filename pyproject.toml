@@ -15,13 +15,15 @@ dependencies = [
     "pandas>=2.1",
     "pyarrow",
     "scikit-learn",
+    "scipy",
     "matplotlib",
-    "seaborn",
+    "pyyaml",
 ]
 
-# The pixi envs (pixi.toml) provide all of these; extras are for installs without pixi.
+# The pixi environment (pixi.toml) provides all of these; the extras are for installs without
+# pixi. The model steps do not install from here at all: they use the conda environments in
+# envs/, whose pins differ per encoder (see docs/WEIGHTS.md).
 [project.optional-dependencies]
-models = ["torch>=2.5"]
 dev = ["pytest", "ruff", "ipykernel"]
 
 [tool.setuptools.packages.find]
@@ -29,20 +31,16 @@ include = ["src*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Real-data tests are opt-in: `pytest -m realdata` (the last -m wins over this one).
+# CORAL tests need the CORAL environment and the real weights: `pytest -m coral`.
+# RNA-FM CORAL tests need the coral-rna-fm environment and RNA-FM: `pytest -m coral_rna_fm`.
+addopts = "-m 'not realdata and not coral and not coral_rna_fm'"
+markers = [
+    "coral_rna_fm: loads RNA-FM, the fold's protein states and the collaborator's checkpoint (coral-rna-fm environment, about 10 min on a login node CPU, 8 GB)",
+    "coral: loads the real CORAL weights (CORAL environment, about 1 min on CPU, 3 GB)",
+    "realdata: runs the pipeline on real rbpkit files and checks against the genome (UBELIX, 1-2 min, 3 GB)",
+]
 
 [tool.ruff]
 line-length = 100
-# Vendored upstream code (GALE1228/MuSIC_pretrain, MIT). Linting or reformatting it would
-# make it impossible to diff against the original and would misrepresent third-party code as
-# ours. Our own additions to that tree -- music/joint/, train_joint.py, score_heldout.py,
-# overfit_check.py -- are deliberately NOT excluded and are checked like the rest of the repo.
-extend-exclude = [
-    "scripts/vhohenesche/music/music/model_code",
-    "scripts/vhohenesche/music/music/train_code",
-    "scripts/vhohenesche/music/music/data_gerenate",
-    "scripts/vhohenesche/music/music/pretrained_model",
-    "scripts/vhohenesche/music/music/RNAtools",
-    "scripts/vhohenesche/music/music/main.py",
-    "scripts/vhohenesche/music/music/utils.py",
-    "scripts/vhohenesche/music/music/RBP_embedding.py",
-]
+extend-exclude = ["external", "scripts/vhohenesche"]

@@ -1,0 +1,17 @@
+# Step 1 of the linear probing experiment: RBP selection and split checks
+# (src/probing/selection.py, run by scripts/probing/select_rbps.py).
+#
+# The settings every step shares (paths, cell line, replicate, splits, window length, number of
+# RBPs, seed) are in conf/probing/config.yaml; this file holds only step 1's.
+
+# rbpkit datasets: {paths.clip_dir}/<protocol>_<cell_line>/<RBP>/rep<replicate>_<split>.parquet
+protocol: eCLIP
+
+# An RBP is eligible when every split holds at least this many positives and negatives, both in
+# its rbpkit split files and in the windows of the configured cell line and replicate.
+min_positives: 1
+min_negatives: 1
+
+# Outputs, relative to the repository root: small text files kept inside src/probing/.
+selected_file: conf/probing/selected_rbps.txt
+output_dir: results/probing/selection

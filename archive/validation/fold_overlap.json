@@ -1,0 +1,25 @@
+{
+  "released_training_set": "redundant_split/fold_1596 (train + val)",
+  "folds": {
+    "2161": {
+      "val_pairs": 4196,
+      "val_positives": 2098,
+      "val_negatives": 2098,
+      "positives_seen_as_training_positives": 1726,
+      "positives_seen_fraction": 0.8227,
+      "negatives_seen_as_training_positives": 0,
+      "rnas_seen_fraction": 0.6018,
+      "proteins_seen_fraction": 0.763
+    },
+    "256": {
+      "val_pairs": 3744,
+      "val_positives": 1872,
+      "val_negatives": 1872,
+      "positives_seen_as_training_positives": 1320,
+      "positives_seen_fraction": 0.7051,
+      "negatives_seen_as_training_positives": 0,
+      "rnas_seen_fraction": 0.5222,
+      "proteins_seen_fraction": 0.6421
+    }
+  }
+}

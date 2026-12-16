@@ -1,22 +1,116 @@
 # @package paths
-# Storage layout. All data, embeddings, predictions and results live under `root`,
-# outside the repo. Off UBELIX, set RNA_BENCHMARK_ROOT to a folder with the same layout.
+
+# Root directory: everything this repository produces lives under it.
 root: ${oc.env:RNA_BENCHMARK_ROOT,/storage/research/dbmr_luisierlab/projects/rna_benchmark}
 
-# Inputs (shared with the lab, read only)
-clip_dir: ${paths.root}/clip_processed                  # <dataset>/<RBP>/rep<N>_{train,val,test}.parquet, gtfs/
-protein_embedding_dir: ${paths.root}/protein_embedding_esm2raw  # <model>/embeddings.npz + embedding_metadata.csv
-protein_data_dir: ${paths.protein_embedding_dir}/data   # RBP FASTA and metadata
-hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
-coral_dir: ${paths.root}/CORAL                          # CORAL-finetuned ESM-2 protein states
+# Reference data this repository reads but does not produce and does not distribute (genome,
+# annotation and eCLIP GFFs). They sit outside paths.root because the
+# lab shares one copy. The defaults are that copy; point RNA_BENCHMARK_EXTERNAL at your own, or
+# override any single path below with its own variable. docs/DATA.md names the source of each.
+external: ${oc.env:RNA_BENCHMARK_EXTERNAL,/storage/research/dbmr_luisierlab/group/genomics}
 
-# Outputs of this repo (created on first write)
-protein_prott5_dir: ${paths.root}/protein_embedding_prott5  # <model>/embeddings/<p_id>_protein_features.npz, per-residue, MuSIC format
-sequences_dir: ${paths.root}/sequences                  # RNA sequences prepared from clip_dir
-sequence_set_dir: ${paths.sequences_dir}/L${data.length}/${data.split}  # one prepared set: sequences.parquet, summary.csv, ...
+# ==============================
+# DATA
+# ==============================
+
+clip_dir: ${paths.root}/clip_processed
+sequences_dir: ${paths.root}/sequences
+rbp_sequences_dir: ${paths.sequences_dir}/L${data.length}
+sequence_report_dir: ${paths.sequences_dir}/reports/L${data.length}/${data.split}
+protein_data_dir: ${paths.protein_embedding_dir}/data
+
+# ==============================
+# EMBEDDINGS
+# ==============================
+
+protein_embedding_dir: ${paths.root}/protein_embedding
+hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
+
+# Protein inputs of the 111 ESM-2-eligible RBPs (see docs/INPUT_REGISTRY.md)
+esm2_embedding_dir: ${paths.root}/protein_embedding_esm2raw
+rbp_fasta: ${paths.esm2_embedding_dir}/data/rbp_proteins_esm2_input.fasta
+
+# Protein token states of the LoRA-merged ESM-2, unprojected [tokens, 640] per RBP.
+# Made once with CORAL's cache script; inference reads these instead of running the
+# protein tower. Keys are RBP labels; a sidecar .pt.json records how it was made.
+coral_dir: ${paths.root}/CORAL
+coral_protein_states: ${paths.coral_dir}/protein_embedding/coral_finetuned_esm2_states.pt
+
+# ==============================
+# MODELS
+# ==============================
+
+# The original CORAL clone, never edited. src/coral_pipeline adds its src/ folder to the
+# import path (no `pip install -e`) and subclasses its model so that scoring from
+# coral_protein_states works (protein_hidden_states; see docs/CORAL.md).
+models:
+  coral:
+    repo: ${paths.root}/Models/Coral
+    checkpoint: ${paths.models.coral.repo}/checkpoints/coral-epoch-9
+    rna_encoder: ${paths.models.coral.repo}/DNABERT-2-117M
+    datasets: ${paths.models.coral.repo}/data/datasets   # CORAL's own folds (train.csv, val.csv)
+  # HydraRNA (github.com/GuipengLi/HydraRNA, commit 2a3f5a2), the full-length RNA encoder of
+  # the coral_hydra_rna task. An external clone, never edited; its stack cannot share an
+  # environment with ours (see docs/HYDRARNA.md), so only scripts/hydrarna/ reads it.
+  hydra_rna:
+    repo: ${paths.root}/Models/HydraRNA
+    # Feature-extraction checkpoint from the authors' Drive folder (weights/download_url.txt).
+    # _V2.pt is for the secondary-structure task only and is not used here.
+    checkpoint: ${paths.models.hydra_rna.repo}/weights/HydraRNA_model.pt
+    dictionary: ${paths.models.hydra_rna.repo}/dict   # dict.txt, the fairseq task dictionary
+
+# ==============================
+# OUTPUTS
+# ==============================
+
 prediction_dir: ${paths.root}/predictions
 results_dir: ${paths.root}/results
 checkpoint_dir: ${paths.root}/checkpoints
 
-# Hydra run directory of the current job (logs, resolved config)
+# CORAL window-attention runs: one folder per RBP with part-*.parquet, metadata.json
+# and complete.json. The colleague's finished runs for all 98 RBPs are here at
+# L101/201/401/801/1001 (161 GB), so point a new run elsewhere rather than resuming
+# into theirs: every RBP has complete.json and would be skipped.
+coral_results_dir: ${paths.coral_dir}/results
+coral_attention_dir: ${paths.coral_results_dir}/eclip_l${data.length}_${data.split}_attention_profiles
+# Our own CORAL runs (scripts/predict_coral.py), same layout as coral_attention_dir.
+coral_runs_dir: ${paths.prediction_dir}/coral/eclip_l${data.length}_${data.split}_attention_profiles
+
+# Frozen RNA-FM CORAL variant (conf/coral_rna_fm.yaml). Inputs, read only: the protein states
+# of CORAL's folds and the collaborator's finished training run (epoch-<N>.pt, metrics.csv).
+coral_fold_states_dir: ${paths.coral_dir}/protein_embedding/rna_fm_coral
+coral_rna_fm_reference_dir: ${paths.coral_results_dir}/rna_fm_coral
+# Our own training runs: <split>/fold_<n>/ in each.
+coral_rna_fm_checkpoint_dir: ${paths.checkpoint_dir}/coral_rna_fm
+coral_rna_fm_results_dir: ${paths.results_dir}/coral_rna_fm
+# RNA-FM context experiment (conf/coral_rna_fm_context.yaml): <cell_line>/<RBP>/rep<N>/ with
+# the scores and profiles per input, then the comparison's tables and figures in a folder per
+# set of cell lines (e.g. HepG2_K562/).
+coral_rna_fm_context_dir: ${paths.prediction_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
+coral_rna_fm_context_results_dir: ${paths.results_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
+# Earlier runs on the same eCLIP test sites, which that comparison reads (one <RBP>/ folder
+# each): the collaborator's CORAL (DNABERT-2) runs on the 201- and 1001-nt windows and his RNA-FM CORAL
+# run on the 1001-nt windows.
+coral_attention_l201_dir: ${paths.coral_results_dir}/eclip_l201_${data.split}_attention_profiles
+coral_attention_l1001_dir: ${paths.coral_results_dir}/eclip_l1001_${data.split}_attention_profiles
+coral_rna_fm_eclip_l1001_dir: ${paths.coral_results_dir}/rna_fm_coral_eclip_l1001_${data.split}
+
+# Full-length HydraRNA variant (conf/coral_hydra_rna.yaml), kept apart from the RNA-FM run so
+# neither can overwrite the other. The RNA state cache is an input built once per fold.
+coral_hydra_rna_states_dir: ${paths.coral_dir}/rna_embedding/hydra_rna
+coral_hydra_rna_checkpoint_dir: ${paths.checkpoint_dir}/coral_hydra_rna
+coral_hydra_rna_results_dir: ${paths.results_dir}/coral_hydra_rna
+
+# HydraRNA context experiments (conf/coral_hydra_rna_context.yaml). The encoder inputs and the
+# 201-nt slices of HydraRNA's states are temporary: <experiment>/inputs/ and the slice stores
+# go to scratch (deleted after 30 days); predictions and results are kept under the root.
+scratch_dir: ${oc.env:RNA_BENCHMARK_SCRATCH,/storage/scratch/dbmr_luisierlab/${oc.env:USER,unknown}}
+coral_hydra_rna_context_work_dir: ${paths.scratch_dir}/coral_hydra_rna_context/eclip_${data.split}
+coral_hydra_rna_context_dir: ${paths.prediction_dir}/coral_hydra_rna/eclip_context_${data.split}
+coral_hydra_rna_context_results_dir: ${paths.results_dir}/coral_hydra_rna/eclip_context_${data.split}
+# GRCh38.p14, the reference rbpkit cut the gene sequences from (docs/DATA.md); .fai beside it.
+genome_fasta: ${oc.env:RNA_BENCHMARK_GENOME,${paths.external}/annotation/hg38/GENCODE/GRCh38.p14.genome.fa}
+# GENCODE v44 annotation, the release of rbpkit's gene ids: gene names and types.
+gencode_gtf: ${oc.env:RNA_BENCHMARK_GENCODE,${paths.external}/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz}
+
 output_dir: ${hydra:runtime.output_dir}

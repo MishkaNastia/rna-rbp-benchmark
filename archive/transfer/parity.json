@@ -1,0 +1,22 @@
+{
+  "n_pairs": 4196,
+  "atol": 2e-06,
+  "max_abs_probability_delta": 1.0132789611816406e-06,
+  "mean_abs_probability_delta": 1.9105688873778908e-08,
+  "prediction_disagreements": 0,
+  "within_tolerance": true,
+  "direct_metrics": {
+    "accuracy": 0.9087225929456625,
+    "balanced_accuracy": 0.9087225929456625,
+    "f1_macro": 0.9084686808969917,
+    "auroc": 0.9577610798245367,
+    "auprc": 0.9447371296749063
+  },
+  "cached_metrics": {
+    "accuracy": 0.9087225929456625,
+    "balanced_accuracy": 0.9087225929456625,
+    "f1_macro": 0.9084686808969917,
+    "auroc": 0.9577610798245367,
+    "auprc": 0.9447371296749063
+  }
+}

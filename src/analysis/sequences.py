@@ -1,10 +1,3 @@
-"""Descriptive tables of a prepared sequence set (``sequences.parquet`` and ``summary.csv``).
-
-Used by ``notebooks/sequence_analysis.ipynb``. Every function takes a site table with the
-columns it needs (load only those with :func:`src.data.sequence_set.load_sequence_set`)
-and returns a small DataFrame; nothing is modified.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -164,7 +157,7 @@ def ambiguous_summary(sites: pd.DataFrame) -> pd.DataFrame:
         }
     table = pd.DataFrame(rows).T
     ints = ["sites", "windows with N", "N letters", "N at the site"]
-    return table.astype({col: "int64" for col in ints} | {"% windows with N": "float64"})
+    return table.astype(dict.fromkeys(ints, "int64") | {"% windows with N": "float64"})
 
 
 def clip_position_distribution(sites: pd.DataFrame) -> pd.DataFrame:

@@ -1,21 +1,3 @@
-"""Data module: load the processed CLIP files and reshape them for models.
-
-- ``discover``: list the split files under ``clip_dir`` with metadata from their paths.
-- ``clip``: find and read the split files (gene-level tables).
-- ``sites``: check and clean the row tables, then one row per site.
-- ``windows``: sequence windows around each site on the row tables, then one row per site.
-- ``labels``: 0/1 model labels.
-- ``metadata``: cell line, replicate and split from the source path.
-- ``identifiers``: stable ``site_id``/``seq_id`` and duplicate reports.
-- ``schema``: columns and dtypes of the final site table.
-- ``pipeline``: steps 1-7 on whole files, one file at a time, and incremental Parquet writing.
-- ``prepare_sequences``: entry point ``python -m src.data.prepare_sequences`` (not imported here).
-- ``sequence_set``: files of a prepared sequence set and their loader.
-- ``validation``: source files, a complete sequence set, consistency across lengths.
-- ``checks``: validation of each step on real data.
-- ``profiling``: time and memory of a step.
-"""
-
 from src.data.checks import (
     check_clean_rows,
     check_experiment_metadata,
@@ -26,7 +8,7 @@ from src.data.checks import (
     check_labels,
     check_processed_files,
     check_same_sites,
-    check_sequences_file,
+    check_sequence_files,
     check_window_sites,
     check_windows,
     require_checks,
@@ -44,6 +26,7 @@ from src.data.discover import (
     select_files,
     summarize_split_files,
 )
+from src.data.gtf import GTF_COLUMNS, read_gtf
 from src.data.identifiers import (
     EXPERIMENT_FIELDS,
     GENOMIC_SITE_FIELDS,
@@ -57,8 +40,7 @@ from src.data.identifiers import (
     make_site_id,
     site_id_payload,
 )
-from src.data.labels import add_binary_label
-from src.data.metadata import METADATA_DTYPES, add_experiment_metadata
+from src.data.metadata import METADATA_DTYPES, add_binary_label, add_experiment_metadata
 from src.data.pipeline import (
     ProcessedFile,
     ProcessedFiles,
@@ -69,15 +51,31 @@ from src.data.pipeline import (
     summary_row,
     write_site_tables,
 )
+from src.data.prepare import (
+    PreparedSequences,
+    existing_outputs,
+    prepare_sequences,
+    select_source_files,
+)
 from src.data.profiling import StepStats, memory_gb, profile, reset_peak_memory
 from src.data.schema import FINAL_DTYPES, arrow_schema, empty_site_table, schema_matches
-from src.data.sequence_set import OUTPUT_FILES, SequenceSet, load_sequence_set
+from src.data.sequence_set import (
+    REPORT_FILES,
+    SequenceSet,
+    load_sequence_set,
+    rbp_file,
+    rbp_files,
+    read_report_csv,
+)
 from src.data.sites import (
+    GENE_SPAN_FIELDS,
     SITE_LIST_COLS,
     check_sites_aligned,
     clean_gene_rows,
     drop_rows_without_sites,
+    expected_site_offset,
     explode_sites,
+    gene_spans,
 )
 from src.data.validation import check_across_lengths, check_sequence_set, check_source_files
 from src.data.windows import (
@@ -95,14 +93,17 @@ from src.data.windows import (
 __all__ = [
     "EXPERIMENT_FIELDS",
     "FINAL_DTYPES",
+    "GENE_SPAN_FIELDS",
     "GENOMIC_SITE_FIELDS",
+    "GTF_COLUMNS",
     "METADATA_DTYPES",
-    "OUTPUT_FILES",
     "RBPKIT_COLUMNS",
+    "REPORT_FILES",
     "SITE_ID_FIELDS",
     "SITE_ID_SCHEME",
     "SITE_LIST_COLS",
     "WINDOW_LIST_COLS",
+    "PreparedSequences",
     "ProcessedFile",
     "ProcessedFiles",
     "SequenceSet",
@@ -126,8 +127,8 @@ __all__ = [
     "check_labels",
     "check_processed_files",
     "check_same_sites",
+    "check_sequence_files",
     "check_sequence_set",
-    "check_sequences_file",
     "check_sites_aligned",
     "check_source_files",
     "check_window_sites",
@@ -138,6 +139,8 @@ __all__ = [
     "drop_rows_without_sites",
     "duplicate_summary",
     "empty_site_table",
+    "existing_outputs",
+    "expected_site_offset",
     "explode_sites",
     "explode_windows",
     "extract_window",
@@ -146,6 +149,7 @@ __all__ = [
     "find_identical_windows",
     "find_shared_genomic_sites",
     "format_tree",
+    "gene_spans",
     "iter_process_files",
     "load_sequence_set",
     "load_split",
@@ -153,14 +157,20 @@ __all__ = [
     "mark_site",
     "memory_gb",
     "parse_split_path",
+    "prepare_sequences",
     "process_file",
     "process_files",
     "profile",
+    "rbp_file",
+    "rbp_files",
     "rbp_overlap",
+    "read_gtf",
+    "read_report_csv",
     "require_checks",
     "reset_peak_memory",
     "schema_matches",
     "select_files",
+    "select_source_files",
     "shifted_window_rows",
     "site_id_payload",
     "split_path",

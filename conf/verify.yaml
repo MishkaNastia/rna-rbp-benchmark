@@ -1,0 +1,26 @@
+# Task: check a prepared sequence set without the pipeline code (src/verify never imports
+# src/data). Name the set with the overrides of the prepare run that wrote it:
+#   python scripts/verify_sequences.py paths.sequences_dir=<...> data.length=201 data.split=test
+# Each check is logged PASS or FAIL; the run fails if any fails. Groups of checks:
+#   rebuild  every row, excluded site and summary count, rebuilt from the source files
+#   genome   every window = the reference genome at its coordinates
+#   values   every column of every row holds a sensible value
+# The set's own config.yaml gives its length, split, cell lines, replicates and files. The
+# rbpkit report next to each source file (rep<N>_report.json) gives the genome it was built
+# from (run.reference.fasta, with its .fai index) and its regions (active_regions).
+defaults:
+  - paths: default   # storage layout, shared by all tasks
+  - data: default    # dataset definition, shared by all tasks
+  - _self_
+
+verify:
+  checks: [rebuild, genome, values]   # groups to run, e.g. [rebuild, values]
+  # values: gene_id must match this in full: GENCODE gene IDs with version, e.g. ENSG00000160075.12
+  gene_id_pattern: 'ENSG\d{11}\.\d+(_PAR_Y)?'
+
+hydra:
+  run:
+    dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}
+  sweep:
+    dir: outputs/${hydra.job.name}/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S}
+    subdir: ${hydra.job.num}

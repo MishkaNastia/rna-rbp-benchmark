@@ -1,15 +1,3 @@
-"""Cut fixed-length sequence windows around sites, on the gene-level rows (before exploding).
-
-Working on the rows keeps one copy of each gene sequence: only the short windows are
-stored per site. A window has length ``2 * radius + 1`` and is centred on the site when
-the gene has enough sequence on both sides. Near a gene end it is shifted inwards so the
-length stays the same, and ``clip_index`` records where the site ended up. Genes shorter
-than one window get ``None`` for that site, so the lists stay aligned with ``pos_col``.
-
-After windowing, :func:`explode_windows` drops ``seq_col`` and explodes the site lists,
-so only the windows are repeated per site.
-"""
-
 from __future__ import annotations
 
 import numbers

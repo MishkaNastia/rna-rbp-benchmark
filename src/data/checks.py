@@ -1,10 +1,3 @@
-"""Validation of each sequence-preparation step, for notebooks and scripts.
-
-Each ``check_*`` function recomputes what a step should produce (with plain loops where
-possible, not with the step's own code) and returns ``{check name: passed}``.
-:func:`require_checks` raises if any check failed.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -56,7 +49,23 @@ def _row_kind(flags: object) -> str:
         return "empty"
     if all(flags):
         return "positive"
-    return "negative" if not any(flags) else "mixed"
+    if not any(flags):
+        return "negative"
+    return "mixed"
+
+
+def _all_true(values: pa.Array | pa.ChunkedArray) -> bool:
+    """Whether a boolean Arrow array is true everywhere (an empty array counts as true)."""
+    return pc.all(values).as_py() is not False
+
+
+def _per_file(summary: pd.DataFrame, column: str) -> dict[tuple[str, str, int, str], int]:
+    """One count column of a per-file summary, keyed by (cell line, RBP, replicate, split)."""
+    keys = ["cell_line", "rbp", "replicate", "split"]
+    return {
+        (c, r, int(rep), s): int(n)
+        for c, r, rep, s, n in summary[[*keys, column]].itertuples(index=False)
+    }
 
 
 def check_input_rows(rows: pd.DataFrame) -> dict[str, bool]:
@@ -272,7 +281,7 @@ def check_labels(
     Parameters
     ----------
     sites : pandas.DataFrame
-        Output of :func:`src.data.labels.add_binary_label`.
+        Output of :func:`src.data.metadata.add_binary_label`.
     source, target : str
         Boolean column and label column.
 
@@ -487,16 +496,10 @@ def check_processed_files(
         }
     length = 2 * window + 1
     keys = ["cell_line", "RBP", "replicate", "split"]
-    found = {key: n for key, n in sites.groupby(keys, sort=False).size().items()}
-    per_file = summary[["cell_line", "rbp", "replicate", "split", "final sites"]]
-    expected = {(c, r, int(rep), s): int(n) for c, r, rep, s, n in per_file.itertuples(index=False)}
+    found = sites.groupby(keys, sort=False).size().to_dict()
     positives = sites.groupby(keys, sort=False)["label"].sum()
-    expected_positives = {
-        (c, r, int(rep), s): int(n)
-        for c, r, rep, s, n in summary[
-            ["cell_line", "rbp", "replicate", "split", "positives"]
-        ].itertuples(index=False)
-    }
+    expected = _per_file(summary, "final sites")
+    expected_positives = _per_file(summary, "positives")
     return {
         "one summary row per input file, in order": summary["path"].tolist() == expected_paths,
         "all step checks passed in every file": bool(
@@ -583,23 +586,25 @@ def check_files_unchanged(before: pd.DataFrame, after: pd.DataFrame) -> dict[str
     return checks
 
 
-def check_sequences_file(
-    path: str | Path,
+def check_sequence_files(
+    files: Mapping[str, str | Path],
     summary: pd.DataFrame,
     length: int,
     batch_size: int = 250_000,
 ) -> dict[str, bool]:
-    """Step 9: validate a written ``sequences.parquet`` against its per-file summary.
+    """Step 9: validate the written RBP files of a run against its per-file summary.
 
-    Reads the file in batches (never all of it at once); only the ``site_id`` column is
-    kept in full, to check uniqueness.
+    Reads every file in batches (never a whole file at once); only the ``site_id`` column
+    is kept in full, to check uniqueness over all files.
 
     Parameters
     ----------
-    path : str or Path
-        The Parquet file written by :func:`src.data.pipeline.write_site_tables`.
+    files : mapping of str to str or Path
+        RBP name to its ``<RBP>/<split>.parquet`` written by
+        :func:`src.data.pipeline.write_site_tables` (see
+        :func:`src.data.sequence_set.rbp_files`).
     summary : pandas.DataFrame
-        The per-file summary returned with it.
+        The per-file summary returned with them.
     length : int
         Sequence length L (``data.length``).
     batch_size : int, default 250000
@@ -608,58 +613,54 @@ def check_sequences_file(
     Returns
     -------
     dict of str to bool
-        Schema, row counts (total, per source file, positives per source file), no
-        missing values, unique ``site_id``, ``seq_id = site_id + "_L" + L``, ``length``,
-        ``window``, sequence lengths and letters, ``clip_index`` range, labels, and the
-        per-file step checks recorded in ``summary``.
+        One file per RBP of the summary, schema of every file, RBP of every row = its
+        file's RBP, row counts (total, per source file, positives per source file), no
+        missing values, unique ``site_id`` over all files, ``seq_id = site_id + "_L" + L``,
+        ``length``, ``window``, sequence lengths and letters, ``clip_index`` range, labels,
+        and the per-file step checks recorded in ``summary``.
     """
-    parquet = pq.ParquetFile(path)
     keys = ["cell_line", "RBP", "replicate", "split"]
     window = (length - 1) // 2
     suffix = pa.scalar(f"_L{length}")
     rows_per_file: Counter = Counter()
     positives_per_file: Counter = Counter()
     site_ids = []
+    n_rows = 0
     flags = dict.fromkeys(
-        ["nulls", "length", "window", "seq", "letters", "clip", "label", "seq_id"], True
+        ["schema", "rbp", "nulls", "length", "window", "seq", "letters", "clip", "label", "seq_id"],
+        True,
     )
-    for batch in parquet.iter_batches(batch_size=batch_size):
-        table = pa.Table.from_batches([batch])
-        flags["nulls"] &= all(column.null_count == 0 for column in table.columns)
-        meta = table.select([*keys, "label"]).to_pandas()
-        rows_per_file.update(meta.groupby(keys).size().to_dict())
-        positives_per_file.update(meta.groupby(keys)["label"].sum().to_dict())
-        clip = table["clip_index"]
-        flags["length"] &= pc.all(pc.equal(table["length"], length)).as_py() is not False
-        flags["window"] &= pc.all(pc.equal(table["window"], window)).as_py() is not False
-        flags["seq"] &= pc.all(pc.equal(pc.utf8_length(table["seq"]), length)).as_py() is not False
-        flags["letters"] &= (
-            pc.all(pc.match_substring_regex(table["seq"], "^[ACGTN]+$")).as_py() is not False
-        )
-        flags["clip"] &= (
-            pc.all(pc.and_(pc.greater_equal(clip, 0), pc.less(clip, length))).as_py() is not False
-        )
-        flags["label"] &= (
-            pc.all(pc.equal(table["label"], pc.cast(table["is_crosslinked"], pa.int64()))).as_py()
-            is not False
-        )
-        expected_seq_ids = pc.binary_join_element_wise(table["site_id"], suffix, "")
-        flags["seq_id"] &= pc.all(pc.equal(table["seq_id"], expected_seq_ids)).as_py() is not False
-        site_ids.append(table["site_id"])
+    for rbp, path in files.items():
+        parquet = pq.ParquetFile(path)
+        n_rows += parquet.metadata.num_rows
+        flags["schema"] &= parquet.schema_arrow.equals(arrow_schema(), check_metadata=False)
+        for batch in parquet.iter_batches(batch_size=batch_size):
+            table = pa.Table.from_batches([batch])
+            flags["nulls"] &= all(column.null_count == 0 for column in table.columns)
+            flags["rbp"] &= _all_true(pc.equal(table["RBP"], rbp))
+            meta = table.select([*keys, "label"]).to_pandas()
+            rows_per_file.update(meta.groupby(keys).size().to_dict())
+            positives_per_file.update(meta.groupby(keys)["label"].sum().to_dict())
+            clip = table["clip_index"]
+            flags["length"] &= _all_true(pc.equal(table["length"], length))
+            flags["window"] &= _all_true(pc.equal(table["window"], window))
+            flags["seq"] &= _all_true(pc.equal(pc.utf8_length(table["seq"]), length))
+            flags["letters"] &= _all_true(pc.match_substring_regex(table["seq"], "^[ACGTN]+$"))
+            flags["clip"] &= _all_true(pc.and_(pc.greater_equal(clip, 0), pc.less(clip, length)))
+            flags["label"] &= _all_true(
+                pc.equal(table["label"], pc.cast(table["is_crosslinked"], pa.int64()))
+            )
+            expected_seq_ids = pc.binary_join_element_wise(table["site_id"], suffix, "")
+            flags["seq_id"] &= _all_true(pc.equal(table["seq_id"], expected_seq_ids))
+            site_ids.append(table["site_id"])
 
-    n_rows = parquet.metadata.num_rows
     distinct = pc.count_distinct(pa.chunked_array(site_ids, pa.string())).as_py() if site_ids else 0
-    per_file = summary[["cell_line", "rbp", "replicate", "split", "final sites", "positives"]]
-    expected_rows = {
-        (c, r, int(rep), s): int(n) for c, r, rep, s, n, _ in per_file.itertuples(index=False)
-    }
-    expected_pos = {
-        (c, r, int(rep), s): int(p) for c, r, rep, s, _, p in per_file.itertuples(index=False)
-    }
+    expected_rows = _per_file(summary, "final sites")
+    expected_pos = _per_file(summary, "positives")
     return {
-        "schema = final schema (no missing values allowed)": parquet.schema_arrow.equals(
-            arrow_schema(), check_metadata=False
-        ),
+        "one file per RBP of the summary": sorted(files) == sorted(set(summary["rbp"])),
+        "schema = final schema (no missing values allowed)": flags["schema"],
+        "RBP of every row = the RBP of its file": flags["rbp"],
         "rows = sum of final sites in the summary": n_rows == int(summary["final sites"].sum()),
         "rows of each source file = summary": dict(rows_per_file)
         == {key: n for key, n in expected_rows.items() if n > 0},

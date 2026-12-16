@@ -1,0 +1,37 @@
+# hg38 eCLIP K562: usable-RBP subset for the protein-embedding project.
+# Scope: 77 RBPs from results_local/data/rbp_proteins_esm2_input_metadata.csv.
+defaults:
+  - prepare
+  - override /annotation: GENECODE_hg38
+  - override /manifest: hg38_eCLIP_K562
+  - _self_
+
+hydra:
+  searchpath:
+    - pkg://rbpkit.conf
+    - file://configs
+
+output_dir: ${oc.env:RNA_BENCHMARK_ROOT}/clip_processed
+n_workers: 8
+multiRBP: false
+rbp_filter: [AARS, AGGF1, AKAP8L, AUH, BUD13, CPSF6, CSTF2T, DDX24, DDX3X, DDX42, DDX55, DDX6, DGCR8, EFTUD2, EIF4G2, EWSR1, FASTKD2, FMR1, FTO, FXR1, FXR2, GNL3, GPKOW, GTF2F1, HLTF, HNRNPA1, HNRNPK, HNRNPM, HNRNPU, HNRNPUL1, IGF2BP1, IGF2BP2, ILF3, KHDRBS1, KHSRP, LARP4, LARP7, LIN28B, LSM11, METAP2, MTPAP, NCBP2, NONO, NPM1, NSUN2, PPIL4, PTBP1, PUS1, QKI, RBFOX2, RBM15, RBM22, RPS11, RPS5, SAFB2, SBDS, SERBP1, SF3B4, SLBP, SMNDC1, SND1, SRSF1, SRSF7, TAF15, TARDBP, TIA1, TRA2A, TROVE2, U2AF1, U2AF2, UCHL5, XRCC6, XRN2, YBX3, YWHAG, ZNF622, ZRANB2]
+
+# Replicates remain independent outputs: rep{1,2}_{train,val,test}.parquet.
+replicate_sites: separate
+splits: [80, 10, 10]
+split_by: gene
+seed: 42
+max_pos: 150000
+min_score: null
+neg_exclusion_nt: 512
+
+# Rigorous negatives: match local base, gene, region, position bin, but not GC.
+match_center_base: true
+match_per_gene: true
+match_per_gene_region: true
+match_region_position: 10
+match_composition: null
+backfill: false
+sample_spacing_nt: null
+positive_selection: random
+preserve_region_mix: true

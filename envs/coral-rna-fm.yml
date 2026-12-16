@@ -1,0 +1,33 @@
+# Environment of the frozen-encoder CORAL variants: RNA-FM and the HydraRNA head
+# (docs/CORAL.md, docs/HYDRARNA.md). Kept apart from envs/coral.yml because MultiMolecule's
+# maintained RNA-FM conversion needs a newer PyTorch than the released CORAL stack, and CORAL
+# itself is installed with --no-deps so its pins cannot change this environment.
+#
+# The versions are those of the environment the reported runs used (read from the installed
+# environment on 2026-12-15).
+#
+#   conda env create -f envs/coral-rna-fm.yml
+#   conda activate coral-rna-fm
+name: coral-rna-fm
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - torch==2.14.1
+      - transformers==5.20.2
+      # 0.2.3 accepts the current public rnafm checkpoint's 28-token vocabulary;
+      # 0.1.0 only accepts the older 26-token one.
+      - multimolecule==0.2.3
+      - einops==0.8.1
+      - numpy==2.2.6
+      - pandas==2.3.3
+      - pyarrow==25.0.1
+      - scikit-learn==1.7.2
+      - statsmodels==0.15.0
+      - matplotlib==3.10.9
+      - tqdm==4.70.1
+      - hydra-core==1.3.8
+      - omegaconf==2.3.1
+      - pytest==9.2.0         # to run `pytest -m coral_rna_fm`

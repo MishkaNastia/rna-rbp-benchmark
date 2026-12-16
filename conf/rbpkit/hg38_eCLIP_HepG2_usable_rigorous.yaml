@@ -1,0 +1,37 @@
+# hg38 eCLIP HepG2: usable-RBP subset for the protein-embedding project.
+# Scope: 63 RBPs from results_local/data/rbp_proteins_esm2_input_metadata.csv.
+defaults:
+  - prepare
+  - override /annotation: GENECODE_hg38
+  - override /manifest: hg38_eCLIP_HepG2
+  - _self_
+
+hydra:
+  searchpath:
+    - pkg://rbpkit.conf
+    - file://configs
+
+output_dir: ${oc.env:RNA_BENCHMARK_ROOT}/clip_processed
+n_workers: 8
+multiRBP: false
+rbp_filter: [AGGF1, AUH, BCCIP, BUD13, CDC40, CSTF2, CSTF2T, DDX3X, DDX55, DDX59, DDX6, DKC1, EFTUD2, EIF3D, FASTKD2, FKBP4, FUBP3, GRSF1, GRWD1, GTF2F1, HNRNPA1, HNRNPC, HNRNPK, HNRNPM, HNRNPU, HNRNPUL1, IGF2BP1, IGF2BP3, ILF3, LARP4, LARP7, LIN28B, LSM11, NCBP2, NKRF, NOL12, PCBP2, PPIG, PTBP1, QKI, RBFOX2, RBM15, RBM22, RPS5, SF3A3, SF3B4, SFPQ, SMNDC1, SND1, SRSF1, SRSF7, SRSF9, SUB1, SUPV3L1, TAF15, TIA1, TRA2A, TROVE2, U2AF1, U2AF2, UCHL5, XRCC6, XRN2]
+
+# Replicates remain independent outputs: rep{1,2}_{train,val,test}.parquet.
+replicate_sites: separate
+splits: [80, 10, 10]
+split_by: gene
+seed: 42
+max_pos: 150000
+min_score: null
+neg_exclusion_nt: 512
+
+# Rigorous negatives: match local base, gene, region, position bin, but not GC.
+match_center_base: true
+match_per_gene: true
+match_per_gene_region: true
+match_region_position: 10
+match_composition: null
+backfill: false
+sample_spacing_nt: null
+positive_selection: random
+preserve_region_mix: true
