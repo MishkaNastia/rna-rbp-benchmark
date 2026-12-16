@@ -1,7 +1,7 @@
 # Sourced by the frozen encoder jobs after workspace and repo are set.
 environment=coral-rna-fm
 epoch=4
-encoder_args=()
+encoder_args=(--rna-backbone rna-fm)
 case "${1:?Expected dnabert2, rna_fm or rinalmo_mega}" in
   dnabert2)
     environment=coral

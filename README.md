@@ -70,7 +70,15 @@ python -m pip install huggingface_hub gdown
 python scripts/download_weights.py
 ```
 
-The downloader checks [trained heads](conf/checkpoints.sha256), [CORAL assets](conf/upstream.sha256) and HydraRNA against SHA-256 digests. It pins the CORAL and HydraRNA repositories and the RNA-FM, RiNALMo-mega and ESM-2 Hugging Face snapshots. Third-party licences apply. If Zenodo blocks automated downloads, save [coral-epoch-9.tar.gz](https://zenodo.org/records/24465806) and [coral-benchmarks.tar.gz](https://zenodo.org/records/24466337) locally and rerun with `--archives /path/to/downloads`. If Drive limits downloads, place [HydraRNA_model.pt](https://drive.google.com/drive/folders/14ZXi_aANEEdPa_Sc2cQZtUa4dENPDTkz) in `$RNA_BENCHMARK_ROOT/Models/HydraRNA/weights/` after the clone step and rerun for verification.
+The downloader checks [trained heads](conf/checkpoints.sha256), [CORAL assets](conf/upstream.sha256) and HydraRNA against SHA-256 digests. It pins the CORAL and HydraRNA repositories and the RNA-FM, RiNALMo-mega and ESM-2 Hugging Face snapshots. Third-party licences apply.
+
+Zenodo returned HTTP 403 during our automated checks. If you encounter this, save [coral-epoch-9.tar.gz](https://zenodo.org/records/24465806) and [coral-benchmarks.tar.gz](https://zenodo.org/records/24466337) locally and rerun with `--archives /path/to/downloads`. If Drive limits downloads, place [HydraRNA_model.pt](https://drive.google.com/drive/folders/14ZXi_aANEEdPa_Sc2cQZtUa4dENPDTkz) in `$RNA_BENCHMARK_ROOT/Models/HydraRNA/weights/` after the clone step and rerun for verification.
+
+To install the four RNA encoders, ESM-2 and the trained heads independently of Zenodo, use the following selection. The released CORAL adapter and public training folds still require the Zenodo files or an authorized local copy.
+
+```bash
+python scripts/download_weights.py --model dnabert2 --model rna_fm --model rinalmo_mega --model hydra_rna --model esm2
+```
 
 ## Optional reruns
 
