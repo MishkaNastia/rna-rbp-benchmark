@@ -1,14 +1,3 @@
-"""Distance from each benchmark RBP to CORAL's training proteins in CORAL's own ESM-2 space.
-
-Both caches were written with the same model (ESM-2 t30 150M behind CORAL's ``coral-epoch-9``
-adapter, unprojected, hidden 640), so the two sets live in one space. The training set in the
-cache is CORAL fold 256, the training fold of the three frozen arms; the released arm was
-trained on fold 1596, so its row is reported for completeness only and is not evidence about
-the released model.
-
-Needs torch, so this stage runs in the CORAL conda environment (``docs/CORAL.md``).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

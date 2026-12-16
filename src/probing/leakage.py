@@ -1,11 +1,3 @@
-"""Which test windows share sequence with a train window (leakage sensitivity analysis).
-
-The splits are by gene, but overlapping genes on the same strand put the same genomic sequence
-in two splits (``results/probing/selection/split_overlaps.csv``). A test window centred ``d`` nt
-from a train window of the same RBP, chromosome and strand shares ``length - d`` nt with it;
-``d == 0`` is the same site.
-"""
-
 from __future__ import annotations
 
 import numpy as np

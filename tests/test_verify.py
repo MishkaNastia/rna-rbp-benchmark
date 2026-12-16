@@ -1,10 +1,3 @@
-"""The independent checks of a sequence set (`src.verify`), on synthetic data.
-
-The synthetic rbpkit files of tests/helpers.py put every gene at chr1:1000. At L = 7 only g1
-(+ strand, 20 nt) has windows (g2 is shorter than L, g3 has no sites), so a genome with g1 at
-chr1:1000 matches every window. Each source file gets an rbpkit report naming that genome.
-"""
-
 import ast
 import json
 import os

@@ -1,9 +1,3 @@
-"""Load the original CORAL model and its trained weights into our subclasses.
-
-Original: the loading lines of ``<coral repo>/scripts/predict.py`` (lines 52-67), which are not
-a function there. ``load_model`` runs the same calls in the same order.
-"""
-
 from __future__ import annotations
 
 import hashlib

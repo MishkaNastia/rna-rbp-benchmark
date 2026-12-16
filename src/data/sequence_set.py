@@ -1,16 +1,3 @@
-"""Files of a prepared sequence set (one ``data.length`` and ``data.split``) and their loader.
-
-A sequence set is what one run of :func:`src.data.prepare.prepare_sequences` writes:
-
-- one file per RBP, ``<paths.rbp_sequences_dir>/<RBP>/<split>.parquet``
-  (:func:`rbp_file`): the sites of that RBP in every selected cell line and replicate, one
-  row group per source file. ``paths.rbp_sequences_dir`` is ``<sequences_dir>/L<length>``,
-  so the other splits of an RBP sit next to it (``AUH/train.parquet``, ``AUH/test.parquet``)
-  and ``pd.read_parquet(<rbp_sequences_dir>/AUH)`` reads all of them;
-- the run's records in ``paths.sequence_report_dir``
-  (``<sequences_dir>/reports/L<length>/<split>``): :data:`REPORT_FILES`.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence

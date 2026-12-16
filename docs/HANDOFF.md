@@ -120,6 +120,45 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 10:51 · Change
+- **Q:** "commit the comment removal"
+- **A:** committed on `aganshof/coral-pipeline` (the commit "Remove the multi-line module docstrings"), not pushed: 132 of the 137 files of the 10:38 entry.
+- **Choices:** left out `src/failure_analysis/{baseline,metrics,unify,features,pairs}.py`. Why: the failure analysis hashes these files, so removing their docstrings made the saved baseline, features and pairs results count as stale. The 10:38 edit missed this; the other session restored the five files at 10:44. The commit was built from 8c08803 in a temporary copy and staged through the index, because the other session's merges were in the same working tree; none of its changes are in the commit.
+- **Ran:** in that copy: ruff clean, 649 passed, 9 skipped. The saved baseline, features and pairs hashes match the restored files.
+
+### 2026-12-16 10:38 · Change
+- **Q:** "yes" to the plan: delete the big comments at the top of the code files.
+- **A:** done, uncommitted. The multi-line module docstrings (2,000 lines) are gone from 137 Python files: 78 in `src/`, 42 in `scripts/`, 17 in `tests/`. Earlier text: `git show 8c08803:<file>`.
+- **Changes:**
+  - those 137 files: module docstring deleted, because the user asked. `src/{analysis,coral_pipeline,heterogeneity,verify}/__init__.py` held nothing else and are now empty.
+  - 10 of them (`scripts/encode_hydra_rna_context.py`, `scripts/hydrarna/{cache_hydra_rna_states,verify_hydra_rna}.py`, the 7 in `scripts/probing/`): first line kept, because `argparse` reads `__doc__` and most crash without it. `--help` of the two `hydrarna` scripts is now that one line.
+  - 17 references to "the module docstring" in 12 of the files: removed or reworded, because they pointed to nothing.
+- **Choices:** "yes" read as the full deletion, not the alternative (cut each docstring to its first line). One-line docstrings kept.
+- **Ran:** syntax tree of every file equal before and after, docstrings aside; `--help` of the 7 probing scripts works (the other 3 need their model environments, only parsed); `pixi run check`: ruff clean, 654 passed, 4 skipped, 53 deselected (same as before the edit).
+- **Not done:** `scripts/misaac`, `final_report` (a collaborator's code) and the sbatch, shell and YAML headers. Whether the deleted method notes are all in `docs/` was not checked.
+- **Seen, not mine:** during the edit `.gitignore` changed and seven `.gitkeep` files and `src/models/__init__.py` were deleted in the working tree, by something other than this change. Left as they are.
+
+### 2026-12-16 10:19 · Question
+- **Q:** "for each of the code files remove the big comments at the beginning"
+- **A:** plan presented, no code changed yet. The comments are the multi-line module docstrings. Proposed: delete them in `src/`, `scripts/` and `tests/`; keep one-line docstrings.
+- **Choices (proposed, await approval):** keep a one-line description where a script uses `__doc__` for its `--help`; reword the "(module docstring)" references left dangling; leave `scripts/misaac` and `final_report` (a collaborator's code, kept as published) and the sbatch/YAML/shell headers (`CLAUDE.md` requires the sbatch ones).
+- **Ran:** read-only counts of the docstrings and of their uses; no tests.
+
+### 2026-12-15 22:35 · Change
+- **Q:** "commit my work and merge with misaac"
+- **A:** Both done on `aganshof/coral-pipeline`, not pushed. All uncommitted work is commit 91fc7c6; `origin/misaac/reproducible-inputs` (cab243b) is merged in the commit that holds this entry. This reverses, for `scripts/misaac/` only, the removal in 83fb53e.
+- **Changes:**
+  - `notebooks/03`, `04`, `05` and `tests/test_coral_rna_fm.py` (changed, in 91fc7c6): ruff fixes and formatting; in notebook 05, `lambda pair: set(pair) <= own` became `own.issuperset`. Why: `pixi run check` failed on 12 lint errors and 4 unformatted files. The syntax trees show no other change of meaning.
+  - `final_report/` (new) and `scripts/misaac/` (restored, at misaac's version): the merged work.
+  - `README.md`: our version kept; a section on `final_report/` added, and the sentences saying misaac's files are not redistributed corrected.
+  - `.gitignore`: our rules kept, plus the outputs of `final_report/analysis/reproduce.py`. misaac's rule ignoring `notebooks/` left out, since notebooks are tracked.
+  - `pyproject.toml`: ruff skips `scripts/misaac` and `final_report`. Why: a colleague's code, kept as published.
+- **Choices:**
+  - `scripts/misaac/` restored in full. Why: Git's own result held only the files that commit touched, and the report's workflow needs the rest. `scripts/originals/` (local, ignored) is unchanged, so the parity tests still compare with the older copy.
+  - Deletion kept for `docs/CORAL_INFERENCE.md` and `docs/CORAL_RNA_FM_TRAINING.md`, so misaac's small edits to them are dropped. Why: both were removed as superseded, and `final_report/README.md` covers the workflow.
+- **Ran:** ruff check and format clean; pytest 654 passed, 4 skipped, 53 deselected, before and after the merge; `final_report/analysis/reproduce.py` ran to the end with all its checks passing. No GPU job was run.
+- **Not done:** misaac's two new `.pt` LFS pointers, `.gitattributes` and four files under `results/` were left out (CLAUDE.md: no weights or run outputs). The two `metrics.csv` are identical to `final_report/data/train_{dnabert2,rinalmo}.csv`. So `git lfs pull` in `final_report/README.md` works only on misaac's branch; the root README says so. `vhohenesche/prott5-embedding` is not merged.
+
 ### 2026-12-15 22:22 · Question
 - **Q:** "can you pull from github and merge"
 - **A:** Fetched, nothing merged; waiting on which branch(es) to merge. `origin/main` (9b1d2d8) is already contained in `aganshof/coral-pipeline`. Two colleague branches are new: `origin/misaac/reproducible-inputs` (cab243b, 1 new commit) and `origin/vhohenesche/prott5-embedding` (510b4cf, 14 new commits).

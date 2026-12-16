@@ -1,14 +1,3 @@
-"""Score a CORAL fold's validation pairs with an RNA-FM CORAL checkpoint (``conf/coral_rna_fm.yaml``).
-
-Run from the repository root, in the ``coral-rna-fm`` environment::
-
-    python scripts/evaluate_coral_rna_fm.py
-    python scripts/evaluate_coral_rna_fm.py evaluate.checkpoint=/path/to/epoch-7.pt model.device=cpu
-
-The work is :func:`src.coral_pipeline.train_rna_fm.evaluate_rna_fm`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import os
 
 import hydra

@@ -1,9 +1,3 @@
-"""Shared parts of the independent checks: the check record, the output columns, report files.
-
-Nothing in :mod:`src.verify` imports :mod:`src.data`. The columns and rules of the pipeline are
-written again here, so a mistake in the pipeline code is not repeated by the code that checks it.
-"""
-
 from __future__ import annotations
 
 import re

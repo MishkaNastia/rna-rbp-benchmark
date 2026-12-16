@@ -1,15 +1,4 @@
-"""Step 4 of the linear probing experiment: one probe (RBP x feature set).
-
-Run from the repository root in the project (pixi) environment::
-
-    python scripts/probing/probe.py --task-index 0          # task i: RBP i // 10, set i % 10
-    python scripts/probing/probe.py --rbp QKI --feature-set onehot
-    python scripts/probing/probe.py --extension --task-index 0  # the other 48 RBPs
-
-Writes ``<results_dir>/<RBP>/<feature set>/``: ``sweep.csv`` (every fitted C),
-``predictions.parquet`` (test windows: score and leakage flags) and, last, ``metrics.json``.
-A task whose ``metrics.json`` exists is skipped unless ``--overwrite``.
-"""
+"""Step 4 of the linear probing experiment: one probe (RBP x feature set)."""
 
 import argparse
 import json

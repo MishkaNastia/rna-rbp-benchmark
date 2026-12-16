@@ -1,6 +1,3 @@
-"""``conf/heterogeneity.yaml`` composes, and it holds the settings the saved tables were made
-with."""
-
 from __future__ import annotations
 
 from src.config import load_config

@@ -1,16 +1,3 @@
-"""Score the saved HydraRNA slices of one context experiment with the HydraRNA CORAL variant.
-
-Run from the repository root, in the ``coral-rna-fm`` environment
-(``conf/coral_hydra_rna_context.yaml``), after ``scripts/encode_hydra_rna_context.py``::
-
-    PYTHONPATH=. python scripts/score_coral_hydra_rna_context.py context.experiment=full_length
-    PYTHONPATH=. python scripts/score_coral_hydra_rna_context.py \
-        context.experiment=increasing_context context.file_index=0 context.states_dir=$TMPDIR/x
-
-The work is :func:`src.coral_pipeline.hydra_rna_context_score.score_context`; this script only
-adds Hydra (overrides, run folder, log).
-"""
-
 import os
 
 import hydra

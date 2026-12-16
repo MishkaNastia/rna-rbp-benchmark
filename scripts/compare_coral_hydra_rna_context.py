@@ -1,14 +1,3 @@
-"""Compare the conditions of one HydraRNA context experiment per RBP and across RBPs.
-
-Run from the repository root, in the pixi environment (``conf/coral_hydra_rna_context.yaml``),
-after ``scripts/slurm/hydra_rna_context.sbatch``::
-
-    python scripts/compare_coral_hydra_rna_context.py context.experiment=full_length
-
-The work is :func:`src.coral_pipeline.hydra_rna_context_compare.compare_context`; this script
-only adds Hydra (overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

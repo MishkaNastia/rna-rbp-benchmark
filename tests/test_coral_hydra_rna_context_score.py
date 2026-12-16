@@ -1,8 +1,3 @@
-"""Scoring of the HydraRNA context experiments on a small random model and fake slice stores.
-
-Needs PyTorch and the CORAL clone (skipped without them); no HydraRNA, checkpoint or real data.
-"""
-
 from __future__ import annotations
 
 import json

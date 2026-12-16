@@ -1,21 +1,3 @@
-"""Step 2: frozen final-layer embeddings of the site table (``conf/probing/embed.yaml``).
-
-Every model reads the site table's CSV copy (``sites.csv.gz``, the one every environment can
-read), checks its content hash against the table's ``manifest.json`` and encodes the windows
-in table order. Per window it keeps two float32 vectors of the final layer:
-
-- ``target``: the token of the crosslink nucleotide (:mod:`src.probing.tokens`);
-- ``mean``: the average over the window's nucleotide tokens (no special or padding tokens).
-
-They go to ``target.npy`` and ``mean.npy`` (``[sites, dim]``, written as memmaps) with
-``progress.json`` (resume point) and, at the end, ``manifest.json``.
-
-The models are frozen: ``eval()``, no gradients (``torch.inference_mode``), no masking.
-DNABERT-2, RNA-FM and RiNALMo-mega run in float32; HydraRNA in float16
-(:mod:`src.probing.embed_hydra_rna`). Heavy libraries are imported inside the encoders, so
-this module imports with NumPy, pandas and PyYAML alone, in Python 3.9 too.
-"""
-
 from __future__ import annotations
 
 import hashlib

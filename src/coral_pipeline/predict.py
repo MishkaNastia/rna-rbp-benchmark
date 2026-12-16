@@ -1,30 +1,3 @@
-"""Score the prepared windows of one RBP with CORAL and its saved protein states.
-
-This is a collaborator's ``predict_window_attention_profiles.py`` moved into the
-package: the same tokenization, batches, model call, attention profiles, output columns and
-file layout, so the results can be compared file by file.
-
-Origin of the code below:
-
-- ``profile_array``, ``write_shard``, ``write_skipped_shard``: the collaborator's, unchanged.
-- ``score_sequences``: the inner loop of the collaborator's ``main``, unchanged logic.
-- ``predict_windows``: the rest of the collaborator's ``main``. Ours: the values come from ``cfg``; the
-  model and the protein states come from :mod:`src.coral_pipeline.loading` and
-  :mod:`src.coral_pipeline.proteins`; the RNA token limit is the setting
-  ``predict.max_rna_tokens`` instead of the encoder's ``max_position_embeddings``;
-  ``metadata.json`` also records the CORAL commit and the adapter hash.
-
-Output of one run, in ``<paths.coral_runs_dir>/<RBP>/``:
-
-- ``part-XXXXXX.parquet``: the input columns plus ``interaction_probability`` (class 1),
-  ``prediction``, ``protein_to_rna_profile`` (mean over protein residues, flattened
-  ``[head, RNA token]``), ``rna_to_protein_profile`` (mean over RNA tokens, flattened
-  ``[head, protein residue]``), ``rna_token_count``, ``protein_token_count``,
-  ``attention_heads``. Counts and profiles exclude special tokens.
-- ``skipped_overlength/part-XXXXXX.parquet``: rows above the RNA token limit, not scored.
-- ``processed_shards/part-XXXXXX.done``, ``metadata.json``, ``complete.json``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -257,7 +230,7 @@ def predict_windows(cfg: DictConfig) -> Path:
     """Score the windows of ``cfg.predict.rbp`` and write them shard by shard.
 
     Reads ``<paths.rbp_sequences_dir>/<RBP>/<data.split>.parquet`` and writes to
-    ``<paths.coral_runs_dir>/<RBP>/`` (see the module docstring). A run that was interrupted
+    ``<paths.coral_runs_dir>/<RBP>/``. A run that was interrupted
     continues after its last finished shard; a finished run returns at once.
 
     Parameters

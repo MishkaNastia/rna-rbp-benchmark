@@ -1,31 +1,3 @@
-"""CORAL variant with a frozen RNA-FM RNA encoder (the collaborator's RNA-FM overlay, moved here).
-
-RNA-FM reads at most 1024 nucleotides, so a longer RNA is cut into overlapping windows; each
-window is scored against the protein and the window scores of one RNA-protein pair are pooled
-into one score.
-
-Origin of the code below (a collaborator's RNA-FM overlay of ``src/coral/``):
-
-- ``RNAChunk``, ``tile_rna_sequence``, ``normalized_logsumexp_pool``: ``long_rna.py``,
-  unchanged logic.
-- ``FrozenRNAFMEncoder``, ``load_rna_fm``: ``rna_fm.py`` and ``rna_fm_hf.py`` in one class
-  (his wrapper around the Hugging Face model is folded in).
-- ``RNAFMCoral``, ``build_rna_fm_coral``: ``rna_fm_model.py``. Ours: ``RNAFMCoral.head``, the
-  part of ``forward`` after the RNA encoder as a method of its own, which can also return the
-  cross-attention weights.
-- ``ChunkCollator``: ``RNAFMChunkCollator`` of ``rna_fm_data.py``. Its two per-pair checks are
-  module functions here (``pair_label``, ``protein_state``), unchanged, so the full-length
-  HydraRNA variant (``hydra_rna.py``) reuses them instead of repeating them.
-
-Kept from the original: the arithmetic, the checks, the names of the trainable parameters
-(so his checkpoints load) and the order in which the trainable layers are created (so the
-same seed gives the same initial weights). Left out: running the protein encoder inside the
-model. His training script always passes saved protein states, and so does ours.
-
-``build_rna_fm_coral`` imports ``coral``: call ``src.coral_pipeline.loading.add_coral_repo``
-first.
-"""
-
 from __future__ import annotations
 
 import hashlib

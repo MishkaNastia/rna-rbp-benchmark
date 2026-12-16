@@ -1,35 +1,3 @@
-"""P2 of the failure-mode analysis, combine step: intervals, tests, comparisons and the report.
-
-Reads the per-RBP files of :mod:`src.failure_analysis.baseline` and writes, into
-``<paths.failure_analysis_dir>/baseline/``, the tables listed in :data:`FILES`, ``figures/``
-and ``report.md``. In short:
-
-- ``metrics.csv``: per run and experiment, point estimates, counts, spread, ties,
-  concentration, the run's validation MCC and the predefined flags (:func:`flags`).
-- ``intervals.csv``: per run, experiment and replicated metric, the estimate with 95 % and
-  90 % percentile intervals and the bootstrap SE; for the metrics of :data:`TESTED` the
-  two-sided p of the null value (normal approximation with the bootstrap SE) and its
-  Benjamini-Hochberg q within the run and metric. Thresholded metrics are not tested where the
-  run is collapsed (:func:`collapsed_runs`).
-- ``comparisons.csv`` and ``categories.csv``: paired differences between runs (same gene
-  draws) and what changed (:func:`categories`): discrimination (with an equivalence test),
-  threshold location, sensitivity and specificity, calibration.
-- ``summary.csv``: means over RBPs (each RBP once) with a genes interval and an RBP interval.
-- ``heterogeneity.csv``, ``replication.csv``, ``run_correlations.csv``, ``score_variance.csv``,
-  ``pooled.csv``: spread between experiments, agreement between cell lines and runs, pooled
-  metrics.
-- ``verification.csv`` and ``distances.csv``: are the rbpkit cells matched as described
-  (columns, GENCODE transcripts), and how far apart are their sites.
-- ``strata.csv``, ``strata_summary.csv``, ``feature_outcomes.csv``: class-specific errors by
-  feature.
-- ``histograms.parquet`` (run-wide bins, for pooled densities), ``ecdf.parquet`` (per
-  experiment quantile grid, for the per-experiment panels), ``site_outcomes.parquet``,
-  ``pairs.parquet``, ``distributions.csv``, ``concordance.csv``, ``sensitivity.csv``,
-  ``runs.csv``, ``metadata.json``, and ``gene_weights.npz``: the bootstrap's gene weights
-  (gene ids and the ``[resamples, genes]`` matrix), written once so that later stages reuse
-  the same draw instead of regenerating it.
-"""
-
 from __future__ import annotations
 
 import json
@@ -629,7 +597,7 @@ def macro_rows(
     fdr: float,
     min_rbps: int = 2,
 ) -> list[dict[str, Any]]:
-    """Mean over RBPs per cell-line group, with both intervals (see the module docstring).
+    """Mean over RBPs per cell-line group, with both intervals.
 
     Parameters
     ----------

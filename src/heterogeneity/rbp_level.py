@@ -1,16 +1,3 @@
-"""RBP-level analysis of AUROC heterogeneity.
-
-Separates three questions that are easy to conflate:
-
-1. how high the raw predicted probabilities are,
-2. how well an experiment's sites are discriminated (AUROC),
-3. whether an experiment is systematically *below* chance.
-
-Then tests the association of every candidate explanatory variable with (2), with RBPs as the
-unit of resampling, and replicates each association in HepG2, in K562, across the four encoder
-arms and across the five window lengths.
-"""
-
 from __future__ import annotations
 
 import json

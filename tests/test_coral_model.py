@@ -1,9 +1,3 @@
-"""CORAL model loading: our subclasses hold exactly the original model.
-
-The tests marked ``coral`` need the CORAL environment and the real weights; they are deselected
-by default (run them with ``pytest -m coral``).
-"""
-
 import pytest
 
 from src.config import load_config

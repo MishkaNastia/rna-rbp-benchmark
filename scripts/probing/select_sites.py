@@ -1,14 +1,4 @@
-"""Step 1 of the linear probing experiment: draw the RBPs and build the site table.
-
-Run from the repository root in the project (pixi) environment::
-
-    python scripts/probing/select_sites.py               # conf/probing/config.yaml
-    python scripts/probing/select_sites.py --overwrite   # replace an existing table
-
-Writes ``paths.sites_dir`` (see :func:`src.probing.sites.write_site_table`). A split whose
-class balance or matching moved beyond ``balance`` is listed at the end; review it before the
-embeddings are made.
-"""
+"""Step 1 of the linear probing experiment: draw the RBPs and build the site table."""
 
 import argparse
 import sys

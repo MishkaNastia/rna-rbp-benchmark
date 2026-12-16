@@ -1,8 +1,3 @@
-"""Tests of step 4 (baselines, leakage flags, C selection, convergence and test scoring).
-
-CPU only, without models or real data: features are small synthetic matrices.
-"""
-
 from __future__ import annotations
 
 import json

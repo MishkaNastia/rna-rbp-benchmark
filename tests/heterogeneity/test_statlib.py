@@ -1,8 +1,3 @@
-"""The resampling helpers of the heterogeneity analysis, on synthetic data.
-
-Every test builds its own frame of RBPs; none of them reads a result file or a checkpoint.
-"""
-
 from __future__ import annotations
 
 import numpy as np

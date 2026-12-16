@@ -1,27 +1,3 @@
-"""Exploratory follow-up: which 4-mers separate an RBP's crosslink sites from its negatives.
-
-Settings: ``conf/probing/motifs.yaml``. Model-free counts on the site tables, so the result
-does not depend on the probes (whose weights are hard to read: overlapping k-mers, rows that
-sum to 1, and L2 spreading weight over correlated columns).
-
-For each RBP, on its train windows only:
-
-1. Every window's overlapping k-mers are coded as in :func:`src.probing.baselines.kmer_index`
-   (letters as base-4 digits) and counted per gene, class and zone. Zones: ``all`` k-mers;
-   ``site``, the k-mers covering a position within ``near_site`` nt of the crosslinked
-   nucleotide; ``flank``, the others.
-2. **Enrichment** of a k-mer in a zone: log2 of its frequency among the positives' k-mers over
-   that among the negatives' k-mers (each count + ``pseudocount``).
-3. **Uncertainty:** whole train genes are resampled with replacement (the same draws for every
-   zone); percentile CI; a Wald z on the bootstrap SE gives a p-value, adjusted with
-   Benjamini-Hochberg over the k-mers of one RBP and zone.
-4. **RBP-specific enrichment:** the enrichment minus its median over the other RBPs. A k-mer
-   enriched at the sites of most RBPs (e.g. from UV crosslinking's preference for uridines)
-   scores near 0 here.
-5. **Positional profiles:** the rate of every k-mer at each offset from the crosslinked
-   nucleotide, per class.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence

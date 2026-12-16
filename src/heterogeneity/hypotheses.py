@@ -1,10 +1,3 @@
-"""The comprehensive hypothesis table, the confounder-adjusted associations and the ranking.
-
-Every row carries its own sample sizes and the provenance of its numbers: rows marked
-"confirmatory" quote a saved result from P3/P4/P5 of the failure analysis on a new unit of
-analysis, rows marked "exploratory" are the first test of that hypothesis.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

@@ -1,13 +1,3 @@
-"""Stage 3: performance, protein, RNA and assay characteristics in one experiment table.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/master_table.py
-
-The work is :func:`src.heterogeneity.master_table.master_table`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

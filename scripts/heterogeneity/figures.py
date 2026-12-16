@@ -1,13 +1,3 @@
-"""Stage 6: the eight figures, as PNG (300 dpi) and PDF.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/figures.py
-
-The work is :func:`src.heterogeneity.figures.figures`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

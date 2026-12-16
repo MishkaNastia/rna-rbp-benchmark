@@ -1,12 +1,3 @@
-"""Per-experiment (RBP x cell line) dataset and assay metadata from the rbpkit build reports.
-
-These are the experimental characteristics no existing analysis used: replicate
-reproducibility, the crosslink read-count distribution, crosslink density, the
-positive/negative composition difference, the negative-sampling yield and split homology.
-Nothing is recomputed from sequence; every field is read from the ``rep1_report.json`` written
-when the dataset was built.
-"""
-
 from __future__ import annotations
 
 import json

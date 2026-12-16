@@ -1,17 +1,3 @@
-"""Where the crosslink nucleotide sits among a model's tokens, and which tokens are pooled.
-
-Pure functions on NumPy arrays and lists, Python 3.9-safe, so every model environment can
-import them. Two tokenizations:
-
-- **One token per nucleotide** (RNA-FM, RiNALMo-mega, HydraRNA): a start token, the ``L``
-  nucleotides, an end token. Nucleotide ``i`` is token ``i + 1``.
-- **BPE** (DNABERT-2): ``[CLS]``, tokens of one or more nucleotides, ``[SEP]``, then padding.
-  The nucleotides of each token come from the tokenizer's offsets.
-
-Each layout function checks the whole tokenization of every window, not only the target
-token, and raises ``ValueError`` on the first mismatch.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence

@@ -1,10 +1,3 @@
-"""Helpers that read rbpkit's own input files: its GTF tracks, its coordinates, its genome.
-
-``notebooks/01_dataset.ipynb`` is their only caller; the data they read are not public, so
-everything here is synthetic: a two-gene genome, one gene per strand, and the gene rows and
-GTF lines rbpkit would have written for it.
-"""
-
 from pathlib import Path
 
 import pandas as pd

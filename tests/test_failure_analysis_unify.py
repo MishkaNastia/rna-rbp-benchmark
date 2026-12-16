@@ -1,9 +1,3 @@
-"""Stage 1 of the failure-mode analysis (src/failure_analysis/unify.py) on synthetic runs.
-
-Two RBPs, prepared sets of 5 and 9 nt, and two arms laid out like the real ones: ``pre``
-(part files, probability only, all lengths) and ``fro`` (one scores file with margin, 9 nt).
-"""
-
 import gzip
 import json
 import os

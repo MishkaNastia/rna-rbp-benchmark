@@ -1,10 +1,3 @@
-"""Tertile contrasts for every continuous explanatory variable.
-
-Each hypothesis gets a baseline AUROC, a comparison AUROC and a difference with an interval,
-alongside - never instead of - the continuous Spearman association of the RBP-level stage: a
-contrast is readable, a correlation uses every RBP.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

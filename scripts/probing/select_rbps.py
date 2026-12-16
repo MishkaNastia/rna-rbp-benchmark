@@ -1,15 +1,4 @@
-"""Step 1 of the linear probing experiment: draw the RBPs and check their splits.
-
-Run from the repository root in the project (pixi) environment::
-
-    python scripts/probing/select_rbps.py               # selection.yaml + config.yaml
-    python scripts/probing/select_rbps.py --overwrite   # replace existing outputs
-
-Writes ``conf/probing/selected_rbps.txt`` and, in ``results/probing/selection/``,
-``selection.json``, ``split_counts.csv`` and ``split_overlaps.csv``
-(see :func:`src.probing.selection.write_selection`). It also compares the draw with the
-site table's ``selection.json`` when that exists. It exits with status 1 if a check fails.
-"""
+"""Step 1 of the linear probing experiment: draw the RBPs and check their splits."""
 
 import argparse
 import json

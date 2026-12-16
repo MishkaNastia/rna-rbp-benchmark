@@ -1,12 +1,3 @@
-"""Full-length HydraRNA CORAL variant: the state cache, the batch builder and the model.
-
-Everything here runs on the CPU with random states: no HydraRNA, no weights, no fold files.
-HydraRNA itself cannot be imported next to this package (its fairseq pins an old Hydra, and
-its kernels are CUDA-only), which is why the encoder's output is cached; these tests cover the
-cache format and the model that reads it. The tests that build the model need the CORAL
-repository on the import path and are skipped without it.
-"""
-
 from __future__ import annotations
 
 import json

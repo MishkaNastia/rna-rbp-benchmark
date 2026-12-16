@@ -1,15 +1,4 @@
-"""Exploratory follow-up: 4-mer enrichment at crosslink sites vs matched negatives, all 63 RBPs.
-
-Run from the repository root in the project (pixi) environment::
-
-    python scripts/probing/motifs.py                       # all 63 -> <motifs_dir>
-    python scripts/probing/motifs.py --rbps QKI RBFOX2 --out /tmp/x   # a quick check
-
-Reads the five site tables (the first 15's and the extension's four groups), each checked
-against its manifest, and counts only the ``split`` windows (``conf/probing/motifs.yaml``).
-Writes tables, figures and ``report.md`` (see :mod:`src.probing.motifs`). Specific
-enrichment is relative to the RBPs analysed together, so a run on a few RBPs is a check only.
-"""
+"""Exploratory follow-up: 4-mer enrichment at crosslink sites vs matched negatives, all 63 RBPs."""
 
 import argparse
 import json

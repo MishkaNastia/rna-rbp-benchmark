@@ -1,9 +1,3 @@
-"""The experiment-level (RBP x cell line) master table.
-
-Performance metrics, protein characteristics, RNA and site aggregates and assay metadata in
-one frame, one row per run x RBP x cell line.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

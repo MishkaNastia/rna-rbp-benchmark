@@ -1,36 +1,3 @@
-"""P5 combine step: stages 8 and 10 over all RBPs (``<paths.failure_analysis_dir>/pairs/``).
-
-Reads every RBP's files of :mod:`src.failure_analysis.pairs` (refusing any written with other
-settings, code, inputs or gene weights) and writes:
-
-- ``stage8_experiments.csv``: every stage-8 statistic per experiment, with gene-bootstrap
-  percentile intervals, Wald p from the bootstrap SE and BH q over experiments where
-  replicated; ``stage8_summary.csv``: the mean over RBPs (each RBP once: the mean of its cell
-  lines) with the t interval over RBPs and the Wilcoxon test against the null (kappa,
-  difference and category excess 0), BH within each statistic.
-- ``category_contrasts.csv``: per pair variable, the standardised difference of its mean
-  between two categories (all wrong vs all right; RNA-native encoders only vs DNABERT-2 only),
-  summarised over RBPs; ``category_features.csv``: the per-experiment means.
-- ``univariate_summary.csv`` (stage 10.1): each univariate statistic of every pair variable
-  and run, summarised over RBPs; ``univariate_pooled.csv``: per run, the odds ratio of a
-  correctly ranked pair per SD of each model feature in the pair sample, alone, with two-way
-  cluster-robust (gene, RBP) intervals and BH within the run.
-- ``binned.csv``: per run, binned variable and bin, the pooled within-experiment concordance
-  (sum of correct weight over all experiments' pairs in the bin / their weight) with a
-  bootstrap over RBPs; ``binned_differences.csv``: the same for the encoders' paired
-  differences, and the contrast of each bin's difference with the reference (largest) bin
-  (does the encoder gap depend on the feature?).
-- ``protein_level.csv``: Spearman correlations over RBPs between P2's per-RBP AUROC and
-  within-cell concordance and protein features (P3) and the RBP's pair composition.
-- Stage 10.2 (:mod:`src.failure_analysis.pair_models`): ``model_collinearity.csv``,
-  ``model_coefficients.csv`` (the pooled encoder model with interactions, the within-experiment
-  model per encoder, the window-length model of the released checkpoint), ``model_effects.csv``
-  (each feature's effect at every encoder or window length), ``model_cv.csv`` (penalty choice
-  and nested feature sets, folds grouped by gene or by RBP), ``tree_rules.txt``,
-  ``tree_leaves.csv``.
-- figures (``figures/``) and ``report.md``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -584,7 +551,7 @@ def univariate_pooled(frames: dict[str, pd.DataFrame], cfg: DictConfig) -> pd.Da
 def fit_models(
     cfg: DictConfig, encoder_frame: pd.DataFrame, length_frame: pd.DataFrame | None
 ) -> dict[str, Any]:
-    """Every stage-10.2 model (module docstring)."""
+    """Every stage-10.2 model."""
     model = cfg.pairs.model
     confidence = float(cfg.baseline.confidence)
     seed = int(cfg.pairs.seed)
@@ -1131,7 +1098,7 @@ def write_report(out: Path, results: dict[str, Any], cfg: DictConfig) -> Path:
 
 
 def combine_pairs(cfg: DictConfig) -> Path:
-    """Write every P5 table, figure and the report (module docstring)."""
+    """Write every P5 table, figure and the report."""
     from src.failure_analysis import figures as fg
 
     out = pairs_dir(cfg)

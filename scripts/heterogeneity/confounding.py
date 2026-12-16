@@ -1,13 +1,3 @@
-"""Stage 5: the matched pairs and the cross-stratification of each named confounder pair.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/confounding.py
-
-The work is :func:`src.heterogeneity.confounding.confounding`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

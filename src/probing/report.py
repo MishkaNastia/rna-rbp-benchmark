@@ -1,22 +1,3 @@
-"""Step 5 of the linear probing experiment: evaluation and statistics of the probes.
-
-Reads ``<results_dir>/<RBP>/<feature set>/{metrics.json, predictions.parquet}`` (step 4) and
-writes tables, figures and ``report.md`` to ``<summary_dir>``:
-
-1. **Per RBP and feature set:** test AUROC with a 95 % percentile CI from resampling whole
-   test genes (``bootstrap.resamples`` draws). The draws are made once per RBP and shared by
-   all its feature sets, so per-RBP differences between feature sets get paired CIs too.
-2. **Across RBPs:** mean test AUROC with a t-interval (df = RBPs - 1); RBPs are the unit.
-3. **Contrasts** (paired over RBPs): mean - target per model; each embedding - one-hot; each
-   embedding - 4-mer (the protocol's 20). Also, as an exploratory addition, every pair of
-   encoders on the same vector (12). Per contrast: mean difference, t-interval, paired t-test,
-   Wilcoxon signed-rank test, Holm-adjusted p within its family, and how many RBPs favour
-   each side.
-4. **Leakage sensitivity:** test AUROC again without the test windows that share sequence
-   with a train window of the same RBP (``shares_train_sequence``), and the change.
-5. **Fits:** selected C, grid extensions, limits, refits and convergence of every probe.
-"""
-
 from __future__ import annotations
 
 import json

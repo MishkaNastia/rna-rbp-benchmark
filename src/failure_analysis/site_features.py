@@ -1,47 +1,3 @@
-"""Per-site features of P4 (stages 4, 6, 7): length and context, sequence, motifs, crosslinks.
-
-:func:`prepare_site_features` (once) writes the GENCODE transcript models of the evaluation
-genes, the parsed RBP motifs and, per training set, a composition model of the training RNAs
-(logistic regression of the pair label on the RNA's k-mer frequencies). :func:`rbp_features`
-(per RBP) writes ``<paths.failure_analysis_dir>/site_features/<RBP>.parquet``: one row per site
-and window length of the stage-1 windows, with
-
-- **context** (stage 4): ``gene_length`` (the pre-mRNA ``seq_col`` rbpkit cut the windows from:
-  the source sequence, equal to the gene's genomic span), ``exon_union_length`` (rbpkit's merged
-  exons), ``max_mature_length``/``n_transcripts`` (GENCODE transcripts of the gene),
-  ``site_mature_length`` (median mature length of the transcripts with an exon holding the
-  site, for sites in an exonic stage-1 region: 5'UTR, CDS or 3'UTR; NaN for intronic sites and
-  for sites in no exon), ``site_exonic_any`` (the site lies in an exon of at least one GENCODE
-  transcript of its gene: for an intronic site, a retained intron or an exon missing from
-  rbpkit's annotation), ``site_transcript_span`` (median genomic span of the transcripts holding
-  the site), ``region_length`` (length of the merged exon or intron holding
-  the site), ``relative_position``, ``distance_5p``, ``distance_3p``, ``boundary_distance``,
-  ``splice_distance`` (to the nearest exon-intron boundary), and per length
-  ``retained_fraction`` (window / source length), ``splice_in_window`` and ``window_regions``
-  (region classes overlapping the window: 5'UTR and 3'UTR of rbpkit's gene table, CDS of
-  GENCODE's CDS records of all isoforms, intron, and non-coding exon: exonic bases outside the
-  CDS and both UTRs, such as a retained intron or a non-coding isoform's exon).
-- **sequence** (stage 6): base and dinucleotide frequencies, ``gc``, ``au``, ``gu``, CpG
-  observed/expected, Shannon entropy of bases and of 3-mers, DUST score (:func:`dust_score`:
-  the mean over the window's 64-nt stretches, so its scale does not change with the window
-  length), longest homopolymer,
-  share in homopolymers of at least 5, ``repeat_fraction`` (RepeatMasker), ``repeat_at_site``
-  and ``repeat_family`` at the site (from the element's RepeatMasker class and family in
-  ``paths.rmsk_classes``, :func:`repeat_family`), and ``composition_<training>`` (the training composition
-  model's log-odds for the window).
-- **motifs** (stage 6, RBPs with a motif in ``paths.rbp_motif_meme``): relative PWM score
-  (0 = worst, 1 = best possible) of the best motif position in the window (``motif_max``), within
-  ``site_features.motif_flank`` nt of the crosslink site (``motif_site_max``), hits at or above
-  ``site_features.motif_threshold`` per kb, and the distance from the site to the nearest hit.
-  Motifs are scored on the longest window and placed at their centre; a shorter window counts
-  the motifs centred inside it, so a motif can reach up to half its width past the window's ends.
-- **crosslinks** (stage 7.2): crosslink positions of the same RBP and cell line (every replicate
-  of the raw GFFs in ``paths.clip_gff_dir``) inside the window other than the site itself
-  (``xl_in_window``, ``xl_reads_in_window``), the distance to the nearest other crosslink
-  (``xl_nearest``), and for negatives the overlap of the window with the window of the nearest
-  positive of their rbpkit cell (``partner_overlap``).
-"""
-
 from __future__ import annotations
 
 import json
@@ -241,7 +197,7 @@ def dust_score(codes: np.ndarray, window: int = 64, step: int = 32) -> np.ndarra
 
 
 def composition(sequences: list[str], length: int) -> pd.DataFrame:
-    """Composition features of the sequences (module docstring, sequence part)."""
+    """Composition features of the sequences."""
     codes = encode(sequences, length)
     lengths = np.array([min(len(s), length) for s in sequences])
     valid = codes < 4
@@ -556,7 +512,7 @@ def window_sequences(cfg: DictConfig, rbp: str, lengths: Any) -> pd.DataFrame:
 
 
 def rbp_features(cfg: DictConfig, rbp: str) -> pd.DataFrame:
-    """Every feature of the module docstring for one RBP's sites, one row per site and length."""
+    """Every site feature for one RBP's sites, one row per site and length."""
     s = cfg.site_features
     tables = unify_tables(cfg)
     sites = pd.read_parquet(

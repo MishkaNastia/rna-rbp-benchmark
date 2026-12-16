@@ -1,29 +1,3 @@
-"""RNA-FM context experiment: does encoding the whole window help score the site?
-
-For each eCLIP site, the trained RNA-FM CORAL variant (:mod:`src.coral_pipeline.rna_fm`,
-the collaborator's checkpoint) encodes the site's window of ``data.length`` nt, made in memory from the
-rbpkit split file exactly as ``prepare`` makes it. Its head (cross-attention, pooling,
-classifier) then scores, against the saved protein states of the RBP:
-
-- ``context``: the ``slice_length`` nucleotide states around the site, cut from RNA-FM's
-  encoding of the whole window;
-- ``window``: the same nucleotides encoded alone (the window ``prepare`` makes at
-  ``slice_length``), with RNA-FM's ``<cls>`` and ``<eos>`` left out like in ``context``;
-- whole window (scores only): every state of the window, ``<cls>`` and ``<eos>`` included,
-  as the model was trained and as the collaborator's eCLIP run scored it.
-
-Output per source file, in ``<paths.coral_rna_fm_context_dir>/<cell_line>/<RBP>/rep<N>/``:
-``context/`` and ``window/`` with ``part-XXXXXX.parquet`` (the site columns of the DNABERT-2
-runs plus the slice, the scores and the profiles), and ``processed_shards/``,
-``metadata.json`` and ``complete.json`` as in :func:`src.coral_pipeline.predict.predict_windows`.
-A stopped run continues after its last finished shard, with the same settings only; a finished
-folder whose result settings (``RESULT_SETTINGS``, defined without PyTorch in
-:mod:`src.coral_pipeline.rna_fm_context_compare`) differ from the config is refused, not reused.
-
-Importing this module imports ``coral`` (through :mod:`src.coral_pipeline.proteins`): call
-:func:`src.coral_pipeline.loading.add_coral_repo` first.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -498,7 +472,7 @@ def _git_commit(repo: str | Path) -> str:
 
 
 def predict_context(cfg: DictConfig) -> list[Path]:
-    """Score the sites of the selected source files three ways (module docstring).
+    """Score the sites of the selected source files three ways.
 
     Files come from :func:`src.data.prepare.select_source_files` (``data.cell_lines``,
     ``data.split``, ``preprocessing.files``); ``context.file_index`` keeps one of them (an

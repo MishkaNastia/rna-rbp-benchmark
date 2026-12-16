@@ -1,25 +1,3 @@
-"""Stage 10.2: models of whether a matched pair is ranked correctly (P5, combine step).
-
-The data are P5's pair sample (:mod:`src.failure_analysis.pairs`): one negative drawn from
-each positive's cell, so each positive counts once, as in P2's within-cell concordance. The
-outcome of a pair and run is ``correct`` (1, 0 or 0.5 for a tie). Features (``pairs.model``)
-are standardised over the modelled rows (log-odds per SD); categorical ones become indicators
-against a reference level. All estimates are associations on these checkpoints and labels.
-
-- :func:`fit_logistic`: unpenalised logistic regression (a tie enters as a fractional outcome,
-  the binomial quasi-likelihood), with :func:`cluster_covariance`: the multiway
-  cluster-robust covariance of Cameron, Gelbach and Miller (2011) over genes and RBPs (pairs
-  of one gene, in any RBP, and pairs of one RBP are correlated; the same pair appears once per
-  run). The intersection term uses gene x RBP clusters; a non-positive variance is clipped at
-  zero (reported).
-- :func:`l2_logistic` and :func:`grouped_cv`: L2-penalised logistic regression (scikit-learn,
-  a tie as two half-weight rows), its penalty chosen by cross-validation grouped by gene, and the
-  out-of-fold AUROC and deviance explained of nested feature sets with folds grouped by gene or
-  by RBP: do the associations predict the outcome of pairs in held-out genes or RBPs?
-- :func:`shallow_tree`: a depth-limited decision tree on the raw features, with its rules and
-  grouped cross-validated AUROC.
-"""
-
 from __future__ import annotations
 
 import warnings

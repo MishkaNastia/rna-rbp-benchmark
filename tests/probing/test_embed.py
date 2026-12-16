@@ -1,8 +1,3 @@
-"""Tests of step 2 (token layouts, pooling, site-table check, writing and resuming).
-
-CPU only, without PyTorch, models or real data: tokenizations and encoders are fakes.
-"""
-
 from __future__ import annotations
 
 import json

@@ -1,14 +1,3 @@
-"""Train the frozen RNA-FM CORAL variant on one CORAL fold (``conf/coral_rna_fm.yaml``).
-
-Run from the repository root, in the ``coral-rna-fm`` environment::
-
-    python scripts/train_coral_rna_fm.py
-    python scripts/train_coral_rna_fm.py fold.number=512 train.epochs=5
-
-The work is :func:`src.coral_pipeline.train_rna_fm.train_rna_fm`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import os
 
 import hydra

@@ -1,26 +1,5 @@
 #!/usr/bin/env python3
-"""Check HydraRNA before anything is cached with it: dimensions, limits and numerical health.
-
-Runs in the ``coral-hydra-rna`` environment, which cannot import this repository's Hydra
-configs (see ``scripts/hydrarna/install_env.sh``), so every path is an argument. The sbatch
-wrapper fills them in from ``conf/coral_hydra_rna.yaml``.
-
-What it checks, on short RNAs and on the longest RNA of the fold (5,999 nt):
-
-- the checkpoint is the published architecture (``HydraAttRNA12``, 12 layers, 1,024-d) and
-  reports the position limit the sequences are checked against;
-- an RNA of N nucleotides gives exactly N+2 token states of width 1,024, so nothing was
-  truncated or shifted;
-- every state is finite, and its magnitude is reported per length, so a long RNA that quietly
-  degenerates is visible;
-- the encoder is in eval mode with no gradients, and encoding one RNA twice gives the same
-  states (and encoding it in a padded batch gives the same states as alone);
-- peak GPU memory per length, to size the caching job.
-
-Usage::
-
-    python scripts/hydrarna/verify_hydra_rna.py --checkpoint ... --dict-dir ... [--fold-dir ...]
-"""
+"""Check HydraRNA before anything is cached with it: dimensions, limits and numerical health."""
 
 from __future__ import annotations
 

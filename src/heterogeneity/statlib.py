@@ -1,14 +1,3 @@
-"""Resampling helpers of the performance-heterogeneity analysis.
-
-Units of analysis are RBPs (or RBP x cell line experiments clustered by RBP), never sites, so
-that the dependence between the overlapping windows of one experiment is never treated as
-independent information. All resampling here is over RBPs.
-
-Every function takes its replicate counts and its generator from the caller: a stage seeds one
-generator from ``cfg.heterogeneity.seed`` and passes it to every call, so the whole stage is
-one reproducible stream.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

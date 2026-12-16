@@ -1,14 +1,3 @@
-"""Stage 7: distance from each RBP to CORAL's training proteins in CORAL's own ESM-2 space.
-
-Needs torch, so run it from the repository root in the CORAL conda environment
-(``docs/CORAL.md``), not in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/embedding_distance.py
-
-The work is :func:`src.heterogeneity.embedding_distance.embedding_distance`; this script only
-adds Hydra (overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

@@ -1,13 +1,3 @@
-"""Save the protein token states of CORAL's fine-tuned ESM-2 (``conf/coral.yaml``).
-
-Run from the repository root, in the CORAL environment::
-
-    python scripts/cache_coral_protein_states.py protein_states.output=<new file>.pt
-
-The work is :func:`src.coral_pipeline.proteins.save_protein_states`; this script only adds
-Hydra.
-"""
-
 import os
 
 import hydra

@@ -1,16 +1,3 @@
-"""Confounding, on the original matched pairs.
-
-Every comparison here is made *within* an unambiguous matched pair: one eCLIP crosslink site
-and the single control the rbpkit matching gave it (same gene, same region type, same centre
-nucleotide, at least 513 nt from any crosslink). The outcome is whether the positive gets the
-higher score. This keeps the matching structure, so a stratum contrast cannot be driven by a
-different mix of genes or regions between the classes.
-
-For each named confounder pair the pairs are cross-stratified and the question is whether the
-apparent effect of the first variable survives inside levels of the second. Uncertainty is a
-cluster bootstrap over RBPs.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

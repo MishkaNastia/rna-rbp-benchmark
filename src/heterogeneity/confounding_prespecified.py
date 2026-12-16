@@ -1,12 +1,3 @@
-"""Confounder survival with pre-specified contrast levels.
-
-:mod:`.confounding` chose the best and the worst level of each variable from the same data,
-which makes the contrast positive by construction and the p-value anti-conservative. Here the
-two levels of every contrast are fixed in advance (high vs low tertile; 5'UTR vs intron; CDS vs
-intron), so the sign carries information and the test is honest. Paired over RBPs: each RBP
-contributes its own difference between the two levels inside one level of the confounder.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

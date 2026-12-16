@@ -1,18 +1,3 @@
-"""Steps 1-7 on whole split files, one file at a time (Step 8).
-
-:func:`process_file` loads one rbpkit split file and runs the validated steps in order:
-:func:`~src.data.sites.clean_gene_rows`, :func:`~src.data.windows.add_windows` (windows
-before exploding), :func:`~src.data.windows.explode_windows`,
-:func:`~src.data.labels.add_binary_label`,
-:func:`~src.data.metadata.add_experiment_metadata` and
-:func:`~src.data.identifiers.add_identifiers`, checking each step with its ``check_*``
-function. The full gene sequences (``seq_col``) only exist inside the call; it returns the
-site table (:data:`src.data.schema.FINAL_DTYPES`) and an account of what was excluded.
-:func:`iter_process_files` and :func:`process_files` do this file by file;
-:func:`write_site_tables` writes each RBP's sites to its own Parquet file
-(``<RBP>/<split>.parquet``).
-"""
-
 from __future__ import annotations
 
 import hashlib

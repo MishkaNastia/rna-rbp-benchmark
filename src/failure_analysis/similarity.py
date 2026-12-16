@@ -1,29 +1,3 @@
-"""Similarity of the evaluation RBPs and RNAs to CORAL's training sets (stage 5).
-
-Every checkpoint is compared with its own training set (:mod:`src.failure_analysis.training`):
-the released model with redundant fold 1596 (train + val), the frozen-encoder heads with
-component-wise fold 256 (train). One search per kind serves both sets: the databases hold the
-union of the sets' sequences and hits are kept per set by membership.
-
-Proteins (:func:`protein_features`): BLASTP of the 98 evaluation RBPs (``paths.rbp_fasta``)
-against the training proteins. Identity follows CORAL's own clustering (MMseqs2, 60 % protein
-identity at 60 % coverage, ``Models/Coral/README.md``): a training protein counts as similar at
-identity x only if its best alignment covers at least ``protein.coverage`` of both sequences, so
-a short, highly identical stretch (one shared domain) does not count as a similar protein. The
-closest training protein (best bit score, any coverage) is reported with its coverage.
-
-RNAs: the evaluation genes (the pre-mRNA ``seq_col`` of the rbpkit files, from which the
-windows were cut) are searched with BLASTN against the training RNAs, on the plus strand,
-with repeats (RepeatMasker, ``paths.rmsk_gtf``) in lower case so that no alignment starts in a
-repeat (``-lcase_masking``; alignments may extend through one).
-:mod:`src.failure_analysis.similarity_sites` turns the gene-level alignments into features of
-each site at three levels (the run's window, a site-centred context and the whole gene).
-
-Coordinates: gene coordinates are 0-based offsets in ``seq_col``; ``full_coordinates`` is
-``chrom:start:end:strand`` with ``end - start = len(seq_col)`` (0-based, half-open); a site's
-offset is ``pos_col``. BLAST positions (1-based, inclusive) become 0-based half-open.
-"""
-
 from __future__ import annotations
 
 import gzip

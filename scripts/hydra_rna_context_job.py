@@ -1,15 +1,3 @@
-"""Print the arguments of one HydraRNA context job, for ``scripts/slurm/hydra_rna_context.sbatch``.
-
-The HydraRNA environment cannot read this repository's configs, so the job resolves its
-arguments with this script first, in ours. Takes the job's Hydra overrides and prints, on one
-line: ``complete`` (every selected file already scored) or ``todo``, the HydraRNA checkpoint
-and dictionary, ``genes.csv``, the slice table (all files, or the ``context.file_index`` file),
-the store folder, and the encoding settings (slice length, maximum length, batch tokens,
-checked batches, input limit or ``none``). Run from the repository root::
-
-    python scripts/hydra_rna_context_job.py context.experiment=full_length
-"""
-
 import sys
 
 import pandas as pd

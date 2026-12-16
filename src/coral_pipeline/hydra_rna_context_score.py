@@ -1,26 +1,3 @@
-"""Scoring of the HydraRNA context experiments: CORAL's head on the saved 201-nt slices.
-
-:mod:`src.coral_pipeline.hydra_rna_context` writes the inputs and
-``scripts/encode_hydra_rna_context.py`` (HydraRNA environment) the slice stores: per condition,
-the states of each site's ``context.slice_length`` nucleotides, cut from HydraRNA's encoding of
-that condition's input, without ``<s>``/``</s>``. Here the trained HydraRNA CORAL variant
-(``context.checkpoint``, frozen) projects them (1,024 -> 768) and its cross-attention, pooling
-and classifier score them against the saved protein states of the file's RBP, with a mask of
-ones over the nucleotides, in float32, as :func:`src.coral_pipeline.rna_fm_context.head_scores`
-does for the RNA-FM context run.
-
-Output per source file, in
-``<paths.coral_hydra_rna_context_dir>/<experiment>/<cell_line>/<RBP>/rep<N>/``: one folder per
-condition with ``part-XXXXXX.parquet`` (the site columns, the slice, the input it was cut from,
-``bfloat16_fallback``, true if HydraRNA encoded the input in bfloat16 because float16
-overflowed, the scores and the last-layer attention profiles of every head), ``metadata.json`` and, last,
-``complete.json``. A finished folder is reused only if its settings equal the config's, and
-refused otherwise.
-
-Importing this module imports ``coral``: call
-:func:`src.coral_pipeline.loading.add_coral_repo` first.
-"""
-
 from __future__ import annotations
 
 import json

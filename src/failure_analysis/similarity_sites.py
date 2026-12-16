@@ -1,58 +1,3 @@
-"""Site-level similarity to the training RNAs, per RBP (stage 5.2 and 5.3).
-
-For every stage-1 site of one RBP and every training set, the gene-level BLASTN alignments
-(:func:`src.failure_analysis.similarity.search_rna_chunk`, subjects of that set only) give
-features at these levels:
-
-- ``window_<L>``: the window the run scored (``clip_index`` of stage 1, at each length a run of
-  that training set used). "Familiar": one training RNA's alignments of at least
-  ``similarity.rna.familiar_identity`` % identity cover at least ``similarity.rna.coverage``
-  of the window (the window lies in a training RNA).
-- ``context``: the site-centred ``similarity.rna.context`` nt, clipped to the gene, and
-- ``gene``: the whole pre-mRNA. "Familiar": the parts of such alignments inside the region
-  cover at least ``coverage`` of one training RNA (the region holds a training RNA). An
-  alignment crossing the region's edge counts with its inside part, its training-RNA span
-  trimmed by the query bases outside (exact for an alignment without gaps).
-
-The genes were searched soft-masked (``-lcase_masking``): no alignment starts in a
-RepeatMasker element, so every level measures similarity outside repeats. A window that
-matches a training RNA only through repeat sequence (mostly young Alu, L1 and SVA copies in
-another gene's training transcript) is unfamiliar, even when the match is verbatim, and a gene
-whose own training transcript lies mostly in repeats is not gene-familiar. Negatives are more
-repeat-rich than positives, so this exclusion falls mostly on negatives
-(docs/FAILURE_ANALYSIS.md).
-
-Per site, set and level (one row each in ``similarity/sites/<RBP>.parquet``):
-
-- ``cov_identity``: share of the region covered by alignments of at least the familiar identity
-  (any training RNA); ``cov_any``: by any alignment kept (E-value cut of the search).
-- ``best_identity``, ``best_length``, ``best_bitscore``, ``best_overlap``: the best-scoring
-  alignment overlapping the region, its length and its overlap with the region (a short, highly
-  identical alignment is not whole-sequence homology: read identity with length and overlap).
-- ``best_rna_coverage``: the familiarity measure of the level (window: largest share of the
-  window covered by one RNA; context and gene: largest share of one RNA aligned in the region).
-- ``familiar``, ``n_familiar``: the rule above and the number of RNAs meeting it.
-- ``exact``: window, the whole window inside one gap-free alignment of 100 % identity over
-  its whole length (a window identical to training sequence inside a longer alignment with a
-  mismatch elsewhere is not exact);
-  context and gene, a whole training RNA aligned gap-free at 100 % identity in the region.
-- ``familiar_n_pos``, ``familiar_n_neg``: training pairs of the familiar RNAs.
-- ``closest_class``: ``pos``, ``neg`` or ``both``, the classes of the most similar familiar
-  RNA's training pairs (empty if none).
-- ``joint``: classes of the training pairs that join a familiar RNA with a protein familiar to
-  the RBP (an exact sequence or identity above ``similarity.protein.familiar_identity`` at
-  ``similarity.protein.coverage``): ``none``, ``pos``, ``neg`` or ``both``.
-
-Window levels only (NaN at ``context`` and ``gene``), exact matches without the search and its
-masking, repeats included: from the plus-strand k-mers (``similarity.rna.verbatim_k``) of the
-set's training RNAs,
-
-- ``verbatim_cov``: share of the window's bases inside at least one k-mer of the window that
-  occurs in a training RNA of the set (any RNA: the k-mers of several RNAs are pooled);
-- ``verbatim``: 1.0 if every k-mer of the window occurs in the training RNAs (the window is
-  identical to training sequence, possibly pieced together from several RNAs), else 0.0.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -79,7 +24,7 @@ from src.failure_analysis.unify import runs as unify_runs
 
 log = logging.getLogger(__name__)
 
-#: Feature columns of one site, set and level (module docstring).
+#: Feature columns of one site, set and level.
 SITE_FEATURES = (
     "cov_identity",
     "cov_any",
@@ -98,7 +43,7 @@ SITE_FEATURES = (
 )
 
 
-#: Window-level exact-match columns (module docstring); NaN at context and gene level.
+#: Window-level exact-match columns; NaN at context and gene level.
 VERBATIM_FEATURES = ("verbatim_cov", "verbatim")
 
 _BASE_CODES = np.full(256, 4, np.uint8)

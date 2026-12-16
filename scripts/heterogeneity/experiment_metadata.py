@@ -1,13 +1,3 @@
-"""Stage 1 of the heterogeneity analysis: per-experiment dataset and assay metadata.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/experiment_metadata.py
-
-The work is :func:`src.heterogeneity.metadata.experiment_metadata`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

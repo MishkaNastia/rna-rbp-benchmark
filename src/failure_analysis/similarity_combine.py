@@ -1,30 +1,3 @@
-"""Combine step of P3 (stage 5): similarity to the training sets against performance.
-
-Reads the protein features (:func:`src.failure_analysis.similarity.protein_step`), the site
-features (:mod:`src.failure_analysis.similarity_sites`), P2's per-experiment metrics
-(``baseline/metrics.csv``) and the feature strata of the RNA similarity
-(``features/strata.csv``), and writes under ``<paths.failure_analysis_dir>/similarity/``:
-
-- ``protein_table.csv``: every RBP and training set (exact match, identity, coverage, closest
-  training protein, training pairs of the protein and of its similar proteins, Pfam/RBD
-  annotation where CORAL's scan has it).
-- ``rbp_correlations.csv``: per run, Spearman correlation over RBPs between each protein
-  feature and each per-RBP metric (mean over the RBP's cell lines), with a 95 % bootstrap
-  interval over RBPs and BH q within the run. The RBP is the unit: protein features do not vary
-  within an RBP, so site-level tests would count one RBP thousands of times.
-- ``rbp_groups.csv``: per run, metric and protein similarity group (and exact vs not, familiar
-  vs not), the mean over RBPs with a t interval; the difference exact - not exact with a
-  bootstrap interval over RBPs and the Mann-Whitney p.
-- ``gene_overlap.csv``, ``overlap_summary.csv``: genes with a training transcript (Ensembl
-  identifier mapped to the gene by GENCODE) and genes holding a training RNA by sequence; the
-  sites in them, by label; and whether the training set pairs such an RNA with the RBP's own
-  protein (the exact supervised overlap).
-- ``joint.csv``: experiment-stratified AUROC and within-experiment TPR / TNR differences of
-  RNA-familiar against RNA-unfamiliar sites, separately for RBPs with a familiar and an
-  unfamiliar protein (the 2 x 2 of stage 5.3).
-- ``figures/`` and ``report.md``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -118,7 +91,7 @@ def bootstrap_spearman(
 def rbp_correlations(
     cfg: DictConfig, proteins: pd.DataFrame, metrics: pd.DataFrame
 ) -> pd.DataFrame:
-    """Spearman correlations over RBPs between protein features and metrics (module docstring)."""
+    """Spearman correlations over RBPs between protein features and metrics."""
     by_arm, arms = arm_training(cfg), run_arms(cfg)
     rng = np.random.default_rng(int(cfg.features.seed))
     rows = []
@@ -713,7 +686,7 @@ def training_report(stats: dict[str, pd.DataFrame], cfg: DictConfig) -> list[str
 
 
 def combine_similarity(cfg: DictConfig) -> Path:
-    """Write the P3 tables, figures and report (module docstring)."""
+    """Write the P3 tables, figures and report."""
     start = time.time()
     out = similarity_dir(cfg)
     proteins = protein_table(cfg)

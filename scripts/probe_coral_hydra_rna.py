@@ -1,15 +1,3 @@
-"""Measure forward+backward GPU memory of the heaviest pairs (``conf/coral_hydra_rna.yaml``).
-
-Run from the repository root, in the ``rna-rbp-benchmark`` environment, on a GPU. It uses random
-states of the real shapes, so it needs no embedding cache and can size the training job first::
-
-    python scripts/probe_coral_hydra_rna.py
-    python scripts/probe_coral_hydra_rna.py probe.pairs=5
-
-The work is :func:`src.coral_pipeline.train_hydra_rna.probe_memory`; this script only adds Hydra
-(overrides, run folder, log) and prints the rows.
-"""
-
 import hydra
 from omegaconf import DictConfig
 

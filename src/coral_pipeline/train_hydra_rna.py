@@ -1,24 +1,3 @@
-"""Train and evaluate the full-length HydraRNA CORAL variant on one fold of CORAL's dataset.
-
-the collaborator's protocol, value for value (``results/coral_rna_fm/.../arguments.txt``): 10 epochs, one
-pair per optimizer step, AdamW at 1e-5, 5 % linear warm-up, bfloat16 autocast, seed 42, the
-same fold. The only differences are the ones the model forces:
-
-- there are no windows and no pooling, so the loss is binary cross-entropy on the margin of the
-  pair itself (``logit 1 - logit 0``) instead of on a pooled margin;
-- the RNA side reads saved HydraRNA states instead of running an encoder.
-
-Reused from :mod:`src.coral_pipeline.train_rna_fm`: ``run_epoch`` (and through it
-``classification_metrics``), ``load_fold_protein_states``, ``load_trainable_state`` and the
-metrics columns. Only the batch
-loss and the setup differ, so the two variants share their training loop.
-
-A training run is resumable: besides the collaborator's per-epoch ``epoch-<N>.pt`` (trainable weights
-only, his format, so the two runs stay comparable), a ``resume.pt`` holds the optimizer,
-scheduler and epoch, which a requeued job picks up. ``resume.pt`` is not a result and is not
-needed to evaluate a checkpoint.
-"""
-
 from __future__ import annotations
 
 import csv

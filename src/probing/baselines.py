@@ -1,10 +1,3 @@
-"""Sequence-only baselines of the probes: positional one-hot and k-mer frequencies.
-
-Both are computed from the window's letters (A, C, G, T; the site table holds no other) and
-need no model, so they show how far local sequence alone separates sites from negatives.
-:func:`kmer_index`, the k-mer coding they and :mod:`src.probing.motifs` share, lives here too.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

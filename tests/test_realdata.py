@@ -1,18 +1,3 @@
-"""Opt-in: the pipeline and the independent checks on real rbpkit files (UBELIX only).
-
-Plain ``pytest`` deselects these tests; run them with ``pytest -m realdata`` (1 to 2 min,
-about 3 GB). The five source files of ``preprocessing.integration_files`` (two cell lines,
-three RBPs, replicates 1 and 2; test split) are prepared at L = 21 and L = 1001 into pytest's
-temporary folder (``/tmp/pytest-of-<user>/``, the last three runs are kept); nothing is
-written under ``paths.root``. Each set is then checked by:
-
-- the pipeline's own validation (``result.checks`` and :func:`check_sequence_set`);
-- its Parquet files: the 19 output columns, in order, with their types and no missing value;
-- every group of the independent checks of ``src.verify``: ``rebuild`` (redo every row from
-  its source file), ``genome`` (every window against the reference genome of the rbpkit
-  reports) and ``values`` (every value of every column).
-"""
-
 from pathlib import Path
 
 import pyarrow.parquet as pq

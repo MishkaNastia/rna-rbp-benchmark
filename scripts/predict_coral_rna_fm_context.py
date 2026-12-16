@@ -1,15 +1,3 @@
-"""Score eCLIP sites with the RNA-FM CORAL variant, with and without window context.
-
-Run from the repository root, in the ``coral-rna-fm`` environment (``conf/coral_rna_fm_context.yaml``)::
-
-    PYTHONPATH=. python scripts/predict_coral_rna_fm_context.py context.file_index=0
-    PYTHONPATH=. python scripts/predict_coral_rna_fm_context.py "preprocessing.files=[{rbp: QKI}]"
-    PYTHONPATH=. python scripts/predict_coral_rna_fm_context.py "data.cell_lines=[K562]"
-
-The work is :func:`src.coral_pipeline.rna_fm_context.predict_context`; this script only adds
-Hydra (overrides, run folder, log).
-"""
-
 import os
 
 import hydra

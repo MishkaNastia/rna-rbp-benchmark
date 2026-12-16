@@ -1,21 +1,3 @@
-"""Compare a sequence set, or rbpkit's own gene rows, with the reference genome (no pipeline code).
-
-For a row with window length L and site offset c = clip_index:
-
-- ``+`` strand: the window is genome[start_col - c : start_col - c + L];
-- ``-`` strand: it is the reverse complement of genome[start_col + c + 1 - L : start_col + c + 1].
-
-The genome is read through its ``.fai`` index, either one whole chromosome at a time
-(:meth:`Genome.chromosome`, one sequential read instead of a seek per window) or one slice at a
-time (:meth:`Genome.sequence`, for scattered positions). Soft-masked (lowercase) bases count as
-their uppercase letter. All rows of the files checked are held in memory at once (``seq`` alone
-takes about L bytes per row), so check a whole split in a SLURM job.
-
-:func:`check_gene_sequences` checks the layer before the windows: that rbpkit's own
-``pos_col`` indexes ``seq_col`` and that ``seq_col`` runs along the gene's strand
-(docs/DATA.md, ``notebooks/01_dataset.ipynb``).
-"""
-
 from __future__ import annotations
 
 import logging

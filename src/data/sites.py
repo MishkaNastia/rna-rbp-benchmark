@@ -1,11 +1,3 @@
-"""Clean rbpkit row tables and reshape them into site tables (one row per sampled position).
-
-A split file holds rows with aligned site lists (two rows per gene: positives and
-negatives). Pipeline order: :func:`check_sites_aligned` and :func:`clean_gene_rows` (drop
-rows without sites and unused columns), then windows on the rows
-(:func:`src.data.windows.add_windows`), then :func:`explode_sites` without ``seq_col``.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

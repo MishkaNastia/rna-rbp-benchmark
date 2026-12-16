@@ -1,9 +1,3 @@
-"""One figure style for the analysis notebooks, and the palette the pipeline's figures use.
-
-Keeping the palette here means a model has the same colour and the same name in every figure
-of the project, whether it was drawn by a pipeline stage or by a notebook.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

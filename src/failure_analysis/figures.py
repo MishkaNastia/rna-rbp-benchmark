@@ -1,11 +1,3 @@
-"""Figures of the failure-mode analysis (static PNG and PDF; every figure has its CSV table).
-
-Colours follow the reference palette of the repository's earlier figures: categorical slots
-1-3 (blue, orange, aqua) for the compared runs in fixed order, gray for a reference run,
-a diverging blue-gray-red scale centred on chance (0.5) for AUROC and concordance, and a
-one-hue blue ramp for rates. Ink, gridlines and axes use the palette's text and chrome tokens.
-"""
-
 from __future__ import annotations
 
 import functools

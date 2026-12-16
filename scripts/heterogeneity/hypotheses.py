@@ -1,13 +1,3 @@
-"""Stage 9: the confounder-adjusted associations, the master hypothesis table and the ranking.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/hypotheses.py
-
-The work is :func:`src.heterogeneity.hypotheses.hypotheses`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

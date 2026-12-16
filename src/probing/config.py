@@ -1,8 +1,3 @@
-"""Settings of the linear probing experiment (``conf/probing/config.yaml``).
-
-Python 3.9-safe and free of Hydra/OmegaConf, so the HydraRNA environment can import it too.
-"""
-
 from __future__ import annotations
 
 import os

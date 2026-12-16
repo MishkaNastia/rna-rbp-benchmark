@@ -1,9 +1,3 @@
-"""Tests of step 5 (weighted AUROC, gene bootstrap, t-intervals, Holm, Fisher z, partial
-Spearman, variance decomposition, contrasts, report).
-
-CPU only, without real data: probes are written as small synthetic result folders.
-"""
-
 from __future__ import annotations
 
 import json

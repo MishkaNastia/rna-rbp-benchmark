@@ -1,19 +1,3 @@
-"""Our subclasses of the original CORAL model classes.
-
-Original file: ``<coral repo>/src/coral/model.py`` (commit 2ad656c8). The architecture, the
-submodules and the weights are the original ones. Only the two ``forward`` methods are
-repeated here, in the original layout, because they gain optional arguments; every added or
-changed line carries a marker, so the methods can be compared line by line with the original:
-
-- ``# + collaborator``: addition taken from the collaborator's modified CORAL copy (``protein_hidden_states``).
-- ``# + ours``: our own addition (``rna_hidden_states``).
-
-Unmarked lines are the original CORAL text.
-
-This module imports ``coral``, so the CORAL repository must be importable first: call
-``src.coral_pipeline.loading.add_coral_repo`` (``load_model`` does it for you).
-"""
-
 from __future__ import annotations
 
 import torch

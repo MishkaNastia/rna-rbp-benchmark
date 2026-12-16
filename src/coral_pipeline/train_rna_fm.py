@@ -1,26 +1,3 @@
-"""Train and evaluate the frozen RNA-FM CORAL variant on one fold of CORAL's own dataset.
-
-This is a collaborator's ``train_rna_fm.py`` of that overlay moved into the
-package (RNA-FM backbone only): the same seeds, batches, loss, optimizer, schedule, metrics and
-checkpoint format, so runs can be compared with his.
-
-Origin of the code below:
-
-- ``pair_loss``, ``classification_metrics``: his ``pool_loss`` and ``metrics``, unchanged logic.
-- ``run_epoch``: the body of his epoch loop.
-- ``train_rna_fm``: the rest of his ``main``. Ours: the values come from ``cfg``; checkpoints go
-  to ``paths.coral_rna_fm_checkpoint_dir`` and ``metrics.csv`` and ``arguments.txt`` to
-  ``paths.coral_rna_fm_results_dir`` (his: one folder); no progress bar.
-- ``load_fold_protein_states``: his check that every protein of the fold has saved states,
-  plus ours: the file must hold unprojected states of the configured protein encoder, computed
-  from the fold's protein sequences.
-- ``evaluate_rna_fm``: ours. Scores the validation pairs with a saved checkpoint, as his
-  validation phase does.
-
-A training run cannot be resumed: as in the original, a checkpoint holds only the trainable
-weights (``trainable_state_dict``) and the settings (``arguments``).
-"""
-
 from __future__ import annotations
 
 import csv

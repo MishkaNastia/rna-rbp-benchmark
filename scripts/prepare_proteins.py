@@ -1,13 +1,3 @@
-"""Resolve and select the protein sequences of the RBP labels (``conf/proteins.yaml``).
-
-Run from the repository root::
-
-    python scripts/prepare_proteins.py proteins.manifest_dir=<rbpkit>/configs/manifest
-    python scripts/prepare_proteins.py 'proteins.steps=[validate]' proteins.registry_dir=metadata/rbp_registry
-
-The work is :func:`src.proteins.registry.prepare_proteins`; this script only adds Hydra.
-"""
-
 import hydra
 from omegaconf import DictConfig
 

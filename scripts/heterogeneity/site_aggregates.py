@@ -1,13 +1,3 @@
-"""Stage 2: per-experiment aggregates of the site-level features on the P2 population.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/site_aggregates.py
-
-The work is :func:`src.heterogeneity.aggregates.site_aggregates`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

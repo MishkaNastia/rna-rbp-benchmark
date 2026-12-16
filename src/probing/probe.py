@@ -1,21 +1,3 @@
-"""Step 4: one linear probe per RBP and feature set (``conf/probing/probe.yaml``).
-
-A probe is an L2 logistic regression (scikit-learn, lbfgs) on z-scored features:
-
-1. The features of the RBP's train, val and test windows are read (embeddings, see
-   :func:`feature_matrix`) or computed (one-hot, 4-mer frequencies). They are z-scored with
-   the mean and SD of the train rows only. This equals ``Pipeline(StandardScaler(),
-   LogisticRegression())`` fitted on train, with the scaler fitted once rather than per C.
-2. For each C of the grid it is fitted on train and scored on val AUROC. The best C wins; on
-   a tie, the smaller. A best C at an edge of the grid is extended one decade at a time, on
-   val only, up to the limits (:func:`select_c`).
-3. Every fit records its iterations and convergence warnings. If the selected fit did not
-   converge, it is refitted once with ``refit_max_iter``. If it still does not converge, the
-   probe is reported as not converged and test is not scored.
-4. Test is read only now: the selected, converged model scores the test windows once. There
-   is no refit on train + val.
-"""
-
 from __future__ import annotations
 
 import json

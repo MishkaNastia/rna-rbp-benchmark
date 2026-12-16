@@ -1,16 +1,3 @@
-"""HydraRNA encoder of step 2, for the ``coral-hydra-rna`` environment (Python 3.9).
-
-Loading, tokenization and encoding are those of ``scripts/hydrarna/verify_hydra_rna.py``
-(``load_encoder``, ``tokenize``, ``encode``): ``<s>`` + one token per nucleotide (DNA letters)
-+ ``</s>``, float16 on GPU, which HydraRNA's flash-attention needs. All windows have one
-length, so a batch has no padding, which HydraRNA's convolution and scan would run over.
-
-A few windows overflow in float16 (NaN or Inf states). As in
-``scripts/encode_hydra_rna_context.py``, such a window is encoded again, alone, by a bfloat16
-copy of the model; its row is listed in ``summary()``. A window not finite in bfloat16 either
-stops the run.
-"""
-
 from __future__ import annotations
 
 import copy

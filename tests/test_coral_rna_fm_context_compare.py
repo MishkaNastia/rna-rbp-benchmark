@@ -1,8 +1,3 @@
-"""Comparison of the RNA-FM context experiment (``src/coral_pipeline/rna_fm_context_compare.py``).
-
-Runs without PyTorch, on synthetic scores and files.
-"""
-
 from __future__ import annotations
 
 import json

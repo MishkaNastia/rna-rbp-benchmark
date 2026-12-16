@@ -1,17 +1,3 @@
-"""P3 of the failure-mode analysis: similarity of the evaluation RBPs and RNAs to CORAL's training sets.
-
-Run from the repository root, in the pixi environment with BLAST+ loaded
-(``conf/failure_analysis.yaml``, block ``similarity``)::
-
-    python scripts/failure_similarity.py similarity.step=prepare
-    python scripts/failure_similarity.py similarity.step=search similarity.chunk_index=0
-    python scripts/failure_similarity.py similarity.step=sites similarity.rbp_index=0
-    python scripts/failure_similarity.py similarity.step=combine
-
-The work is :func:`src.failure_analysis.similarity.similarity`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

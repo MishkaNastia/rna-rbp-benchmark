@@ -1,11 +1,3 @@
-"""Per-experiment (RBP x cell line) aggregates of the site-level features.
-
-Computed on exactly the P2 population (the sites scored by all eight runs), separately for
-positives and negatives, so that a positive-minus-negative gap measures how much of the label
-contrast is a property of the sequence rather than of the binding. These become the RNA,
-sequence and experimental covariates of the RBP-level analysis.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

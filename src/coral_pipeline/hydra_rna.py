@@ -1,30 +1,3 @@
-"""CORAL variant with a frozen, full-length HydraRNA RNA encoder.
-
-the collaborator's variant (``rna_fm.py``) cuts an RNA into 1,001-nt windows because RNA-FM reads at
-most 1,024 nucleotides, scores every window and pools the window scores of a pair. HydraRNA
-(`GuipengLi/HydraRNA <https://github.com/GuipengLi/HydraRNA>`_, architecture ``HydraAttRNA12``:
-12 layers, 1,024-d, ``max_positions`` 10,242) reads up to 10,240 nucleotides in one pass, and
-the longest RNA of CORAL's folds is 5,999 nt, so here there are no windows and no pooling:
-one RNA, one forward pass, one prediction per RNA-protein pair.
-
-HydraRNA cannot be imported next to the rest of this package: its vendored fairseq pins
-``hydra-core<1.1`` and ``omegaconf<2.1``, while our configs need Hydra 1.3, and its Hydra and
-flash-attention kernels are CUDA-only and half-precision only. Since the encoder is frozen,
-its output never changes during training, so it is run **once** per RNA in its own environment
-and saved, exactly as the collaborator did for CORAL's fine-tuned protein tower. This module holds that
-cache (:class:`RNAStateWriter`, :class:`RNAStateStore`) and the model side, which then needs
-neither HydraRNA nor a GPU:
-
-- :class:`CachedRNAEncoder`: the trainable 1,024 -> 768 projection, the only RNA-side weights.
-- :func:`build_hydra_rna_coral`: :class:`~src.coral_pipeline.rna_fm.RNAFMCoral` (CORAL's
-  ``CrossModalityEncoder``, ``BertPooler`` and a 768 -> 2 classifier) with that encoder; the
-  class is reused unchanged, as are the per-pair checks of ``rna_fm``.
-- :class:`PairCollator`: one row per pair, the whole RNA, no tiling.
-
-``build_hydra_rna_coral`` imports ``coral``: call
-``src.coral_pipeline.loading.add_coral_repo`` first.
-"""
-
 from __future__ import annotations
 
 import json

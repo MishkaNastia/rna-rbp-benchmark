@@ -1,9 +1,3 @@
-"""CORAL tokenization: the original functions on a small example, and our RNA offsets.
-
-All tests need the CORAL environment and the tokenizer files (no model weights): run them with
-``pytest -m coral``.
-"""
-
 import pytest
 
 from src.config import load_config

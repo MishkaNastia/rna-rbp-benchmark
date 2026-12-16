@@ -1,24 +1,3 @@
-"""Data module: load the processed CLIP files and reshape them for models.
-
-- ``discover``: list the split files under ``clip_dir`` with metadata from their paths.
-- ``clip``: find and read the split files (gene-level tables).
-- ``sites``: check and clean the row tables, then one row per site.
-- ``gtf``: read a GTF file (rbpkit's ``gtfs/`` tracks) into a table.
-- ``windows``: sequence windows around each site on the row tables, then one row per site.
-- ``labels``: 0/1 model labels.
-- ``metadata``: cell line, replicate and split from the source path.
-- ``identifiers``: stable ``site_id``/``seq_id`` and duplicate reports.
-- ``schema``: columns and dtypes of the final site table.
-- ``pipeline``: steps 1-7 on whole files, one file at a time, and incremental Parquet writing.
-- ``prepare``: build, validate and save one sequence set (``prepare_sequences(cfg)``); run it
-  with ``python scripts/prepare_sequences.py``.
-- ``sequence_set``: layout of a prepared sequence set (``<RBP>/<split>.parquet`` per RBP and
-  a report folder) and its loader.
-- ``validation``: source files, a complete sequence set, consistency across lengths.
-- ``checks``: validation of each step on real data.
-- ``profiling``: time and memory of a step.
-"""
-
 from src.data.checks import (
     check_clean_rows,
     check_experiment_metadata,

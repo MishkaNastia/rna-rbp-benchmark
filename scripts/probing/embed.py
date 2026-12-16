@@ -1,19 +1,4 @@
-"""Step 2 of the linear probing experiment: frozen embeddings of the site table, one model.
-
-Run from the repository root, in the model's environment (``conf/probing/embed.yaml``)::
-
-    python scripts/probing/embed.py --model dnabert2       # coral
-    python scripts/probing/embed.py --model rna_fm         # coral-rna-fm
-    python scripts/probing/embed.py --model rinalmo_mega   # coral-rna-fm
-    python scripts/probing/embed.py --model hydra_rna      # coral-hydra-rna
-    python scripts/probing/embed.py --model rna_fm --limit 2000   # check run
-    python scripts/probing/embed.py --model rna_fm --resume       # after a time-out
-    python scripts/probing/embed.py --model rna_fm --group 0      # extension group 0
-
-Writes ``<embedding_dir>/<model>/`` (``<embedding_dir>/debug-<limit>/<model>/`` with
-``--limit``): ``target.npy``, ``mean.npy``, ``progress.json`` and, when every row is done,
-``manifest.json`` (see :mod:`src.probing.embed`).
-"""
+"""Step 2 of the linear probing experiment: frozen embeddings of the site table, one model."""
 
 import argparse
 import json

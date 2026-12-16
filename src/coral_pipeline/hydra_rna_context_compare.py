@@ -1,33 +1,3 @@
-"""Comparison of the HydraRNA context experiments (:mod:`src.coral_pipeline.hydra_rna_context_score`).
-
-For each cell line and RBP, the margins of every condition of ``context.experiment`` and the
-scores of earlier runs on the same test sites (``compare.references``: RNA-FM CORAL with and
-without window context, the original DNABERT-2 CORAL) are joined by ``site_id``; every metric
-of the RBP is computed on the sites all of them scored, so the conditions are compared on
-identical sites. The statistics are those of the RNA-FM context run
-(:func:`src.coral_pipeline.rna_fm_context_compare.compare_sites` and ``summarize``: AUROC,
-AUPRC, paired differences with intervals from resampling each file's genes, correlations,
-margin changes for positives and negatives apart, means and counts across RBPs), plus:
-
-- ``within_group_auroc``: AUROC over the positive-negative pairs of the same (file, gene,
-  region, centre base) group, pooled over groups. rbpkit drew one negative per positive in such
-  a group, so it compares each positive with its matched negatives, but it is **not** matched-pair
-  concordance: the files do not record which negative was drawn for which positive, and a group
-  of several positives compares every positive with every negative of the group;
-- subsets: ``all``; ``centred``, the sites on which every window condition is centred (none is
-  shifted at a gene end, where negatives are over-represented); ``isolated``, the negatives and
-  the positives without another positive of the file within ``compare.isolation_nt`` nt;
-- strata (``strata.csv``, ``strata_summary.csv``): region and gene-length bin, per file where
-  the stratum holds at least ``compare.min_stratum_positives`` positives and negatives, without
-  resampling; summarized across RBPs with t intervals;
-- ``few_positives``: files under ``context.min_positives`` eligible positives are flagged in
-  every table, and ``summary_by_positives.csv`` repeats the summary without them.
-
-Checked per file, and stopped on a mismatch: every condition scored the same sites with the
-same slice, which is the prepared ``context.slice_length`` window; references have the same
-labels. Runs without PyTorch.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -163,7 +133,7 @@ def read_unit(
 
 
 def subsets(sites: pd.DataFrame, isolation_nt: int) -> dict[str, pd.DataFrame]:
-    """``all``, ``centred`` and ``isolated`` sites (module docstring)."""
+    """``all``, ``centred`` and ``isolated`` sites."""
     far = sites["nearest_positive"].isna() | (sites["nearest_positive"] >= isolation_nt)
     return {
         "all": sites,

@@ -1,27 +1,3 @@
-"""Step 1: draw the RBPs and check their splits (``conf/probing/selection.yaml``).
-
-Candidates are the RBPs with a dataset folder of the configured cell line,
-``<clip_dir>/<protocol>_<cell_line>/<RBP>/``. An RBP is eligible when, for every split, both
-its rbpkit split file (``rep<N>_<split>.parquet``, one row per gene with lists of sites) and its
-201-nt windows (rows of the cell line and replicate) exist and hold at least ``min_positives``
-positives and ``min_negatives`` negatives. The eligible names are sorted and 15 are drawn with
-``numpy.random.default_rng(42)`` without replacement (:func:`src.probing.sites.draw_rbps`).
-
-For every candidate the module counts genes, positives and negatives per split in both sources
-and compares the rbpkit counts with the split's ``rep<N>_report.json``. Per pair of splits it
-counts:
-
-- gene ids shared by the two splits, with and without the version suffix, in both sources
-  (all genes of the rbpkit split, with or without sites; must be 0);
-- pairs of genes with sites whose intervals overlap on the same or on the opposite strand;
-- windows of the later split centred on the same position as a window of the earlier split,
-  or close enough that the two windows share sequence (fewer than ``length`` nt apart);
-- rbpkit's homology count: genes of val and test with a homologue in train.
-
-Only the gene-id count is a pass/fail check. The others measure how far the gene-level split
-lets sequence cross between splits.
-"""
-
 from __future__ import annotations
 
 import json

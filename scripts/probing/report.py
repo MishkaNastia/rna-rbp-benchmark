@@ -1,14 +1,4 @@
-"""Step 5 of the linear probing experiment: evaluate the probes and write the summary.
-
-Run from the repository root in the project (pixi) environment, after step 4::
-
-    python scripts/probing/report.py           # the first 15 RBPs -> <summary_dir>
-    python scripts/probing/report.py --all63   # all 63 (extension.yaml summary_dir)
-
-Reads ``<results_dir>``; writes tables, figures and ``report.md`` to ``<summary_dir>``
-(``conf/probing/probe.yaml``). Finished probes are summarised even if some are missing; the
-missing ones are listed in ``report.md`` and ``summary.json``.
-"""
+"""Step 5 of the linear probing experiment: evaluate the probes and write the summary."""
 
 import argparse
 import sys

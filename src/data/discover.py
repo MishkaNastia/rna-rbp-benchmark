@@ -1,13 +1,3 @@
-"""Find the rbpkit split files under ``paths.clip_dir`` and read their metadata from the paths.
-
-Expected layout::
-
-    <clip_dir>/<protocol>_<cell_line>/<RBP>/rep<N>_<split>.parquet
-
-Each RBP folder also holds ``rep<N>_report.json`` and ``gtfs/``. These are known and not
-reported. Only paths are inspected: no file is opened.
-"""
-
 from __future__ import annotations
 
 import re

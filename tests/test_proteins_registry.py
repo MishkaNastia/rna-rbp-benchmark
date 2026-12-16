@@ -1,9 +1,3 @@
-"""Task ``proteins``: against the committed registry, and against the collaborator's original scripts.
-
-The originals are not part of this repository (a colleague's code, not ours to publish), so the
-tests that compare with them are skipped where they are absent.
-"""
-
 from __future__ import annotations
 
 import filecmp

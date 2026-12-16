@@ -1,15 +1,3 @@
-"""Score the prepared windows of one RBP with CORAL (``conf/coral.yaml``).
-
-Run from the repository root, in the CORAL environment::
-
-    python scripts/predict_coral.py predict.rbp=QKI
-    python scripts/predict_coral.py predict.rbp=QKI data.length=401 predict.max_rna_tokens=null
-    python scripts/predict_coral.py predict.rbp=QKI model.device=cpu
-
-The work is :func:`src.coral_pipeline.predict.predict_windows`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import os
 
 import hydra

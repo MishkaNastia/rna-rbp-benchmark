@@ -1,29 +1,3 @@
-"""Check that every column of every row of a sequence set holds a sensible value.
-
-The rules are written out here, without the pipeline code. Each RBP file is read once, one
-at a time; only one 64-bit hash per ``site_id`` and one entry per gene are kept across files.
-
-Per row, with L = length and W = (L - 1) // 2, for the source file the row names
-(``cell_line``, ``RBP``, ``replicate``, ``split``) and that file's rbpkit report:
-
-- ``gene_id`` matches ``gene_id_pattern`` in full; ``pos_col`` >= 0;
-- ``chrom_col`` is a sequence of the report's genome; 0 <= ``start_col`` < its length;
-  ``end_col`` = ``start_col`` + 1 (one-nucleotide sites); ``strand_col`` is ``+`` or ``-``;
-- ``region_col`` is one of the report's ``active_regions``;
-- ``RBP`` is the folder of its file; ``is_crosslinked`` is true or false; ``label`` is 1
-  where it is true and 0 where false;
-- ``seq`` has L letters A, C, G, T or N; 0 <= ``clip_index`` < L; ``window`` = W;
-  ``length`` = L;
-- ``cell_line``, ``replicate`` and ``split`` are those of the set's ``config.yaml``;
-- ``site_id`` is 64 lowercase hex characters, unique in the set; ``seq_id`` = ``site_id`` +
-  ``"_L<L>"``.
-
-Per gene across the set: one chromosome, one strand and one gene start, where the gene start
-is ``start_col - pos_col`` on ``+`` and ``start_col + pos_col`` on ``-`` (``pos_col`` counts
-from the gene's 5' end). rbpkit builds every coordinate this way (all 23.4 million sites of
-the 2026-11 rbpkit files follow it).
-"""
-
 from __future__ import annotations
 
 import logging

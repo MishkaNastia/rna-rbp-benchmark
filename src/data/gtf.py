@@ -1,12 +1,3 @@
-"""Read a GTF file into a table (the ``gtfs/`` folder rbpkit writes next to its split files).
-
-rbpkit writes one GTF line per sampled site, with the site's gene, RBP, replicate, region and
-label in the attribute field: ``gene_id "ENSG...";  rbp "AUH"; replicate "1"; region "intron";
-type "site"; is_crosslink "true"; color "255,0,0";``. :func:`read_gtf` returns the nine GTF
-fields with the attributes expanded into one column each, so the GTF tracks can be compared
-with the Parquet split files (``notebooks/01_dataset.ipynb``).
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

@@ -1,38 +1,3 @@
-"""Rebuild a prepared sequence set from its source files, without the pipeline code.
-
-:func:`check_rebuild` recomputes every row of a set that ``scripts/prepare_sequences.py`` wrote
-from the rbpkit split files with plain Python, and compares all 19 columns, ``excluded.parquet``,
-``summary.csv`` and ``sources.csv`` with the rebuild. Length, split, protocol and file selection
-come from the set's own ``config.yaml``. The rules are the pipeline's, written again here
-(nothing is imported from :mod:`src.data`), so a mistake in the pipeline is not repeated here.
-
-Rules (L = ``data.length``, W = (L - 1) // 2):
-
-1. Every site of a source file (one entry of a gene row's ``pos_col`` list) gives one row.
-2. Window: ``start = min(max(pos - W, 0), len(seq_col) - L)``, ``seq = seq_col[start:start + L]``,
-   ``clip_index = pos - start``: centred on the site, pushed inwards at a gene end.
-3. A gene shorter than L has no window: its sites go to ``excluded.parquet`` instead, with
-   ``window`` W and ``length`` L and no ``seq`` or ``clip_index``.
-4. ``label`` = 1 if ``is_crosslinked`` else 0 (``is_crosslinked`` must be a boolean);
-   ``window`` = W; ``length`` = L.
-5. ``cell_line``, ``replicate`` and ``split`` come from the path
-   ``<protocol>_<cell_line>/<RBP>/rep<N>_<split>.parquet``; RBP and the other site fields are
-   copied from the source lists.
-6. ``site_id`` = SHA-256 of the JSON list ``["site_id/v1", gene_id, pos_col, chrom_col,
-   start_col, end_col, strand_col, RBP, cell_line, replicate, split]`` (the definition in
-   ``src/data/identifiers.py``, written again); ``seq_id`` = ``site_id + "_L<L>"``.
-7. Files: the ``rep<N>_<split>.parquet`` files of the configured protocol, cell lines and
-   replicates, narrowed by ``preprocessing.files``, then the first ``preprocessing.max_files``.
-8. The rows of all source files of an RBP go to ``<rbp_sequences_dir>/<RBP>/<split>.parquet``:
-   19 columns with the pipeline's types (string, int64, bool). No other RBP folder has a
-   ``<split>.parquet`` (folders starting with ``.`` or ``_`` do not count).
-9. ``summary.csv`` has one row per source file: the metadata of its path, the counts of rules
-   1-4, the duplicate counts of its rows (rows sharing a site_id; rows of one genomic site in
-   2+ genes, and such sites with both labels; rows whose window occurs under 2+ site_ids, and
-   such windows with both labels), and all step checks passed. ``sources.csv`` lists every
-   processed file once, with the size and SHA-256 it has now.
-"""
-
 from __future__ import annotations
 
 import hashlib

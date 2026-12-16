@@ -1,22 +1,3 @@
-"""Step 1: the site table that every model and baseline reads, in the same order.
-
-The RBPs are drawn at random from the HepG2 RBPs that have replicate-1 windows in all three
-splits. Their 201-nt windows are read from the existing sequence sets (test: ours; train and
-val: the same pipeline at commit a4f5082), each checked against its run report by
-:func:`src.data.sequence_set.load_sequence_set`. Only rows of the configured cell line and
-replicate are kept: the train/val files also hold K562 rows, whose split is drawn separately.
-
-Checks that stop the run: the three runs' settings agree, the source files are unchanged since
-the windows were cut (SHA-256 against ``sources.csv``), every row is a 201-nt window with a 0/1
-label, site ids are unique, and an RBP's train, val and test genes are disjoint.
-
-The only removal, the same for every model: windows with a letter outside
-``filters.alphabet``. Its effect on class balance and on the matching of negatives (cells of
-gene x region x target nucleotide) is measured before and after; a split beyond ``balance`` is
-flagged. Windows whose exact sequence also occurs in an earlier split (overlapping genes in
-different splits) are kept, as the splits were built, and counted in the report.
-"""
-
 from __future__ import annotations
 
 import hashlib

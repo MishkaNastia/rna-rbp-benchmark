@@ -1,11 +1,3 @@
-"""The extension to the other 48 HepG2 RBPs (``conf/probing/extension.yaml``).
-
-Same protocol as the first 15; this module only supplies the RBPs and the folders. Each group of
-RBPs gets its own site table, built by :func:`src.probing.sites.build_site_table` with the
-group's RBPs in place of the random draw (:func:`build_group_table`), and its own embedding
-folder. Python 3.9-safe, as the HydraRNA environment imports it.
-"""
-
 from __future__ import annotations
 
 import copy

@@ -1,10 +1,3 @@
-"""Validation of each sequence-preparation step, for notebooks and scripts.
-
-Each ``check_*`` function recomputes what a step should produce (with plain loops where
-possible, not with the step's own code) and returns ``{check name: passed}``.
-:func:`require_checks` raises if any check failed.
-"""
-
 from __future__ import annotations
 
 import hashlib

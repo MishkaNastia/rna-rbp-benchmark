@@ -1,33 +1,3 @@
-"""Combine step of the feature analysis (:mod:`src.failure_analysis.features`).
-
-Writes, under ``<paths.failure_analysis_dir>/features/``:
-
-- ``strata.csv`` (every experiment, run, feature and stratum) and ``strata_summary.csv``
-  (P2's summary over RBPs: each RBP once, t interval over RBPs, contrast with the reference
-  stratum within experiments, Wilcoxon over RBPs, BH within the metric);
-- ``pooled_strata.csv``: for strata too sparse for per-experiment metrics, metrics pooled over
-  experiments without minimum: the experiment-stratified AUROC (positive-negative pairs within
-  one experiment and stratum only, so per-experiment score offsets cancel), the site-weighted
-  within-experiment differences of TPR, TNR and the fraction predicted positive from the
-  reference stratum, and the pair-weighted within-experiment difference of AUROC from it
-  (experiments where both are defined); 95 % intervals and two-sided p values from a bootstrap
-  over RBPs (an RBP's cell lines together; p is never below 2 / (replicates + 1)), BH within
-  the metric. A pooled metric needs ``features.pooled_min_sites`` sites of each class it uses
-  where it is defined (the AUROC: experiments holding both classes; a contrast: experiments
-  where the reference is defined too), from at least ``features.pooled_min_rbps`` RBPs (with
-  fewer, the RBP bootstrap is degenerate);
-
-The reference stratum is the run's largest stratum of the feature (label-free; per run, since
-a window-level feature is binned at each run's own window length).
-- ``feature_outcomes.csv`` (P2's composition of TP, FN, TN, FP by stratum);
-- ``continuous.csv`` (every experiment) and ``continuous_summary.csv`` (mean over RBPs);
-- ``subsets.csv`` (every experiment) and ``subsets_summary.csv``: the AUROC of all sites and
-  of the sites kept by each exclusion subset (``features.subsets``: negatives dropped by a
-  rule), the removed negatives, the experiment-stratified pooled AUROC of both with an RBP
-  bootstrap of the difference, and the mean over RBPs of the per-RBP difference (t interval);
-- ``figures/`` and ``report.md``.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -119,7 +89,7 @@ def bootstrap_p(replicates: np.ndarray) -> float:
 
 
 def pooled_strata(strata: pd.DataFrame, cfg: DictConfig) -> pd.DataFrame:
-    """Pooled stratum metrics with RBP-bootstrap intervals (module docstring)."""
+    """Pooled stratum metrics with RBP-bootstrap intervals."""
     f = cfg.features
     confidence = float(cfg.baseline.confidence)
     min_rbps = int(f.get("pooled_min_rbps", 5))
@@ -724,7 +694,7 @@ def write_report(out: Path, results: dict[str, pd.DataFrame], cfg: DictConfig) -
 
 
 def combine_features(cfg: DictConfig) -> Path:
-    """Write the combined tables, figures and report (module docstring)."""
+    """Write the combined tables, figures and report."""
     start = time.time()
     out = features_dir(cfg)
     loaded = load_rbp_results(cfg)

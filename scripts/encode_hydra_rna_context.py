@@ -1,37 +1,4 @@
-"""Encode the inputs of a HydraRNA context experiment and keep only the 201-nt slices.
-
-Runs in the ``coral-hydra-rna`` environment, which cannot import this repository's Hydra
-configs and has no pyarrow, so every path is an argument; ``scripts/slurm/hydra_rna_context.sbatch``
-fills them in from ``conf/coral_hydra_rna_context.yaml``. The inputs come from
-``scripts/prepare_coral_hydra_rna_context.py`` (``genes.csv`` and a slice table).
-
-For every condition of the slice table, each distinct input (``gene_id``, ``input_start``,
-``input_length``) is encoded once by the frozen HydraRNA (eval mode, no gradients, float16).
-Its ``<s>``/``</s>`` states are dropped, and the states of every slice cut from it are written
-to ``<out>/<condition>/`` (:class:`~src.coral_pipeline.hydra_rna.RNAStateWriter`, without
-special tokens: ``slice_length`` states per slice) under the slice's ``state_id``
-(``gene:input_start+input_length:slice_start``). Keys name the source sequence and the
-coordinates, so equal 201-nt sequences from different surroundings stay apart, and the stored
-SHA-256 is that of the slice's own nucleotides, which the reader checks.
-
-Equally long inputs are encoded together, up to ``--batch-tokens`` tokens, without padding
-(HydraRNA's convolution and scan would run over padding, see ``verify_hydra_rna.py``). The
-first ``--check-batches`` batches of each condition are encoded again one input at a time and
-the largest difference is recorded in the manifest. With ``--resume``, a condition whose store
-is finished (its manifest holds the encoding summary) is kept.
-
-A few inputs overflow inside HydraRNA's Hydra mixer in float16 (NaN or Inf states, the same
-alone as in a batch; 2 of the 13,079 isolated 201-nt windows of the full-length experiment).
-Such an input is encoded again, alone, by a bfloat16 copy of the model (larger range); its
-states are stored in float16 like every other, and its key (``gene:input_start+input_length``)
-is listed under ``bfloat16_fallback`` in the manifest. An input that is not finite in bfloat16
-either stops the run.
-
-Usage::
-
-    python scripts/encode_hydra_rna_context.py --checkpoint ... --dict-dir ... \\
-        --genes <inputs>/genes.csv --slices <inputs>/slices.csv --out <states>
-"""
+"""Encode the inputs of a HydraRNA context experiment and keep only the 201-nt slices."""
 
 from __future__ import annotations
 
@@ -150,7 +117,7 @@ def encode_condition(model, task, condition, rows, genes, args, description) -> 
                     f"{condition}: states {tuple(states.shape)} for {len(sequences)} x {length} nt"
                 )
             broken = (~torch.isfinite(states).flatten(1).all(1)).nonzero().flatten().tolist()
-            for row in broken:  # float16 overflow inside HydraRNA (module docstring)
+            for row in broken:  # float16 overflow inside HydraRNA
                 wide = wide or copy.deepcopy(model).to(torch.bfloat16)
                 again = encode(wide, task, [sequences[row]], args.device)[0]
                 if not torch.isfinite(again).all():

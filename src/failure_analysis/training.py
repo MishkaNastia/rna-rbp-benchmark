@@ -1,26 +1,3 @@
-"""CORAL's supervised training sets, one per checkpoint (stages 5 and 7.1 of the failure analysis).
-
-Each arm's checkpoint was trained on the pairs of one fold: ``unify.arms.<arm>.training`` names
-the split, the fold and the files under ``paths.models.coral.datasets/<split>/fold_<fold>/``.
-Arms that share a training set share its search results. :func:`write_training` reads every
-set once and writes, under ``<paths.failure_analysis_dir>/similarity/training/``:
-
-- ``pairs.parquet``: one row per training pair and set (``training``, ``file``, ``rna_id``,
-  ``protein_id``, ``label``, ``rna_key``, ``protein_key``).
-- ``rnas.parquet`` and ``proteins.parquet``: one row per distinct sequence of any set (``key``,
-  ``sequence``, ``length``, the identifiers it carries and, for RNAs, the ``source`` read from
-  the identifier).
-- ``rna_counts.parquet`` and ``protein_counts.parquet``: per set and sequence, its pairs,
-  positives, negatives and distinct partners.
-- ``rnas.fa`` and ``proteins.fa``: the union of the sets, named by key: one database serves
-  every set, and hits are kept per set by membership.
-- ``manifest.json``: the sets, their arms, the SHA-256 of every CSV and the counts.
-
-A sequence's key is the first 16 hex digits of the SHA-1 of its cleaned sequence (RNA:
-upper case, U as T, other letters as N; protein: upper case, no ``*`` or white space), so
-identical sequences under different identifiers are one sequence.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -285,7 +262,7 @@ def training_tables(cfg: DictConfig) -> dict[str, Path]:
 
 
 def write_training(cfg: DictConfig, overwrite: bool = False) -> dict[str, Path]:
-    """Read every training set and write the tables and FASTA files (module docstring).
+    """Read every training set and write the tables and FASTA files.
 
     Skipped if the manifest lists the same sets, CSV checksums and :data:`RNA_SOURCES`, unless
     ``overwrite``.

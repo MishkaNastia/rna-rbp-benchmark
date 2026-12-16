@@ -1,14 +1,3 @@
-"""Tokenization for CORAL inference.
-
-Token ids, masks and padding come from the original CORAL code, used as it is:
-
-- ``coral.inference.tokenize_for_inference`` (inference.py:363-393): sequences to token ids.
-- ``coral.data.CoralDataCollator`` (data.py:235-353): padding of a batch.
-
-The only addition is ``rna_offset_mapping``: CORAL never asks the RNA tokenizer which
-nucleotides a token covers.
-"""
-
 from __future__ import annotations
 
 from typing import Any

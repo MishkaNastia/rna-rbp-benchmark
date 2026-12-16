@@ -1,13 +1,3 @@
-"""Stage 8: tertile contrasts of every variable, and the embedding-distance associations.
-
-Run from the repository root, in the pixi environment (``conf/heterogeneity.yaml``)::
-
-    python scripts/heterogeneity/contrasts.py
-
-The work is :func:`src.heterogeneity.contrasts.contrasts`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

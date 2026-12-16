@@ -1,16 +1,3 @@
-"""RNA-FM CORAL variant against the collaborator's original modules.
-
-The originals are not part of this repository (a colleague's code, not ours to publish). Where
-they are not on the machine, this whole module is skipped; the port they verify is described in
-``docs/CORAL.md``.
-
-Most tests run the original and ours on the same inputs and compare the results. The first
-tests need only PyTorch (skipped where it is not installed). The tests of the model's head
-(ours, not in the original) use a small random model and need the CORAL clone (skipped
-without it). Those marked ``coral_rna_fm`` need the ``coral-rna-fm`` environment, RNA-FM, the
-fold's protein states and the collaborator's epoch-4 checkpoint: ``pytest -m coral_rna_fm``.
-"""
-
 from __future__ import annotations
 
 import importlib

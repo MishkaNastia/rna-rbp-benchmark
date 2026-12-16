@@ -1,15 +1,3 @@
-"""P2 of the failure-mode analysis: baseline metrics, within-cell concordance, class-specific errors.
-
-Run from the repository root, in the pixi environment (``conf/failure_analysis.yaml``)::
-
-    python scripts/failure_baseline.py                                        # all, then combine
-    python scripts/failure_baseline.py baseline.step=rbps baseline.rbp_index=0   # one RBP
-    python scripts/failure_baseline.py baseline.step=combine
-
-The work is :func:`src.failure_analysis.baseline.baseline`; this script only adds Hydra
-(overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

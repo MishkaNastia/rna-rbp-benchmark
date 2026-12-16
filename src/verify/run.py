@@ -1,14 +1,3 @@
-"""Task ``verify``: check a prepared sequence set without the pipeline code (``conf/verify.yaml``).
-
-The entry point is ``scripts/verify_sequences.py``, a Hydra wrapper around
-:func:`verify_sequences`. Name the set with the overrides of the prepare run that wrote it::
-
-    python scripts/verify_sequences.py paths.sequences_dir=<...> data.length=201 data.split=test
-
-Tests and notebooks call :func:`verify_sequences` with a config from
-:func:`src.config.load_config`.
-"""
-
 from __future__ import annotations
 
 import logging

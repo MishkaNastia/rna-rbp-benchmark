@@ -1,14 +1,3 @@
-"""Write HydraRNA's inputs and the slices to cut for one HydraRNA context experiment.
-
-Run from the repository root, in the pixi environment (``conf/coral_hydra_rna_context.yaml``)::
-
-    python scripts/prepare_coral_hydra_rna_context.py
-    python scripts/prepare_coral_hydra_rna_context.py "preprocessing.files=[{rbp: QKI}]"
-
-The work is :func:`src.coral_pipeline.hydra_rna_context.prepare_context_inputs`; this script only
-adds Hydra (overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

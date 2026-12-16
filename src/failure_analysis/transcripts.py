@@ -1,15 +1,3 @@
-"""Transcript models of GENCODE, to check whether sites compared with each other share a transcript.
-
-Stage 3 compares a positive only with negatives of its rbpkit cell (same gene, region and centre
-base). The cells say nothing about transcripts: two intronic sites of one gene may lie in
-introns of different isoforms. :func:`transcript_checks` measures, for the two-site cells and
-for every cell, whether its sites lie within one common transcript (its genomic span: the
-pre-mRNA) and in the same exon or intron of one common transcript.
-
-Coordinates: GENCODE is 1-based and inclusive; a site's 1-based position is ``end_col`` of the
-stage-1 sites (0-based half-open, 1 nt wide).
-"""
-
 from __future__ import annotations
 
 import gzip

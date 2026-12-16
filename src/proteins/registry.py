@@ -1,22 +1,3 @@
-"""Task ``proteins``: the protein sequence of every RBP label (``conf/proteins.yaml``).
-
-This is a collaborator's protein-embedding scripts as a task of this repository, with the
-same logic and byte-identical output files (``tests/test_proteins_registry.py`` runs both):
-
-- ``resolve`` (his ``prepare_rbp_proteins.py``): read the rbpkit manifests, look up one human
-  UniProtKB protein per RBP label, write ``rbp_manifest_availability.csv``,
-  ``rbp_proteins_metadata.csv``, ``rbp_proteins.fasta`` and ``rbp_proteins_unresolved.csv``.
-  Needs the network.
-- ``filter`` (his ``filter_esm2_inputs.py``): keep the proteins of at most
-  ``proteins.max_residues`` residues in ``rbp_proteins_esm2_input.fasta`` and
-  ``rbp_proteins_esm2_input_metadata.csv``; record the others in the unresolved table.
-- ``validate`` (his ``self_check_registry.py``): check row counts and the relations between
-  the four tables.
-
-Ours: the values come from ``cfg.proteins`` (aliases, UniProt URL, length limit, expected
-counts); the file names are fixed inside ``proteins.output_dir``; messages go to the log.
-"""
-
 from __future__ import annotations
 
 import csv

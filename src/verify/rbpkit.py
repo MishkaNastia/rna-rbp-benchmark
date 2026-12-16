@@ -1,11 +1,3 @@
-"""What rbpkit recorded about each source file: its reference genome and its regions.
-
-rbpkit writes ``rep<N>_report.json`` next to ``rep<N>_<split>.parquet``. Its
-``run.reference.fasta`` is the genome the coordinates refer to, and ``active_regions`` the
-region names ``region_col`` can take. Checking each file against its own report needs no
-genome path in the config, and stays right if rbpkit is rerun with another reference.
-"""
-
 from __future__ import annotations
 
 import json

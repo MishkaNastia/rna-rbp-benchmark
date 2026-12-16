@@ -1,16 +1,3 @@
-"""Validation of source files, of a complete sequence set, and across sequence lengths.
-
-- :func:`check_source_files`: every source file exists and is an rbpkit split file
-  (Parquet footers only, fast), run before processing starts.
-- :func:`check_sequence_set`: a written set (RBP files and report) covers every expected
-  file and is internally consistent (schema, lengths, labels, identifiers, metadata,
-  summary and exclusion counts, no stray RBP file, unchanged source files).
-- :func:`check_across_lengths`: sets of the same files at different lengths agree
-  (site_id, seq_id, labels, metadata, nested windows, retention).
-
-Each returns ``{check name: passed}``; see :func:`src.data.checks.require_checks`.
-"""
-
 from __future__ import annotations
 
 import itertools

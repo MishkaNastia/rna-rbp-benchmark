@@ -1,13 +1,4 @@
-"""Extension: the site table of one group of the other 48 HepG2 RBPs (``extension.yaml``).
-
-Run from the repository root in the project (pixi) environment::
-
-    python scripts/probing/build_extension_sites.py --group 0
-
-Same rules and checks as the first 15's table (``scripts/probing/select_sites.py``), for the
-group's RBPs instead of a random draw. Writes ``<output_dir>/extension/sites/group_<k>/``;
-the first 15's table is not touched.
-"""
+"""Extension: the site table of one group of the other 48 HepG2 RBPs (``extension.yaml``)."""
 
 import argparse
 import json

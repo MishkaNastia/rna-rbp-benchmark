@@ -1,31 +1,3 @@
-"""Stable identifiers for site observations, and reports of duplicate observations.
-
-``site_id`` is the SHA-256 hex digest of a canonical text built from the observation's
-identity fields (:data:`SITE_ID_FIELDS`). It depends only on those values: not on the
-DataFrame index, the row order, the window size or the sequence, and not on Python's
-``hash()`` (which changes between processes). ``seq_id`` is ``f"{site_id}_L{length}"``:
-one ID per observation and window length.
-
-Exact definition::
-
-    text = json.dumps([SITE_ID_SCHEME, *values], separators=(",", ":"), ensure_ascii=True)
-    site_id = hashlib.sha256(text.encode("ascii")).hexdigest()
-
-with ``values`` the :data:`SITE_ID_FIELDS` in order, ``pos_col``, ``start_col``,
-``end_col`` and ``replicate`` as JSON integers and the others as JSON strings, e.g.
-``["site_id/v1","ENSG00000116731.23",55666,"chr1",13755853,13755854,"+","AUH","HepG2",1,"train"]``.
-:data:`SITE_ID_SCHEME` is part of the hashed text, so a future change of the definition
-changes every ID on purpose.
-
-Duplicates are reported, never removed:
-
-- :func:`find_duplicate_observations`: same identity fields, hence the same ``site_id``;
-- :func:`find_shared_genomic_sites`: the same nucleotide and experiment in several genes
-  (overlapping genes), hence different ``site_id``;
-- :func:`find_identical_windows`: the same window sequence at several observations of
-  the same experiment, possibly with opposite labels.
-"""
-
 from __future__ import annotations
 
 import hashlib

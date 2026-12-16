@@ -1,9 +1,3 @@
-"""The eight figures of the performance-heterogeneity analysis.
-
-Every panel is drawn from a saved table or from the RBP-level table; nothing is recomputed
-here except the running means that guide the eye.
-"""
-
 from __future__ import annotations
 
 from pathlib import Path

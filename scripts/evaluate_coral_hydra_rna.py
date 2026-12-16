@@ -1,14 +1,3 @@
-"""Score a fold's validation pairs with a HydraRNA CORAL checkpoint (``conf/coral_hydra_rna.yaml``).
-
-Run from the repository root, in the ``rna-rbp-benchmark`` environment::
-
-    python scripts/evaluate_coral_hydra_rna.py
-    python scripts/evaluate_coral_hydra_rna.py evaluate.checkpoint=/path/to/epoch-4.pt
-
-The work is :func:`src.coral_pipeline.train_hydra_rna.evaluate_hydra_rna`; this script only adds
-Hydra (overrides, run folder, log).
-"""
-
 import hydra
 from omegaconf import DictConfig
 

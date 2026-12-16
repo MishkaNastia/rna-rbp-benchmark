@@ -1,31 +1,3 @@
-"""Comparison of the RNA-FM context experiment (:mod:`src.coral_pipeline.rna_fm_context`).
-
-For each cell line and RBP, the margins of the three inputs (``context``, ``window``,
-``whole_window``) and the scores of earlier runs on the same test sites
-(``compare.references``) are joined by ``site_id``; every metric of the RBP is computed on the
-sites all of them scored. For all those sites and for the centred ones only (window not shifted
-at a gene end):
-
-- AUROC, AUPRC and within-gene AUROC (only positive-negative pairs of the same gene, pooled
-  over genes, so long genes weigh most: ``within_gene_top_share`` and
-  ``within_gene_effective_genes`` say how much);
-- paired differences of AUROC and within-gene AUROC for ``compare.pairs``, with percentile
-  intervals from resampling each file's genes with replacement (``compare.bootstrap``
-  times);
-- correlations of the scores, and changes of the margin, for positives and negatives apart;
-- across RBPs (``summary.csv`` by cell line, ``summary_by_fold.csv`` by whether the protein
-  is in the checkpoint's fold): means, how many RBPs' intervals exclude 0, a Wilcoxon
-  signed-rank test, a t interval for the mean that treats the RBPs as a sample, and an
-  interval over genes for these RBPs (``fixed_rbps_ci``). An RBP measured in both cell lines
-  counts once, with its values averaged.
-
-Checked per RBP, and stopped on a mismatch (``coverage.csv``): the scored sites are the
-prepared ``data.length`` test sites of the file's cell line and replicate, and each slice is
-the prepared ``context.slice_length`` window. All compared folders must have the same
-``RESULT_SETTINGS``, with ``length`` and ``slice_length`` those of the config, and hold one
-replicate per cell line and RBP (replicates share their test genes). Runs without PyTorch.
-"""
-
 from __future__ import annotations
 
 import json

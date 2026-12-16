@@ -1,24 +1,5 @@
 #!/usr/bin/env python3
-"""Encode every unique RNA of a CORAL fold with frozen HydraRNA and save the token states.
-
-Runs in the ``coral-hydra-rna`` environment, which cannot import this repository's Hydra
-configs, so every path is an argument; the sbatch wrapper fills them in from
-``conf/coral_hydra_rna.yaml``. It does import ``src.coral_pipeline.hydra_rna`` for the cache
-format (that module needs only torch and numpy), so writer and reader stay in one place.
-
-Each RNA goes through HydraRNA **whole, in one forward pass, alone in its batch**: no windows,
-no truncation and no padding. A sequence above the model's limit stops the run. The encoder is
-frozen and in eval mode and everything runs under ``torch.inference_mode``.
-
-Resumable: with ``--resume`` an existing complete cache is left alone, so a requeued job does
-not redo the work. A partial cache (no manifest) is rebuilt from scratch, because the state
-file is written sequentially.
-
-Usage::
-
-    python scripts/hydrarna/cache_hydra_rna_states.py --checkpoint ... --dict-dir ... \
-        --fold-dir ... --out ... [--max-length 10240] [--resume]
-"""
+"""Encode every unique RNA of a CORAL fold with frozen HydraRNA and save the token states."""
 
 from __future__ import annotations
 

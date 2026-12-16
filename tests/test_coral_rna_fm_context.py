@@ -1,10 +1,3 @@
-"""RNA-FM context experiment (``src/coral_pipeline/rna_fm_context.py``) on a small random model.
-
-Needs PyTorch and the CORAL clone (skipped without them); no RNA-FM, checkpoint or real data:
-a character encoder with a convolution stands in for RNA-FM, so a nucleotide's state depends on
-its neighbours, as in RNA-FM.
-"""
-
 from __future__ import annotations
 
 import json
