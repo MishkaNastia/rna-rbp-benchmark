@@ -32,3 +32,17 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+# Vendored upstream code (GALE1228/MuSIC_pretrain, MIT). Linting or reformatting it would
+# make it impossible to diff against the original and would misrepresent third-party code as
+# ours. Our own additions to that tree -- music/joint/, train_joint.py, score_heldout.py,
+# overfit_check.py -- are deliberately NOT excluded and are checked like the rest of the repo.
+extend-exclude = [
+    "scripts/vhohenesche/music/music/model_code",
+    "scripts/vhohenesche/music/music/train_code",
+    "scripts/vhohenesche/music/music/data_gerenate",
+    "scripts/vhohenesche/music/music/pretrained_model",
+    "scripts/vhohenesche/music/music/RNAtools",
+    "scripts/vhohenesche/music/music/main.py",
+    "scripts/vhohenesche/music/music/utils.py",
+    "scripts/vhohenesche/music/music/RBP_embedding.py",
+]

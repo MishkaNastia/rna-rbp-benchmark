@@ -38,8 +38,19 @@ clip_processed/<dataset>/<RBP>/
 - iCLIP uses other names: `HUR`=ELAVL1, `TDP43`=TARDBP, `U2AF65`=U2AF2, `SMB`=SNRPB,
   `CGI99` (mapped to NUDT21 in the embedding metadata, see Open questions). With aliases,
   TARDBP and U2AF2 are also in eCLIP.
-- Protein embeddings (`protein_embedding/esm2_t33_650M/embedding_metadata.csv`): one row per
-  CLIP RBP name, matched by `rbp_label` (111/111). `gene_symbol` holds the HGNC symbol.
+- Protein embeddings, ESM-2 (`protein_embedding_esm2raw/esm2_t33_650M/embedding_metadata.csv`,
+  `paths.protein_embedding_dir`): one row per CLIP RBP name, matched by `rbp_label` (111/111).
+  `gene_symbol` holds the HGNC symbol. The RBP FASTA and metadata both stages read are in
+  `protein_embedding_esm2raw/data/` (`paths.protein_data_dir`).
+- Protein embeddings, ProtT5 (`protein_embedding_prott5/prot_t5_xl_uniref50/`,
+  `paths.protein_prott5_dir`): the same 111 RBPs in MuSIC's format, one
+  `embeddings/<p_id>_protein_features.npz` per protein holding an `(L_P, 1024)` float32
+  matrix (one row per residue, keyed by `p_id` = `HUMAN_<rbp_label>`), plus
+  `rbp_sequences.tsv` (the `p_id`/`protein` table MuSIC reads), `embedding_metadata.csv` and
+  `run.json` (model, method, device, date). 230 MB. `TARDBP`/`TDP43` and `U2AF2`/`U2AF65` are
+  bit-identical pairs: 111 labels, 109 distinct proteins. Produced by
+  `python -m src.embedding.prott5 +embedding=prott5`; look at them with
+  `python scripts/peek_prott5.py`.
 
 ## Tables (`rep<N>_<split>.parquet`)
 
