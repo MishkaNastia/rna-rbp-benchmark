@@ -226,7 +226,7 @@ def test_compare_context_checks_the_sites_and_writes_tables_and_figures(
     ]
     reference = f"compare.references.dnabert2_l201.dir={tmp_path}/reference"
     cfg = load_config("coral_rna_fm_context", [*overrides, reference])
-    for name in ("dnabert2_l1001", "rna_fm_l1001_misaac"):
+    for name in ("dnabert2_l1001", "rna_fm_l1001_reference"):
         Path(cfg.compare.references[name].dir).mkdir(parents=True)  # without these RBPs
     settings = {
         "length": 7,

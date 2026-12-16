@@ -24,28 +24,69 @@ __pycache__/
 *.h5
 *.pkl
 *.parquet
+*.ipynb
 
-# Large or generated artefacts (the folders are kept with a .gitkeep)
-data/**
-!data/**/
-!data/**/.gitkeep
-checkpoints/*
-!checkpoints/.gitkeep
-outputs/*
-!outputs/.gitkeep
-results/*
-!results/.gitkeep
-multirun/
+# Large or generated artefacts (logs/ is kept: SLURM does not create it)
+/data/
+/checkpoints/
+/outputs/
+/results/*
+/multirun/
 logs/*
 !logs/.gitkeep
+
+# ... except the statistical analysis of the retained experiments (scripts/statistics.py). Its
+# tables and report are the numbers behind the paper's claims, so they are tracked, like
+# figures/. Nothing it writes is large: the resampling draws go to the storage root instead
+# (statistics.cache_dir), and the figures and their CSVs to figures/statistics/.
+!/results/statistics/
+/results/statistics/cache/
+!/results/statistics/*.csv
+!/results/statistics/*.md
+
+# SLURM. Jobs write logs/%x-%j.{out,err} and Hydra writes outputs/slurm/<job>-<id>/, both
+# already ignored above; these catch a job that was submitted without -o/-e.
+slurm-*.out
+slurm-*.err
+*.sbatch.log
+
+# Scratch and temporary files
+*.tmp
+*.bak
+*.orig
+*~
+.~lock.*
+core.[0-9]*
+nohup.out
+.coverage
+
+# Reference data: never tracked, it comes from the sources in docs/DATA.md
+*.fa
+*.fasta
+*.fai
+*.gtf
+*.gff
+*.gff3
+*.bed
+*.bam
+*.bw
+
+# Appendix run outputs. The appendix's code, data and reports are tracked
+# (appendix/README.md); what its jobs and scripts write is not.
+/appendix/*/results/
+/appendix/results/
 
 # OS / editors
 .DS_Store
 .vscode/
 .idea/
 
-# Working notes of other sessions, not part of the release
-research_audit/
+# The research audit (appendix/research_audit/): its reports and the two consolidated result
+# tables are tracked; the working notes of that session, its progress file and a collaborator's
+# 212,887-row probe sweep (54 MB) are not.
+/appendix/research_audit/_notes/
+/appendix/research_audit/_PROGRESS.md
+/appendix/research_audit/PER_RBP_RESULTS_collab_c_full_sweep.csv
 
 # A colleague's original scripts, kept on this machine as the reference for our port but never
 # part of the repository: they are not ours to publish. The tests that compare against them

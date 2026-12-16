@@ -4,8 +4,8 @@
 # Values in braces are filled in from the paths of conf/probing/config.yaml ({root},
 # {scratch}, {sites_dir}, {embedding_dir}, ...). Every model reads the same site table,
 # {sites_dir}/sites.csv.gz, and writes {embedding_dir}/<model>/ (a run with --limit writes
-# {embedding_dir}/debug-<limit>/<model>/): target.npy and mean.npy, float32 [sites, dim], and
-# manifest.json.
+# {embedding_dir}/debug-<limit>/<model>/): target.npy, float32 [sites, dim], the final-layer
+# state of the token holding the crosslinked nucleotide, and manifest.json.
 
 # The first batches of a run are encoded again one window at a time; the largest difference
 # from the batched vectors goes into the manifest.

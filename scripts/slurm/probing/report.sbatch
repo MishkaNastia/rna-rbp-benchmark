@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Linear probing, step 5: evaluate the 150 probes (bootstrap CIs, contrasts, leakage check, figures).
-# Usage (from the repo root):  sbatch scripts/slurm/probing/report.sbatch
-#   After the probes:  sbatch --dependency=afterany:<probe job ids> scripts/slurm/probing/report.sbatch
+# Linear probing, step 5: evaluate the saved probes (bootstrap CIs, contrasts, leakage check, figures).
+# Usage (from the repo root):  sbatch appendix/slurm/report.sbatch
+#   After the probes:  sbatch --dependency=afterany:<probe job ids> appendix/slurm/report.sbatch
 #SBATCH --job-name=rrb-lp-report
 #SBATCH --account=gratis
 #SBATCH --partition=epyc2
@@ -23,5 +23,5 @@ set -u
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}" OPENBLAS_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}" MPLBACKEND=Agg
 
 echo "host=$(hostname) job=${SLURM_JOB_ID} commit=$(git rev-parse --short HEAD 2>/dev/null || echo none) start=$(date)"
-python scripts/probing/report.py "$@"
+python appendix/scripts/report.py "$@"
 echo "done=$(date)"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Linear probing, step 4: one L2 logistic-regression probe per array task (RBP x feature set).
-# Usage (from the repo root):  sbatch --array=0-149 scripts/slurm/probing/probe.sbatch [--overwrite]
-#   Task i is RBP i // 10 of conf/probing/selected_rbps.txt with feature set i % 10 of
-#   conf/probing/probe.yaml (0-1 DNABERT-2, 2-3 RNA-FM, 4-5 RiNALMo-mega, 6-7 HydraRNA, each
-#   target then mean; 8 one-hot, 9 4-mer). A finished task (metrics.json) is skipped.
-#   Only the baselines, for example:  sbatch --array=8-149:10,9-149:10 scripts/slurm/probing/probe.sbatch
-#   Extension (the other 48 RBPs, extension.yaml):  sbatch --array=0-479 scripts/slurm/probing/probe.sbatch --extension
+# Usage (from the repo root):  sbatch --array=0-89 scripts/slurm/probing/probe.sbatch [--overwrite]
+#   Task i is RBP i // 6 of conf/probing/selected_rbps.txt with feature set i % 6 of
+#   conf/probing/probe.yaml (0 DNABERT-2, 1 RNA-FM, 2 RiNALMo-mega, 3 HydraRNA, each the
+#   target vector; 4 one-hot, 5 4-mer). A finished task (metrics.json) is skipped.
+#   Only the baselines, for example:  sbatch --array=4-89:6,5-89:6 scripts/slurm/probing/probe.sbatch
+#   Extension (the other 48 RBPs, extension.yaml):  sbatch --array=0-287 scripts/slurm/probing/probe.sbatch --extension
 #SBATCH --job-name=rrb-lp-probe
 #SBATCH --account=gratis
 #SBATCH --partition=epyc2

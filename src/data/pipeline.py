@@ -23,8 +23,7 @@ from src.data.checks import (
 from src.data.clip import load_split
 from src.data.discover import SplitFileInfo, parse_split_path
 from src.data.identifiers import add_identifiers, duplicate_summary
-from src.data.labels import add_binary_label
-from src.data.metadata import add_experiment_metadata
+from src.data.metadata import add_binary_label, add_experiment_metadata
 from src.data.profiling import StepStats, profile
 from src.data.schema import arrow_schema, empty_site_table, schema_matches
 from src.data.sequence_set import rbp_file

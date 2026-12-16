@@ -508,7 +508,7 @@ this repository and are not redistributed:
   mapped DNABERT-2 BPE token offsets back to nucleotides and asked whether attention density at
   the candidate nucleotide separates observed eCLIP crosslinks from matched controls, reporting
   per-RBP, macro-RBP and pooled AUROC/AUPRC plus a calibration table. The AUROCs quoted in
-  `docs/CORAL_FAILURE.md` come from that script. The attention profiles it consumes *are*
+  `appendix/failure_analysis/docs/CORAL_FAILURE.md` come from that script. The attention profiles it consumes *are*
   reproducible here (section 5), and `rna_offset_mapping` in `src/coral_pipeline/tokenization.py`
   is the token-to-nucleotide map it needs, but the analysis itself has no successor in this
   package.

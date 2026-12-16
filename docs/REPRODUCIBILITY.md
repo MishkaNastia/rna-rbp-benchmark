@@ -8,12 +8,60 @@ rerun. `<root>` is `$RNA_BENCHMARK_ROOT` (see `conf/paths/default.yaml`); `<scra
 
 | level | what you need | what you get |
 |---|---|---|
-| 1. Figures and tables from saved results | this repository, the pixi environment, the saved outputs under `<root>/results` and `<root>/linear_probing` | every reported figure and table, from the analysis notebooks |
-| 2. Evaluation from trained checkpoints | level 1, plus the model environments (`envs/`), the pretrained weights (`scripts/download_pretrained_weights.sh`) and our checkpoints (`scripts/download_trained_weights.sh`) | the reported metrics, recomputed from the checkpoints |
+| 1. The four figures | this repository and the pixi environment — **nothing else** | `python scripts/make_figures.py figures.stage=plot` redraws all four PNGs from the tracked CSVs beside them |
+| 1b. The CSVs behind them | level 1, plus the saved outputs under `<root>/results` and `<root>/linear_probing` | `figures.stage=collect` rebuilds `figures/*.csv` from the saved results |
+| 2. Evaluation from trained checkpoints | level 1b, plus the model environments (`envs/`), the pretrained weights (`scripts/download_pretrained_weights.sh`) and our checkpoint (`scripts/download_trained_weights.sh`) | the reported metrics, recomputed from the checkpoints |
 | 3. Everything from scratch | level 2, plus the eCLIP input tables, which this repository does **not** distribute and which were produced by the private `rbpkit` (see the README) | the whole pipeline, subject to the gaps listed below |
 
-Level 1 is the only level that needs nothing but this repository and the result files.
-Level 3 cannot be completed by an external reader today: the input tables are not public.
+Level 1 is the only level that needs nothing but this repository: no storage root, no cluster,
+no GPU, no downloads. Level 3 cannot be completed by an external reader today: the input tables
+are not public.
+
+## What is verified, and what is only documented
+
+A reader should know which of these paths has actually been run end to end here, and which is
+written from the record of an earlier run.
+
+| path | status |
+|---|---|
+| `figures.stage=plot` — CSVs → the four PNGs | **run, repeatedly.** This is how the committed PNGs were made |
+| `figures.stage=collect` — saved results → the CSVs | **run**, and its nine CSVs are the ones committed |
+| `figures.stage=check` — every CSV against its source table | **run** (2026-12-16): 38,588 values compared, 0 mismatches |
+| `pixi run check` (ruff + pytest) | **run after the restructuring** (2026-12-16 16:50): ruff clean, 671 passed, 4 skipped, 53 deselected. The first run after the moves failed 28 tests; see "After the 2026-12-16 restructuring" |
+| `prepare_sequences` / `verify_sequences` | run many times; L201 was independently re-derived (996/996 checks) |
+| the CORAL, RNA-FM and HydraRNA training and inference jobs | run on the cluster when the results were produced; **not re-run since the restructuring**, and three of the four arms are a collaborator's |
+| the probing pipeline, steps 1–5 | run; step 5 was re-run on 2026-12-16 over the five retained feature sets |
+| `scripts/upload_trained_weights.sh` | **never run with `--upload`.** Its dry run is the only path exercised |
+| `scripts/download_trained_weights.sh` | **never completed**: the Hugging Face repository does not exist yet, so the script stops by design |
+
+### After the 2026-12-16 restructuring
+
+The restructuring moved packages (`src/heterogeneity` → `appendix/heterogeneity`,
+`appendix/report.py` → `src/probing/report.py`), added `src/figures/` and rewrote import lines.
+The machine then hit its process limit (`fork: Resource temporarily unavailable`), so the checks
+below were deferred. They were run once it recovered, at 16:50 on 2026-12-16, and four problems
+the moves had introduced were found and fixed:
+
+| check | result |
+|---|---|
+| `pixi run check` | 28 failures at first — one stale import in `tests/probing/test_report.py` that broke collection of the whole suite, one in `appendix/motifs/tests/` (the module became a package), and 16 in `appendix/heterogeneity/tests/` (the task config needs `config_dir=CONF_DIR`). After the fixes: ruff clean, 671 passed |
+| `--cfg job --resolve` on each entry point | 17 of 18 resolved; `appendix/heterogeneity/scripts/heterogeneity.py` could not find the shared `fold/` group until `hydra.searchpath: [file://conf]` was added to its config, as `failure_analysis.yaml` already had |
+| `grep -rn "appendix" src conf scripts tests figures` | no import of appendix code anywhere in the pipeline. The hits are comments, one docstring example, and the storage folder literally named `linear_probing/appendix/` |
+| `python scripts/make_figures.py` end to end | both stages ran; the nine CSVs have the same row counts and the same values as before, and the four PNGs re-render. Figure 4 was re-rendered after its cosmetic edit and inspected |
+
+That list is now closed. The last item, a **scripted, number-by-number** comparison of the four
+figure CSVs against the tables they were collected from, became a stage of the figures task:
+
+```bash
+python scripts/make_figures.py figures.stage=check    # needs RNA_BENCHMARK_ROOT
+```
+
+It reads each tracked CSV and each source table again, joins them on their keys and compares
+every cell (relative tolerance 1e-12, two missing values count as equal). Run on 2026-12-16:
+**38,588 values compared, 0 mismatches** — 664 for figure 1, 5,263 for figure 2, 23,223 for
+figure 3, 9,438 for figure 4. It also checks that every published row found a source row, so a
+dropped or duplicated row is caught as well as a changed number. The stage was itself tested by
+perturbing one value in two of the CSVs by 1e-9 and 0.5: both were reported and the run failed.
 
 ## The experiments
 
@@ -52,7 +100,7 @@ marked with an environment name needs that conda environment from `envs/`.
 | weights | CORAL commit `2ad656c8` + its released `coral-epoch-9` adapter; see `docs/WEIGHTS.md` |
 | output | `<root>/predictions/.../<RBP>/part-*.parquet` with `interaction_probability`, `prediction` and the two attention profiles |
 | result | macro-RBP AUROC 0.4821, pooled 0.4874, macro-F1 0.4118 over the 1,170,024 L201 test windows — at or below chance |
-| report | `docs/CORAL_FAILURE.md` |
+| report | `appendix/failure_analysis/docs/CORAL_FAILURE.md` |
 | caveat | The scored files on disk were produced by a collaborator. Our port reproduces their QKI scores to within 5e-9 in probability (`pytest -m coral tests/test_coral_predict.py`), so section 5 of `docs/CORAL.md` can regenerate them. |
 
 ### C. Frozen-encoder CORAL heads on CORAL's own data
@@ -95,35 +143,55 @@ marked with an environment name needs that conda environment from `envs/`.
 ### E. Why does the released model fail? (failure-mode analysis)
 
 Five stages, each an array job over the 98 RBPs followed by a combine job. All stages share
-`conf/failure_analysis.yaml` and the pixi environment; each writes `report.md` next to its
+`appendix/failure_analysis/conf/failure_analysis.yaml` and the pixi environment; each writes `report.md` next to its
 tables under `<root>/results/failure_analysis/`.
 
 | stage | question | commands |
 |---|---|---|
-| P1 unify | Join every CORAL run's scores to the prepared sites. | `sbatch scripts/slurm/unify_predictions.sbatch` then `sbatch --dependency=afterok:<id> scripts/slurm/unify_predictions_combine.sbatch` |
-| P2 baseline | Per-RBP metrics, concordance between runs, gene-bootstrap intervals. | `sbatch scripts/slurm/failure_baseline.sbatch` then `..._combine.sbatch` |
+| P1 unify | Join every CORAL run's scores to the prepared sites. | `sbatch appendix/failure_analysis/slurm/unify_predictions.sbatch` then `sbatch --dependency=afterok:<id> appendix/failure_analysis/slurm/unify_predictions_combine.sbatch` |
+| P2 baseline | Per-RBP metrics, concordance between runs, gene-bootstrap intervals. | `sbatch appendix/failure_analysis/slurm/failure_baseline.sbatch` then `..._combine.sbatch` |
 | P3 similarity | Do train–evaluation sequence and protein similarity explain the errors? | `..._similarity_prepare`, `..._similarity_search` (array over chunks), `..._similarity_sites` (array 0-97), `..._similarity_combine` |
 | P4 site features | Length, context, composition, motif and crosslink features by error class. | `..._site_features_prepare`, `..._site_features_rbps` (array 0-97), `failure_features.sbatch` + `..._combine` |
 | P5 pairs | The encoders on matched positive/negative pairs: agreement, categories, pair models. | `failure_pairs.sbatch` (array) then `failure_pairs_combine.sbatch` |
 
-**Provenance lock.** `src/failure_analysis/__init__.py` hashes the bytes of `baseline.py`,
+**Provenance lock.** `appendix/failure_analysis/__init__.py` hashes the bytes of `baseline.py`,
 `metrics.py` and `unify.py` at import and stamps the hash into every per-RBP result; `features.py`
 and `pairs.py` additionally hash themselves. A combine step refuses results whose stamp does not
 match the code it is running. This is why those five files are **not** simplified: editing them
 would invalidate the per-RBP results on disk and force the whole array to be rerun. Everything
-else in `src/failure_analysis/` is free of the stamp and has been cleaned.
+else in `appendix/failure_analysis/` is free of the stamp and has been cleaned.
+
+**The move to the appendix (2026-12-16).** Moving the package from `src/failure_analysis/` to
+`appendix/failure_analysis/` changed its own name in the import lines of the stamped files, not
+their logic. P2's hash maps the package's new name and README path back to the old ones before
+hashing (`_NAMES_HASHED_AS` in `appendix/failure_analysis/__init__.py`), so it still equals the
+stamp on disk (`a5d38a05...`, checked) and notebook 05's provenance check passes. `features.py`
+and `pairs.py` hash their own file directly, so their per-RBP stamps no longer match: the results
+on disk stay valid and the combined reports are unaffected, but rerunning the features or pairs
+combine step needs its per-RBP array rerun first (1-2 min and under 1 min per task).
 
 ### F. Linear probing of frozen encoders
 
 | | |
 |---|---|
-| question | Do frozen final-layer embeddings separate crosslink sites from matched negatives in a linear probe, compared with a positional one-hot and a 4-mer baseline? |
-| config | `conf/probing/*.yaml` (read with PyYAML, not Hydra, because the HydraRNA environment is Python 3.9) |
-| commands | see `docs/PROBING.md` |
-| scale | 63 HepG2 RBPs × 10 feature sets = 630 probes, all converged |
-| result | RNA-FM site vector 0.790 mean test AUROC, one-hot 0.755, 4-mer 0.722 (full table in `docs/PROBING.md`) |
-| output | `<root>/linear_probing/summary_all63/report.md` and its tables and figures |
+| question | Do frozen final-layer embeddings separate crosslink sites from matched negatives in a linear probe, compared with a positional one-hot baseline? |
+| config | `conf/probing/*.yaml`, including `report.yaml` for the evaluation (read with PyYAML, not Hydra, because the HydraRNA environment is Python 3.9) |
+| commands | see `docs/PROBING.md`; the motif follow-up is in `appendix/README.md` |
+| scale | 63 HepG2 RBPs × 5 feature sets = 315 probes, all converged (the four mean-pooled sets and the 4-mer baseline were dropped on 2026-12-16; their 315 probe folders are kept under `<root>/linear_probing/_dropped/`) |
+| result | RNA-FM site vector 0.790 mean test AUROC, one-hot 0.755, DNABERT-2 0.742 (full table in `docs/PROBING.md` and `figures/fig2_linear_probing_summary.csv`) |
+| output | probes: `<root>/linear_probing/{results,extension/results}/`; their evaluation: `<root>/linear_probing/appendix/summary_all63/report.md` and its tables and figures |
 | caveat | The fitted probes are not saved, only their predictions, metrics and the C sweep; a probe is reproduced by refitting from the saved embeddings (minutes on CPU). The embeddings themselves (~122 GB) are on `<scratch>`. |
+
+### G. The figures
+
+| | |
+|---|---|
+| question | Do the four figures of the paper follow from the saved results, on a CPU, without the cluster? |
+| config | `conf/figures.yaml` |
+| commands | `python scripts/make_figures.py` (both stages); `figures.stage=plot` for the CSV → PNG step alone; `figures.only=[n]` for one figure |
+| inputs | `figures/data/coral_validation/` (vendored, figure 1); `<root>/linear_probing/appendix/summary_all63/` (figure 2); `<root>/results/failure_analysis/baseline/` (figure 3); `<root>/results/coral_*/eclip_context*/summary.csv` (figure 4) |
+| output | `figures/fig{1,2,3,4}_*.png` and the CSVs beside them, all tracked |
+| caveat | Figure 3's inputs were written by the P2 stage, which now lives in `appendix/failure_analysis/`. `src/figures/` imports nothing from the appendix; it reads those saved tables as files, because they hold the published numbers and recomputing them would risk changing them. The `plot` stage does not touch them at all. |
 
 ## Known gaps
 
@@ -138,7 +206,12 @@ during the audit are in `docs/KNOWN_ISSUES.md`.
 - The UniProt release used for the protein registry is not recorded.
 - `paths.protein_data_dir` is referenced by the configs but does not exist on disk.
 - The train and validation windows that the probing step reads were produced by another
-  collaborator at commit `a4f5082` and sit outside `<root>`.
+  collaborator at commit `a4f5082` and sit outside `<root>`. Their location named a person, so on
+  2026-12-16 it was removed from `conf/probing/config.yaml`: `paths.window_sets` now defaults to
+  `{root}/sequences_window_sets`, which does not exist. A rerun of probing steps 1-4 therefore
+  fails until that setting is pointed at a copy of the two splits, or they are regenerated with
+  `scripts/prepare_sequences.py` (`docs/PROBING.md`). Step 5 and figure 2 are unaffected: they
+  read the saved probe outputs.
 
 **Weights**
 - DNABERT-2 has no pinned revision: it is used from the CORAL clone, whose own copy is
@@ -150,7 +223,7 @@ during the audit are in `docs/KNOWN_ISSUES.md`.
   `docs/WEIGHTS.md`, but the exact file URL is not recorded in the configs.
 
 **Code**
-- The script that produced the attention-localization AUROCs quoted in `docs/CORAL_FAILURE.md`
+- The script that produced the attention-localization AUROCs quoted in `appendix/failure_analysis/docs/CORAL_FAILURE.md`
   is a collaborator's and has no successor here (`docs/CORAL.md` section 11).
 - The frozen DNABERT-2 and RiNALMo-mega training arms of C1 exist only as their saved
   `arguments.txt`; neither code nor config is in this repository.
@@ -158,7 +231,7 @@ during the audit are in `docs/KNOWN_ISSUES.md`.
 - The E6 follow-up analyses were run ad hoc and their code was not kept.
 
 **Reported numbers with no saved artefact**
-- Sixteen numbers quoted in `docs/CORAL_FAILURE.md` have no file behind them. That report states
+- Sixteen numbers quoted in `appendix/failure_analysis/docs/CORAL_FAILURE.md` have no file behind them. That report states
   (its lines 10-15) that the measurements in question ran in short cluster jobs which "printed to
   stdout and wrote nothing to disk"; the commands are in its Appendix A. They are: the sequence
   baselines (positional one-hot 0.7089, 3-mer 0.682, 4-mer 0.6803, mononucleotide 0.6479, GC 0.59,
@@ -166,11 +239,21 @@ during the audit are in `docs/KNOWN_ISSUES.md`.
   diagnostics (HepG2 0.618, K562 0.556), the protein-swap matrix (diagonal 0.519, off-diagonal
   0.529) and three balanced re-evaluations (0.494, 0.497, 0.52). Reproducing them means re-running
   those jobs; no notebook can regenerate them.
-- Two numbers in `docs/PROBING.md` were scratch checks: the variance decomposition of the 630
-  AUROCs (RBP about 82 %, feature set about 13 %) and the mean GC shift of positives over matched
-  negatives (+0.045, up to +0.105). Both are recomputed by the analysis notebooks from
-  `auroc_per_rbp.csv` and `motifs/enrichment.csv`, so they now have a source.
-- The analyses tagged `[R]` in `docs/CORAL_FAILURE.md` read files under `<root>/CORAL/results/`
+- The variance decomposition of the probe AUROCs (how much of the spread is between RBPs and
+  how much between feature sets) has no current artefact. The last saved table
+  (`appendix/results/03_probing_results/variance_decomposition.csv`) is the **ten**-feature-set
+  one of the original run, 82 % RBP / 13 % feature set. It has not been recomputed over the five
+  kept sets, the figure-2 CSVs do not contain it, and the notebook that computes it
+  (`appendix/notebooks/03_probing_results.ipynb`) is archived and untracked. `docs/PROBING.md`
+  now says so rather than quoting a number for this release.
+- The fold-256 training–validation overlap is reported twice and inconsistently in
+  `appendix/research_audit/` — 70.5 % under C06–C08, 99.8 % under C13. The release uses
+  **70.5 %**, recomputed here under the `(RNA_id, Protein_id)` positive-pair criterion that C13
+  itself states, which also reproduces C13's fold-2161 figure (1,726/2,098) exactly. C13 is a
+  prose-only computation with no surviving script, so which looser criterion produced 99.8 %
+  could not be established. Counts and criterion:
+  `figures/data/coral_validation/fold_overlap.json` and `figures/README.md`.
+- The analyses tagged `[R]` in `appendix/failure_analysis/docs/CORAL_FAILURE.md` read files under `<root>/CORAL/results/`
   that a collaborator produced with code that is not in this repository (see `docs/CORAL.md`
   section 11). A notebook can read them; nothing here can rebuild them.
 

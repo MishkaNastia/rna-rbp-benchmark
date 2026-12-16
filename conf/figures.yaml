@@ -1,0 +1,70 @@
+# Task: the four paper figures and the CSVs behind them (figures/README.md).
+#   python scripts/make_figures.py                      collect + plot, every figure
+#   python scripts/make_figures.py figures.stage=plot   CSVs -> PNGs, CPU only, no storage root
+#   python scripts/make_figures.py figures.stage=check  the CSVs against their sources
+#   python scripts/make_figures.py figures.only=[2]     one figure
+#
+# Three stages:
+#   collect  reads the saved results under paths.root (and figures/data for figure 1) and
+#            writes the tracked, plot-ready CSVs in figures/. This is the only stage that
+#            needs the cluster; it recomputes nothing and refits nothing.
+#   plot     reads only those CSVs and writes the PNGs. No model, no GPU, no storage root.
+#   check    reads both and compares every number, then writes nothing. Needs paths.root.
+#            Not part of `stage=all`: it is a verification step, asked for by name.
+defaults:
+  - paths: default   # storage layout, shared by all tasks
+  - data: default    # dataset definition, shared by all tasks
+  - _self_
+
+figures:
+  stage: all          # all (= collect + plot) | collect | plot | check
+  only: null          # null = every figure, or a list of numbers, e.g. [1, 3]
+
+  # Tracked output folder, and the small vendored inputs figure 1 is built from. Relative to
+  # the directory the command is run from (the repository root).
+  dir: ${hydra:runtime.cwd}/figures
+  data_dir: ${hydra:runtime.cwd}/figures/data
+
+  # 600 dpi for print; the PNG is the figure of record, the PDF/SVG are not written.
+  dpi: 600
+
+  # Figure 1 - CORAL validation and encoder replacement.
+  # The four frozen-encoder runs on fold 256 of componentwise_splits_60_80, and the released
+  # checkpoint's only scored validation fold (2161). The folds differ and the released
+  # checkpoint had already seen most of fold 2161's positive pairs in training: panel B is
+  # labelled accordingly and is never compared with panel A (figures/README.md).
+  validation:
+    encoders:            # label -> the vendored metrics file under data_dir/coral_validation
+      DNABERT-2: metrics_dnabert2.csv
+      RNA-FM: metrics_rna_fm.csv
+      RiNALMo-mega: metrics_rinalmo_mega.csv
+      HydraRNA: metrics_hydra_rna.csv
+    select_on: mcc       # the epoch of each run is the one with the highest validation MCC
+    released_scores: coral_validation/fold2161_released_checkpoint_scores.csv
+    released_fold: 2161
+    released_train_fold: 1596
+
+  # Figure 2 - linear probing: 63 HepG2 RBPs, four target-nucleotide embeddings and the
+  # positional one-hot baseline. Written by src/probing/report.py (step 5 of docs/PROBING.md).
+  probing:
+    summary_dir: ${paths.root}/linear_probing/appendix/summary_all63
+    tables:              # output suffix -> the file read from summary_dir
+      per_rbp: auroc_per_rbp.csv
+      summary: auroc_mean.csv
+      contrasts: contrasts.csv
+
+  # Figure 3 - zero-shot CORAL on eCLIP and the window-length ladder. P2 of the failure
+  # analysis scored all eight runs on the same 1,170,006 sites.
+  zero_shot:
+    baseline_dir: ${paths.root}/results/failure_analysis/baseline
+    lengths: [101, 201, 401, 801, 1001]
+    # RNA-FM has no five-length ladder: its two comparable window widths come from the
+    # context experiment's window (201) and whole_window (1001) arms.
+    rna_fm_context_dir: ${paths.root}/results/coral_rna_fm/eclip_context_l1001_test/HepG2_K562
+
+  # Figure 4 - extended sequence context: the same 201-nt readout, encoded inside longer input.
+  context:
+    experiments:         # label -> the summary.csv of that comparison
+      RNA-FM: ${paths.root}/results/coral_rna_fm/eclip_context_l1001_test/HepG2_K562/summary.csv
+      HydraRNA (full gene): ${paths.root}/results/coral_hydra_rna/eclip_context_test/full_length/summary.csv
+      HydraRNA (to 10 kb): ${paths.root}/results/coral_hydra_rna/eclip_context_test/increasing_context_100k/summary.csv

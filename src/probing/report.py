@@ -8,18 +8,12 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import yaml
 from scipy import stats
 from sklearn.metrics import roc_auc_score
 
-MODELS = {
-    "dnabert2": "DNABERT-2",
-    "rna_fm": "RNA-FM",
-    "rinalmo_mega": "RiNALMo-mega",
-    "hydra_rna": "HydraRNA",
-}
-BASELINE_NAMES = {"onehot": "one-hot", "kmer4": "4-mer"}
 # The palette lives in src/analysis/style.py so that a model has the same colour in every
-# figure of the project; these names are kept for the plot functions below.
+# figure of the project.
 from src.analysis.style import (
     BASELINE_COLOR,
     GRID,
@@ -27,6 +21,35 @@ from src.analysis.style import (
     TEXT,
     TEXT_2,
 )
+
+REPORT_CONFIG_FILE = Path(__file__).resolve().parents[2] / "conf" / "probing" / "report.yaml"
+
+MODELS = {
+    "dnabert2": "DNABERT-2",
+    "rna_fm": "RNA-FM",
+    "rinalmo_mega": "RiNALMo-mega",
+    "hydra_rna": "HydraRNA",
+}
+BASELINE_NAMES = {"onehot": "one-hot"}  # 4-mer frequencies were dropped, 2026-12-16
+
+
+def load_report_config(path: str | Path = REPORT_CONFIG_FILE) -> dict[str, Any]:
+    """Read the evaluation's own settings (``conf/probing/report.yaml``).
+
+    Parameters
+    ----------
+    path : str or pathlib.Path, optional
+        The YAML to read.
+
+    Returns
+    -------
+    dict
+        Its contents; ``bootstrap`` holds ``resamples``, ``seed`` and ``level``. The feature
+        sets, the selected RBPs and the probe folders stay in ``conf/probing/probe.yaml``
+        (:func:`src.probing.probe.load_probe_config`), because the probe step needs them too.
+    """
+    with open(path, encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
 
 
 def label(feature_set: str) -> str:
@@ -379,32 +402,28 @@ def variance_decomposition(
 
 
 def contrast_list(feature_sets: Sequence[str]) -> list[dict[str, str]]:
-    """The protocol's 20 contrasts and the 12 exploratory encoder pairs, as present."""
+    """The protocol's 4 contrasts and the 6 exploratory encoder pairs, as present."""
     present = set(feature_sets)
-    models = [m for m in MODELS if f"{m}_target" in present or f"{m}_mean" in present]
+    models = [m for m in MODELS if f"{m}_target" in present]
     out = []
-    for m in models:
-        out.append({"family": "mean - target", "a": f"{m}_mean", "b": f"{m}_target"})
-    for base in ("onehot", "kmer4"):
+    for base in (b for b in BASELINE_NAMES if b in present):
         for m in models:
-            for vector in ("target", "mean"):
-                out.append(
-                    {
-                        "family": f"embedding - {BASELINE_NAMES[base]}",
-                        "a": f"{m}_{vector}",
-                        "b": base,
-                    }
-                )
-    for vector in ("target", "mean"):
-        for i, m1 in enumerate(models):
-            for m2 in models[i + 1 :]:
-                out.append(
-                    {
-                        "family": f"encoder vs encoder, {vector} (exploratory)",
-                        "a": f"{m1}_{vector}",
-                        "b": f"{m2}_{vector}",
-                    }
-                )
+            out.append(
+                {
+                    "family": f"embedding - {BASELINE_NAMES[base]}",
+                    "a": f"{m}_target",
+                    "b": base,
+                }
+            )
+    for i, m1 in enumerate(models):
+        for m2 in models[i + 1 :]:
+            out.append(
+                {
+                    "family": "encoder vs encoder (exploratory)",
+                    "a": f"{m1}_target",
+                    "b": f"{m2}_target",
+                }
+            )
     return [c for c in out if c["a"] in present and c["b"] in present]
 
 
@@ -495,7 +514,6 @@ def plot_auroc(per_rbp: pd.DataFrame, means: pd.DataFrame, path: Path) -> None:
     for y, fs in enumerate(order):
         values = per_rbp.loc[per_rbp["feature_set"] == fs, "auroc"]
         jitter = rng.uniform(-0.13, 0.13, len(values))
-        filled = not fs.endswith("_mean")
         ax.scatter(values, y + jitter, s=16, color=color(fs), alpha=0.45, linewidths=0, zorder=2)
         m = means.set_index("feature_set").loc[fs]
         ax.plot(
@@ -513,7 +531,7 @@ def plot_auroc(per_rbp: pd.DataFrame, means: pd.DataFrame, path: Path) -> None:
             zorder=4,
             linewidths=2,
             edgecolors=color(fs),
-            facecolors=color(fs) if filled else "white",
+            facecolors=color(fs),
         )
         ax.annotate(
             f"{m['mean']:.3f}",

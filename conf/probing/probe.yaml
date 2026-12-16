@@ -1,22 +1,20 @@
-# Steps 4-5 of the linear probing experiment: the probes (src/probing/probe.py, run by
-# scripts/probing/probe.py) and their evaluation (src/probing/report.py).
+# Step 4 of the linear probing experiment: the probes (src/probing/probe.py, run by
+# scripts/probing/probe.py). Step 5 evaluates them (src/probing/report.py,
+# conf/probing/report.yaml) and reads the feature sets and paths below.
 #
 # Values in braces are filled in from the paths of conf/probing/config.yaml.
 
-# The 10 feature sets, in this order; probe task i is RBP i // 10 (selected_rbps.txt, sorted)
-# with feature set i % 10. "<model>_<vector>" reads <embedding_dir>/<model>/<vector>.npy;
-# onehot and kmer4 are computed from the window's letters.
+# The 5 feature sets, in this order; probe task i is RBP i // 5 (selected_rbps.txt, sorted)
+# with feature set i % 5. "<model>_target" reads <embedding_dir>/<model>/target.npy, the
+# final-layer state of the token holding the crosslinked nucleotide: the only embedding
+# representation probed (the mean over the window's tokens was dropped, 2026-12-16).
+# onehot is computed from the window's letters (4-mer frequencies were dropped, 2026-12-16).
 feature_sets:
   - dnabert2_target
-  - dnabert2_mean
   - rna_fm_target
-  - rna_fm_mean
   - rinalmo_mega_target
-  - rinalmo_mega_mean
   - hydra_rna_target
-  - hydra_rna_mean
   - onehot   # positional one-hot, 201 x 4 = 804 features (A, C, G, T)
-  - kmer4    # 4-mer frequencies, 256 features: counts of the 198 overlapping 4-mers / 198
 
 selected_rbps: conf/probing/selected_rbps.txt   # step 1, relative to the repository root
 
@@ -28,15 +26,8 @@ probe:
   refit_max_iter: 10000   # a selected fit that did not converge is refitted once with this
   tol: 1.0e-4
 
-# Evaluation (report.py).
-bootstrap:
-  resamples: 1000   # whole test genes drawn with replacement; the same draws for every feature set
-  seed: 42
-  level: 0.95
-
-# Leakage sensitivity: a test window "shares sequence" with train when a train window of the
-# same RBP, chromosome and strand is centred fewer than data.length nt away (the two 201-nt
-# windows overlap). The test AUROC is computed again without those windows.
-
 results_dir: "{output_dir}/results"   # <RBP>/<feature set>/: sweep.csv, metrics.json, predictions.parquet
-summary_dir: "{output_dir}/summary"   # tables, figures and report.md
+# Where step 5's evaluation writes its tables, figures and report.md (the folder is called
+# appendix/ on storage, from when that step lived there). The probe step does not write here; it
+# is kept with the other paths so one file names them all.
+summary_dir: "{output_dir}/appendix/summary"

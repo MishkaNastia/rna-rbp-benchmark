@@ -10,7 +10,7 @@ import pytest
 from src.probing import embed as E
 from src.probing import sites as S
 from src.probing.config import load_config
-from src.probing.tokens import bpe_layout, per_nucleotide_layout, pool
+from src.probing.tokens import bpe_layout, per_nucleotide_layout, target_vectors
 
 LETTERS = {"A": 4, "C": 5, "G": 6, "T": 7}
 START, END = 0, 2
@@ -24,11 +24,10 @@ def tokenize(seqs):
 # ---------------------------------------------------------------- one token per nucleotide
 
 
-def test_per_nucleotide_layout_target_and_mask():
+def test_per_nucleotide_layout_target():
     seqs, clips = ["ACGTA", "TTGCA"], [2, 0]
-    target, mask = per_nucleotide_layout(tokenize(seqs), seqs, clips, LETTERS, START, END)
-    assert target == [3, 1]
-    assert mask.tolist() == [[0, 1, 1, 1, 1, 1, 0]] * 2
+    target = per_nucleotide_layout(tokenize(seqs), seqs, clips, LETTERS, START, END)
+    assert target == [3, 1]  # one start token before the nucleotides
 
 
 def test_per_nucleotide_layout_catches_a_shift():
@@ -65,48 +64,43 @@ def bpe(seq, cuts):
 def test_bpe_layout_finds_the_token_holding_the_site():
     seqs = ["ACGTACGTA", "TTTTGGG"]
     (o1, t1), (o2, t2) = bpe(seqs[0], [2, 5]), bpe(seqs[1], [4])
-    target, mask, spans = bpe_layout([o1, o2], [t1, t2], seqs, [3, 6], width=6)
+    target, spans = bpe_layout([o1, o2], [t1, t2], seqs, [3, 6])
     assert target == [2, 2]  # [CLS]=0, "AC"=1, "GTA"=2 ; [CLS], "TTTT", "GGG"
     assert spans == [(2, 5), (4, 7)]
-    assert mask.tolist() == [[0, 1, 1, 1, 0, 0], [0, 1, 1, 0, 0, 0]]  # padding left out
 
 
 def test_bpe_layout_site_at_a_token_boundary_and_window_end():
     seq = "ACGTACGTA"
     offsets, texts = bpe(seq, [2, 5])
-    assert bpe_layout([offsets], [texts], [seq], [5], 5)[2] == [(5, 9)]
-    assert bpe_layout([offsets], [texts], [seq], [8], 5)[2] == [(5, 9)]
-    assert bpe_layout([offsets], [texts], [seq], [0], 5)[2] == [(0, 2)]
+    assert bpe_layout([offsets], [texts], [seq], [5])[1] == [(5, 9)]
+    assert bpe_layout([offsets], [texts], [seq], [8])[1] == [(5, 9)]
+    assert bpe_layout([offsets], [texts], [seq], [0])[1] == [(0, 2)]
 
 
-def test_bpe_layout_rejects_text_gap_and_width():
+def test_bpe_layout_rejects_text_gap_and_mismatch():
     seq = "ACGTACGTA"
     offsets, texts = bpe(seq, [2, 5])
     wrong = list(texts)
     wrong[2] = "GTT"
     with pytest.raises(ValueError, match="is 'GTT'"):
-        bpe_layout([offsets], [wrong], [seq], [3], 5)
+        bpe_layout([offsets], [wrong], [seq], [3])
     gap = list(offsets)
     gap[2] = (3, 5)
     with pytest.raises(ValueError, match="starts at 3"):
-        bpe_layout([gap], [texts], [seq], [3], 5)
+        bpe_layout([gap], [texts], [seq], [3])
     short = offsets[:-2] + [(0, 0)]  # last token missing: window not covered
     with pytest.raises(ValueError, match="cover"):
-        bpe_layout([short], [texts[:-2] + ["[SEP]"]], [seq], [3], 5)
+        bpe_layout([short], [texts[:-2] + ["[SEP]"]], [seq], [3])
     with pytest.raises(ValueError, match="offsets"):
-        bpe_layout([offsets], [texts], [seq], [3], 3)
+        bpe_layout([offsets], [texts[:-1]], [seq], [3])
 
 
-# ---------------------------------------------------------------- pooling
+# ---------------------------------------------------------------- target vectors
 
 
-def test_pool_selects_target_and_averages_masked_tokens():
+def test_target_vectors_selects_the_target_token_of_each_window():
     states = np.arange(2 * 4 * 3, dtype=np.float32).reshape(2, 4, 3)
-    mask = np.array([[0, 1, 1, 0], [0, 1, 0, 0]], dtype=np.float32)
-    target, mean = pool(states, [2, 1], mask)
-    assert np.array_equal(target, states[[0, 1], [2, 1]])
-    assert np.allclose(mean[0], states[0, 1:3].mean(0))
-    assert np.allclose(mean[1], states[1, 1])
+    assert np.array_equal(target_vectors(states, [2, 1]), states[[0, 1], [2, 1]])
 
 
 # ---------------------------------------------------------------- config and site table
@@ -189,7 +183,7 @@ class FakeEncoder:
             self.recorded += rows
             if self.nan_at is not None and self.nan_at in rows:
                 target[rows.index(self.nan_at)] = np.nan
-        return target, base * 2
+        return target
 
 
 SEQS = ["ACGTA", "CCCGA", "GGGTT", "AAAAC", "TTTTT", "ACACA", "GAGAG"]
@@ -208,19 +202,18 @@ def test_embed_sites_writes_every_row_in_order(tmp_path):
     encoder = FakeEncoder()
     store, stats = run(tmp_path, encoder, check=1)
     expected = encoder.encode(SEQS, CLIPS)
-    assert np.array_equal(np.load(tmp_path / "target.npy"), expected[0])
-    assert np.array_equal(np.load(tmp_path / "mean.npy"), expected[1])
+    assert np.array_equal(np.load(tmp_path / "target.npy"), expected)
+    assert not (tmp_path / "mean.npy").exists()  # only the target vector is stored
     assert stats["rows_encoded"] == 7 and stats["check_windows"] == 3
-    assert stats["check_max_abs_diff"] == {"target": 0.0, "mean": 0.0}
+    assert stats["check_max_abs_diff"] == 0.0
     assert sorted(encoder.recorded) == list(range(7))  # check runs are not recorded
-    assert store.nonfinite() == {"target": 0, "mean": 0}
+    assert store.nonfinite() == {"target": 0}
     assert json.loads((tmp_path / "progress.json").read_text())["rows_done"] == 7
 
 
 def test_batch_dependence_shows_in_the_check(tmp_path):
     _, stats = run(tmp_path, FakeEncoder(coupling=0.5), check=2)
-    assert stats["check_max_abs_diff"]["target"] == pytest.approx(1.0)  # 0.5 * (3 - 1)
-    assert stats["check_max_abs_diff"]["mean"] == 0.0
+    assert stats["check_max_abs_diff"] == pytest.approx(1.0)  # 0.5 * (3 - 1)
 
 
 def test_resume_gives_the_same_arrays(tmp_path):
@@ -234,10 +227,9 @@ def test_resume_gives_the_same_arrays(tmp_path):
     assert store.rows_done == 7 and stats["rows_encoded"] == 4
     assert sorted(encoder.recorded) == [3, 4, 5, 6]
     run(tmp_path / "whole", FakeEncoder())
-    for name in ("target", "mean"):
-        assert np.array_equal(
-            np.load(tmp_path / "cut" / f"{name}.npy"), np.load(tmp_path / "whole" / f"{name}.npy")
-        )
+    assert np.array_equal(
+        np.load(tmp_path / "cut" / "target.npy"), np.load(tmp_path / "whole" / "target.npy")
+    )
 
 
 def test_resume_refuses_another_run(tmp_path):

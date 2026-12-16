@@ -20,7 +20,7 @@ from src.verify.common import Check, VerificationError
 from src.verify.genome import COMPLEMENT, check_genome
 from src.verify.run import verify_sequences
 from src.verify.values import check_values
-from tests.helpers import DATA_OVERRIDES, SEQS, write_split_file
+from tests.helpers import DATA_OVERRIDES, SEQS, write_fasta, write_split_file
 
 REPO = Path(src.__file__).resolve().parents[1]
 #: Train files (dataset, RBP, replicate), unshifted: their genes agree on coordinates.
@@ -34,20 +34,6 @@ REGIONS = ["CDS", "five_prime_UTR", "three_prime_UTR", "intron"]
 L = 7
 #: Synthetic gene IDs are g1, g2, g3; quoted, because [ starts a list in Hydra's overrides.
 GENE_PATTERN = "verify.gene_id_pattern='g[0-9]+'"
-
-
-def write_fasta(path: Path, sequences: dict[str, str], width: int) -> Path:
-    """Write a FASTA file with ``width`` bases per line, and its ``.fai`` index."""
-    index = []
-    with path.open("wb") as handle:
-        for name, seq in sequences.items():
-            handle.write(f">{name}\n".encode())
-            offset = handle.tell()
-            for i in range(0, len(seq), width):
-                handle.write(f"{seq[i : i + width]}\n".encode())
-            index.append(f"{name}\t{len(seq)}\t{offset}\t{width}\t{width + 1}\n")
-    Path(f"{path}.fai").write_text("".join(index))
-    return path
 
 
 @pytest.fixture

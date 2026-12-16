@@ -113,10 +113,10 @@ genome_fasta: ${oc.env:RNA_BENCHMARK_GENOME,${paths.external}/annotation/hg38/GE
 # GENCODE v44 annotation, the release of rbpkit's gene ids: gene names and types.
 gencode_gtf: ${oc.env:RNA_BENCHMARK_GENCODE,${paths.external}/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz}
 
-# Failure-mode analysis of the CORAL variants (conf/failure_analysis.yaml): one subfolder per
+# Failure-mode analysis of the CORAL variants (appendix/failure_analysis/conf/failure_analysis.yaml): one subfolder per
 # stage (unify/, ...). Its inputs, read only, are the variants' scores on the eCLIP test sites:
 # the pretrained CORAL (DNABERT-2, coral-epoch-9) at every window length, {length} filled in by
-# src/failure_analysis (one <RBP>/ folder of part-*.parquet each), and the collaborator's frozen DNABERT-2
+# appendix/failure_analysis (one <RBP>/ folder of part-*.parquet each), and the collaborator's frozen DNABERT-2
 # and RiNALMo variants (fold 256) on the 1001-nt windows, like coral_rna_fm_eclip_l1001_dir (one
 # <RBP>/scores.parquet each).
 failure_analysis_dir: ${paths.results_dir}/failure_analysis
@@ -124,7 +124,7 @@ coral_attention_length_dir: ${paths.coral_results_dir}/eclip_l{length}_${data.sp
 coral_frozen_dnabert2_eclip_l1001_dir: ${paths.coral_results_dir}/frozen_dnabert2_coral_eclip_l1001_${data.split}
 coral_frozen_rinalmo_eclip_l1001_dir: ${paths.coral_results_dir}/frozen_rinalmo_mega_coral_eclip_l1001_${data.split}
 
-# Performance-heterogeneity analysis (conf/heterogeneity.yaml, docs/HETEROGENEITY.md): why the
+# Performance-heterogeneity analysis (appendix/heterogeneity/): why the
 # variants' AUROC differs between RBPs, RNAs, regions and configurations. Its inputs, read only,
 # are failure_analysis_dir (P2-P5 results), clip_dir (the rbpkit build reports) and the CORAL
 # protein-state caches. data/ holds its own intermediate tables, tables/ the T*.csv results,

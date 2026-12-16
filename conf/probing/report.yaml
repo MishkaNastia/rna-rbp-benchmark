@@ -1,0 +1,18 @@
+# Evaluation of the saved probes (src/probing/report.py, run by scripts/probing/report.py): the
+# bootstrap, the paired contrasts, the leakage sensitivity and the figures. The probes
+# themselves are the pipeline's (conf/probing/probe.yaml); nothing here refits one.
+#
+# The feature sets, the selected RBPs and the probe folder come from conf/probing/probe.yaml
+# through src.probing.probe.load_probe_config; this file holds only the evaluation's settings.
+
+# Per-RBP test AUROC: whole test genes drawn with replacement, the same draws for every feature
+# set of an RBP (seed [seed, CRC-32 of the RBP's name], report.rbp_seed).
+bootstrap:
+  resamples: 1000
+  seed: 42
+  level: 0.95
+
+# Leakage sensitivity: a test window "shares sequence" with train when a train window of the
+# same RBP, chromosome and strand is centred fewer than data.length nt away (the two 201-nt
+# windows overlap). The test AUROC is computed again without those windows. The flag itself is
+# written into predictions.parquet by the probe step (src/probing/leakage.py), not here.

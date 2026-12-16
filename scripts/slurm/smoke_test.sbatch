@@ -25,8 +25,8 @@ set +u
 eval "$("$PIXI" shell-hook --frozen --manifest-path "$W/pixi.toml")"
 set -u
 
-step "imports" python -c "import src.data, src.verify, src.probing, src.failure_analysis, hydra; print('imports ok')"
-for task in prepare verify proteins failure_analysis; do
+step "imports" python -c "import src.data, src.verify, src.probing, hydra; print('imports ok')"
+for task in prepare verify proteins; do
   step "config $task resolves" python -c "
 from src.config import load_config
 load_config('$task')

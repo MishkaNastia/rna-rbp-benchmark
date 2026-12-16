@@ -40,8 +40,7 @@ from src.data.identifiers import (
     make_site_id,
     site_id_payload,
 )
-from src.data.labels import add_binary_label
-from src.data.metadata import METADATA_DTYPES, add_experiment_metadata
+from src.data.metadata import METADATA_DTYPES, add_binary_label, add_experiment_metadata
 from src.data.pipeline import (
     ProcessedFile,
     ProcessedFiles,

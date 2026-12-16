@@ -34,32 +34,3 @@ def onehot(seqs: Sequence[str]) -> np.ndarray:
     out = np.zeros((codes.shape[0], codes.shape[1], len(ALPHABET)), dtype=np.float32)
     np.put_along_axis(out, codes[:, :, None].astype(np.int64), 1.0, axis=2)
     return out.reshape(codes.shape[0], -1)
-
-
-def kmer_index(seqs: Sequence[str], k: int = 4) -> np.ndarray:
-    """Column of every overlapping k-mer, ``[n, L - k + 1]`` int64.
-
-    Entry ``[w, s]`` is the k-mer starting at position ``s`` of window ``w``, its letters read
-    as base-4 digits (A 0, C 1, G 2, T 3). :func:`kmer_frequencies` and
-    :mod:`src.probing.motifs` share this coding.
-    """
-    codes = encode_letters(seqs).astype(np.int64)
-    starts = codes.shape[1] - k + 1
-    if starts < 1:
-        raise ValueError(f"windows shorter than k={k}")
-    index = np.zeros((codes.shape[0], starts), dtype=np.int64)
-    for offset in range(k):
-        index = index * len(ALPHABET) + codes[:, offset : offset + starts]
-    return index
-
-
-def kmer_frequencies(seqs: Sequence[str], k: int = 4) -> np.ndarray:
-    """Frequencies of the overlapping k-mers, ``[n, 4**k]`` float32, each row summing to 1.
-
-    Column ``j`` is the k-mer whose letters, read as base-4 digits (A 0 … T 3), give ``j``.
-    """
-    index = kmer_index(seqs, k)
-    n, windows = index.shape
-    counts = np.zeros((n, len(ALPHABET) ** k), dtype=np.float32)
-    np.add.at(counts, (np.repeat(np.arange(n), windows), index.ravel()), 1.0)
-    return counts / windows

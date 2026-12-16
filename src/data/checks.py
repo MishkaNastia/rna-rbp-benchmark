@@ -281,7 +281,7 @@ def check_labels(
     Parameters
     ----------
     sites : pandas.DataFrame
-        Output of :func:`src.data.labels.add_binary_label`.
+        Output of :func:`src.data.metadata.add_binary_label`.
     source, target : str
         Boolean column and label column.
 

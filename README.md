@@ -1,109 +1,103 @@
 # rna-rbp-benchmark
 
-Do RNA language models know where an RNA-binding protein binds?
+**Do RNA language models know where an RNA-binding protein binds?**
 
-This repository benchmarks pretrained RNA and DNA sequence models on a single, deliberately
-hard question: given a fixed-length RNA window, is the nucleotide at its centre an eCLIP
-crosslink site of a given RBP, or a matched negative drawn from the same gene, the same genomic
-region and the same centre nucleotide? Because positives and negatives are matched that
-closely, a model cannot win by learning which genes or which regions are bound — it has to read
-the local sequence.
+Given a fixed-length RNA window, is the nucleotide at its centre an eCLIP crosslink site of a
+given RBP, or a matched negative drawn from the same gene, the same genomic region and the same
+centre nucleotide? Because positives and negatives are matched that closely, a model cannot win
+by learning which genes or which regions are bound — it has to read the local sequence.
 
-The benchmark evaluates a published RNA-protein interaction model (CORAL) on this task, trains
-its interaction head on frozen encoders, probes the encoders' embeddings linearly, and then
-investigates in detail *why* performance comes out the way it does.
+The project asks that question of a published RNA–protein interaction model (CORAL), of its
+head retrained on four frozen RNA/DNA encoders, and of the encoders' embeddings directly.
 
-## Research questions
+## The four experiments
 
-1. **Does a published RNA-protein interaction model transfer to crosslink-site resolution?**
-   CORAL's released model is applied to 1,170,024 matched eCLIP windows from 98 RBPs.
-   Answer: no — macro-RBP AUROC 0.482, at or below chance.
-2. **Is the interaction head or the RNA encoder the limit?** CORAL's cross-attention head is
-   retrained on frozen RNA-FM and on frozen full-length HydraRNA encoders, on CORAL's own
-   RNA-protein dataset.
-3. **Does the encoder need more RNA context?** The same site is scored inside windows from 101
-   to 1,001 nt, and inside a full-length encoding, to see whether context changes the call.
-4. **Is the information there at all, in a linearly readable form?** One L2 logistic regression
-   per RBP on frozen final-layer embeddings of DNABERT-2, RNA-FM, RiNALMo-mega and HydraRNA,
-   against a positional one-hot and a 4-mer frequency baseline.
-5. **Why does discrimination differ so much between RBPs?** A five-stage failure analysis and a
-   statistical investigation of RNA length, genomic region, repeat content, protein family and
-   similarity to the models' training data.
+| # | Question | Answer | Figure |
+|---|---|---|---|
+| 1 | Does replacing CORAL's DNA encoder with an RNA encoder give a better model **on CORAL's own task**? | Marginally, and the ranking is RNA-FM > DNABERT-2 > RiNALMo-mega > HydraRNA (validation MCC 0.617 / 0.582 / 0.536 / 0.518) | [`figures/fig1_coral_validation.png`](figures/fig1_coral_validation.png) |
+| 2 | Is crosslink status **linearly readable** from frozen embeddings? | Yes, but barely and only locally: RNA-FM 0.790 AUROC against a positional one-hot baseline at 0.755 | [`figures/fig2_linear_probing.png`](figures/fig2_linear_probing.png) |
+| 3 | Does CORAL **transfer** to crosslink-site resolution, and does a wider window help? | No. Every arm is at or below chance (0.472–0.500). Length helps monotonically, but only towards chance | [`figures/fig3_zero_shot_length.png`](figures/fig3_zero_shot_length.png) |
+| 4 | Does the encoder benefit from **more RNA context** at the same readout? | No: a precise null for RNA-FM (−0.00004), and null for HydraRNA up to a whole pre-mRNA | [`figures/fig4_sequence_context.png`](figures/fig4_sequence_context.png) |
 
-## Pipeline overview
+The numbers behind every figure, every metric we have, are the CSVs beside them;
+[`figures/README.md`](figures/README.md) is the caption, the provenance and the caveats of each.
+
+Everything else the project did — the failure analysis, the heterogeneity study, the motif and
+GC work, protein swapping, 4-mer baselines, the mean-pooled probes, the research audit — is kept
+in [`appendix/`](appendix/README.md), out of the pipeline.
+
+## Pipeline
 
 ```
   ENCODE eCLIP crosslink GFFs  (hg19 -> hg38 CrossMap liftOver)
                 │
-                │  rbpkit 0.1.0  ── PRIVATE, not distributed here (see "Dataset preparation")
+                │  rbpkit 0.1.0  ── PRIVATE, not distributed here (see "Dataset")
                 ▼
   per-RBP site tables: positives + matched negatives, gene-level 80/10/10 split
                 │
-                │  this repository, src/data  ── scripts/prepare_sequences.py
+                │  scripts/prepare_sequences.py      src/data/
                 ▼
-  fixed-length windows, L in {101, 201, 401, 801, 1001}, 19 columns
-                │                               └── src/verify: independent re-derivation
-                │
+  fixed-length windows, L in {101, 201, 401, 801, 1001}
+                │                └── scripts/verify_sequences.py: independent re-derivation
      ┌──────────┼───────────────────────┬────────────────────────┐
      ▼          ▼                       ▼                        ▼
- CORAL      frozen-encoder CORAL   linear probes          context experiments
- inference  heads (RNA-FM,         (4 encoders +          (window length,
- (released) HydraRNA)              2 baselines)           full-length encoding)
+ experiment 3   experiment 1        experiment 2           experiment 4
+ released       frozen-encoder      linear probes          context arms
+ CORAL          CORAL heads         (4 encoders +          (201 nt readout inside
+ inference      (fold 256)          one-hot)                up to a whole pre-mRNA)
      │          │                       │                        │
      └──────────┴───────────┬───────────┴────────────────────────┘
                             ▼
-              failure analysis (5 stages) + heterogeneity analysis
-                            ▼
-                 analysis notebooks -> figures and tables
+              scripts/make_figures.py  ->  figures/*.csv  ->  figures/*.png
 ```
 
 ## Repository structure
 
 ```
-conf/           Hydra configs, one per task (prepare, verify, proteins, coral*, failure_analysis)
-                plus shared groups paths/, data/, fold/ and the non-Hydra probing/ configs
-src/            the package; no Hydra, no hard-coded paths
+figures/        the four figures, their CSVs, and figure 1's vendored inputs (tracked)
+conf/           Hydra configs, one per task, plus the shared groups paths/, data/, fold/
+src/            the package: no Hydra, no hard-coded paths
   data/           rbpkit input -> fixed-length windows
   verify/         an independent re-derivation of a written set, sharing no code with data/
   proteins/       the RBP protein registry
-  coral_pipeline/ CORAL loading, tokenization, inference, and the RNA-FM / HydraRNA variants
-  probing/        linear probing of frozen encoders
-  failure_analysis/  the five-stage analysis of why the released model fails
-  heterogeneity/  why discrimination differs between RBPs
-  analysis/       dataset description tables
+  coral_pipeline/ CORAL loading, tokenization, inference, the RNA-FM / HydraRNA variants
+  probing/        linear probing of frozen encoders, including its evaluation (report.py)
+  figures/        collect: saved results -> CSVs;  plot: CSVs -> PNGs
+  analysis/       dataset description tables and the shared figure style
 scripts/        thin entry points, one per task; scripts/slurm/ holds one sbatch per job
-notebooks/      the numbered analysis notebooks (tracked; they load saved outputs only)
+external/       code installed into an external checkout, not imported from src/
+  coral_overlay/  the frozen-encoder overlay for a pinned CORAL clone (a collaborator's)
+appendix/       everything outside the four experiments (appendix/README.md)
 tests/          pytest, CPU only, synthetic data, no checkpoints
 envs/           conda environment files for the three model environments
-docs/           everything in detail
+docs/           the details: data, weights, CORAL, probing, reproducibility, known issues
 metadata/       the committed RBP protein registry
 ```
 
-Nothing large is tracked: no weights, checkpoints, embeddings, datasets or run outputs. They
-live under one storage root and come from the download scripts below.
+Nothing large is tracked: no weights, checkpoints, embeddings, datasets, predictions, logs or
+run outputs. They live under one storage root.
 
 ## Installation
 
-The CPU work (data preparation, the probes, every analysis, the notebooks and the tests) runs in
-one pixi environment:
+The CPU work — data preparation, the probes, every evaluation, the figures and the tests — runs
+in one pixi environment:
 
 ```bash
-git clone <this repository>
-cd rna-rbp-benchmark
+git clone <this repository> && cd rna-rbp-benchmark
 pixi install
-pixi shell            # or prefix each command with: pixi run --
+pixi shell                       # or prefix each command with: pixi run --
 ```
 
 The model steps need their own conda environments, because the three RNA encoders require
 mutually incompatible PyTorch and transformers versions:
 
 ```bash
-conda env create -f envs/coral.yml           # released CORAL (torch 2.6, peft)
-conda env create -f envs/coral-rna-fm.yml    # RNA-FM / RiNALMo (multimolecule)
-conda env create -f envs/coral-hydra-rna.yml # HydraRNA (Python 3.9, mamba-ssm, flash-attn)
+conda env create -f envs/coral.yml            # released CORAL (torch 2.6, peft)
+conda env create -f envs/coral-rna-fm.yml     # RNA-FM / RiNALMo (multimolecule)
+conda env create -f envs/coral-hydra-rna.yml  # HydraRNA (Python 3.9, mamba-ssm, flash-attn)
 ```
 
-Point the storage root at your own copy (everything else is derived from it):
+Point the storage root at your own copy; everything else is derived from it:
 
 ```bash
 export RNA_BENCHMARK_ROOT=/path/to/rna_benchmark
@@ -117,212 +111,296 @@ Check any command's resolved configuration without running it:
 pixi run -- python scripts/prepare_sequences.py data.length=201 --cfg job --resolve
 ```
 
-## Dataset preparation and rbpkit
+## Three ways to reproduce this
+
+| level | what you need | what you get |
+|---|---|---|
+| **1 · the figures** | this repository + pixi | all four figures, in seconds, on a CPU |
+| **2 · the evaluations** | + the model environments, the weights, the storage root | the saved predictions re-scored, the probes refitted |
+| **3 · everything** | + the rbpkit input tables (**not public**) | the window sets rebuilt from the raw eCLIP data |
+
+### Level 1 — the figures, from the tracked CSVs
+
+```bash
+pixi install
+pixi run -- python scripts/make_figures.py figures.stage=plot
+```
+
+No cluster, no `RNA_BENCHMARK_ROOT`, no GPU, no downloads. It rewrites the four PNGs in
+`figures/` from the CSVs beside them. `figures.only=[2]` does one figure.
+
+To rebuild the CSVs themselves from the saved results (needs the storage root):
+
+```bash
+pixi run -- python scripts/make_figures.py figures.stage=collect
+```
+
+And to verify them — every number in every tracked CSV against the table it was collected from,
+writing nothing (also needs the storage root):
+
+```bash
+pixi run -- python scripts/make_figures.py figures.stage=check
+```
+
+## Dataset
 
 **The input data are not distributed with this repository, and neither is the code that made
 them.** The per-RBP site tables were produced by `rbpkit`, a private repository
-(`AI-for-RNA-Biology/rbpkit`) written by a collaborator. This repository starts from rbpkit's
-output.
-
-### What rbpkit did
-
-Only rbpkit's step 1, `prepare`, was used. Per RBP and replicate it reads the crosslink GFFs,
-annotates every site to a gene and a genomic region, extracts the gene sequence in transcript
-orientation, caps and down-samples the positives, samples and matches the negatives, draws the
-gene-level split, and writes one Parquet file per split plus a QC report.
+(`AI-for-RNA-Biology/rbpkit`) written by a collaborator. This repository starts from its output.
 
 | | |
 |---|---|
-| version | rbpkit 0.1.0, run 2026-11-28 |
-| commit | the runs recorded `git_commit: null` (the copy that ran was not a git checkout). Its `src/` is **byte-identical** to public commit `e93aef9b087de534f46739480b4eae177e50834f`; that identity was established by diffing two on-disk trees, not recorded by the run. |
-| genome | GRCh38.p14 (`GRCh38.p14.genome.fa`) |
-| annotation | `gencode.v44.chr_patch_hapl_scaff.annotation.gtf`, and region BEDs built from that same file (CDS 965,218 / 5'UTR 188,154 / 3'UTR 225,921 / intron 1,512,055 intervals) |
-| raw inputs | ENCODE eCLIP crosslink-count GFFs, `<RBP>_<rep>_<ENCSR>_<ENCFF>_<ENCFF>.unique.single_end.xl.sum.gff`. **These hg38 coordinates are CrossMap lift-overs of hg19 files** (chain `hg19ToHg38.over.chain`), not native alignments. |
-| scale | eCLIP: 63 HepG2 and 77 K562 RBPs (42 shared, 98 distinct), replicates 1 and 2; iCLIP: 20 RBPs, produced but never used here |
+| version | rbpkit 0.1.0, run 2026-11-28; the runs recorded `git_commit: null` |
+| genome | GRCh38.p14 |
+| annotation | GENCODE v44 (`chr_patch_hapl_scaff`), region BEDs built from the same file |
+| raw inputs | ENCODE eCLIP crosslink-count GFFs, **hg19→hg38 CrossMap lift-overs** |
+| scale | eCLIP: 63 HepG2 and 77 K562 RBPs (42 shared, 98 distinct), replicates 1 and 2 |
 
-**Positives.** Every annotated crosslink position, capped at `max_pos // 2` = 75,000 per RBP
-replicate; each gene keeps a share proportional to its count and the region mix within a gene is
-preserved. No read-count filter (`min_score: null`); most sites have a count of 1.
+**Positives** are annotated crosslink positions, capped at 75,000 per RBP replicate.
+**Negatives** are one per positive, from the same gene and region, more than 512 nt from any
+crosslink of that RBP, matched on gene × region × position-bin × centre nucleotide — but
+**not** on GC content. **Splits** are by gene, 80/10/10, seed 42. Every parameter, column and
+dtype is in [docs/DATA.md](docs/DATA.md).
 
-**Negatives.** One per kept positive (exactly 1:1), drawn uniformly over the nucleotides of the
-same region inside genes that have at least one positive, and rejected unless the position
-re-classifies to that region, is more than 512 nt from *any* crosslink site of that RBP in *any*
-replicate before filtering, and fits the per-cell caps. A matching cell is
-**gene × region × position-bin (10 bins) × centre nucleotide**. GC content is deliberately *not*
-matched. With `backfill: false` a cell that cannot be filled drops its own surplus positives
-rather than accept a weaker negative — which is why the data end up 93-95 % intronic.
-
-**Split.** By gene, 80/10/10, seed 42, decided once for both replicates of an RBP, so no gene
-crosses splits. Paralogs *do* cross: about 29 % of test genes have a homologue in train. rbpkit
-can split by homology; it was not asked to.
-
-**Region labels.** From the BEDs, with priority CDS > 5'UTR > 3'UTR > intron; a position in none
-of them is dropped. Negatives are sampled only inside genes that have a positive, so this is a
-*within-gene* binding task — unbound genes never appear.
-
-The full parameter set, every column with its dtype, the two-rows-per-gene layout and a synthetic
-example are in **[docs/DATA.md](docs/DATA.md)**.
-
-### The command that was run
-
-Verified from the collaborator's job script; one RBP per SLURM array task:
-
-```bash
-# in the rbpkit checkout
-pixi run --locked python -m rbpkit.prepare \
-  --config-dir configs/prepare \
-  --config-name hg38_eCLIP_HepG2_usable_rigorous \
-  "rbp_filter=[<RBP>]"
-```
-
-The production configs (`hg38_eCLIP_{HepG2,K562}_usable_rigorous.yaml`) are **not** in the public
-rbpkit repository; their contents are reproduced parameter by parameter in
-[docs/DATA.md](docs/DATA.md). The `sbatch` submission line itself was never logged, and the iCLIP
-run's config and command are gone, although its outputs and parameters survive.
-
-### Expected input layout
+Expected input layout:
 
 ```
 $RNA_BENCHMARK_ROOT/clip_processed/
 └── eCLIP_HepG2/                      # or eCLIP_K562, iCLIP
     └── AUH/
-        ├── rep1_train.parquet        # 15 columns, two rows per gene (positives, negatives)
+        ├── rep1_train.parquet        # 15 columns, two rows per gene
         ├── rep1_val.parquet
         ├── rep1_test.parquet
-        ├── rep1_report.json          # parameters, provenance, counts, QC
-        └── gtfs/                     # IGV tracks; nothing here reads them
+        └── rep1_report.json          # parameters, provenance, counts, QC
 ```
 
-### Building the windows
+Build and verify a window set (level 3):
 
 ```bash
 pixi run -- python scripts/prepare_sequences.py data.length=201
 pixi run -- python scripts/verify_sequences.py data.length=201   # independent re-derivation
-# on the cluster, one job per length and split:
 sbatch scripts/slurm/prepare_sequences.sbatch data.length=201 data.split=test
 ```
 
+`prepare` writes `sequences/L201/<RBP>/test.parquet` (1,170,024 windows for the test split) plus
+a report folder; `verify` re-derives every row from the raw tables with code that shares nothing
+with the pipeline and checks each window against the genome FASTA.
+
 ## Model weights
 
-Nothing is tracked in Git or Git LFS. Pretrained weights come from their official sources; our
-own trained checkpoints come from the Hugging Face Hub.
-
 ```bash
-bash scripts/download_pretrained_weights.sh      # RNA-FM, RiNALMo-mega, ESM-2, at pinned revisions
+bash scripts/download_pretrained_weights.sh      # RNA-FM, RiNALMo-mega, ESM-2, pinned revisions
 bash scripts/download_trained_weights.sh --list  # what we trained
 bash scripts/download_trained_weights.sh         # the checkpoint the results use
 ```
 
-CORAL and HydraRNA are cloned and downloaded manually; the first script prints the exact steps.
-Every source, revision, sha256 and the expected directory layout are in
-**[docs/WEIGHTS.md](docs/WEIGHTS.md)**, which also says what is *not* ours to publish.
+CORAL and HydraRNA need a browser; the first script prints the exact addresses and target
+folders. Every source, revision, sha256 and the expected layout are in
+[docs/WEIGHTS.md](docs/WEIGHTS.md), which also lists what is **not** ours to publish and what a
+reader outside this group therefore cannot obtain.
 
-## Running the experiments
+## Reproducing each experiment
 
-Each experiment's research question, configuration, command, environment, outputs and reported
-numbers are in **[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md)**. The short form:
+Every command is run from the repository root. `sbatch` lines are UBELIX SLURM jobs; the plain
+`python` lines run anywhere with the right environment.
 
-| experiment | command | detail |
-|---|---|---|
-| Prepare the windows | `python scripts/prepare_sequences.py data.length=201` | [docs/DATA.md](docs/DATA.md) |
-| Verify a prepared set | `python scripts/verify_sequences.py data.length=201` | [docs/DATA.md](docs/DATA.md) |
-| Protein registry | `python scripts/prepare_proteins.py proteins.manifest_dir=<dir>` | [docs/INPUT_REGISTRY.md](docs/INPUT_REGISTRY.md) |
-| Released CORAL on eCLIP | `sbatch scripts/slurm/predict_coral.sbatch <RBP>` | [docs/CORAL.md](docs/CORAL.md) |
-| Frozen RNA-FM CORAL head | `sbatch scripts/slurm/train_coral_rna_fm.sbatch` | [docs/CORAL.md](docs/CORAL.md) §7 |
-| Frozen HydraRNA CORAL head | `sbatch scripts/slurm/train_coral_hydra_rna.sbatch` | [docs/HYDRARNA.md](docs/HYDRARNA.md) |
-| Context experiments | `sbatch scripts/slurm/hydra_rna_context.sbatch full_length` | [docs/HYDRARNA_CONTEXT_REPORT.md](docs/HYDRARNA_CONTEXT_REPORT.md) |
-| Failure analysis (5 stages) | `sbatch scripts/slurm/unify_predictions.sbatch`, then P2-P5 | [docs/FAILURE_ANALYSIS.md](docs/FAILURE_ANALYSIS.md) |
-| Linear probing | `python scripts/probing/select_sites.py`, then the embed/probe/report jobs | [docs/PROBING.md](docs/PROBING.md) |
-| Heterogeneity analysis | `python scripts/heterogeneity/...` | [docs/HETEROGENEITY.md](docs/HETEROGENEITY.md) |
+### Experiment 1 · CORAL validation and encoder replacement
 
-Jobs are submitted from the repository root and pass Hydra overrides straight through. Array
-jobs run one RBP per task.
+Trains CORAL's cross-attention head on a frozen encoder, on CORAL's own fold 256, and reports
+accuracy, F1 and MCC on that fold's validation split.
+
+| | |
+|---|---|
+| inputs | CORAL's benchmark splits, the ESM-2 LoRA protein-state cache, the frozen encoder's weights |
+| config | `conf/coral_rna_fm.yaml`, `conf/coral_hydra_rna.yaml`, `conf/fold/coral_componentwise_256.yaml` |
+| hardware | one H100 (HydraRNA: 1 h 48 min) or one rtx4090 (RNA-FM) |
+| outputs | `<root>/results/coral_*/componentwise_splits_60_80/fold_256/metrics.csv`, checkpoints under `<root>/checkpoints/` |
+
+```bash
+# the protein-state cache, once (GPU, coral environment)
+sbatch scripts/slurm/cache_hydra_rna_states.sbatch
+
+# train (from scratch)
+sbatch scripts/slurm/train_coral_rna_fm.sbatch
+sbatch scripts/slurm/train_coral_hydra_rna.sbatch
+
+# or evaluate an existing checkpoint
+pixi run -- python scripts/evaluate_coral_hydra_rna.py
+pixi run -- python scripts/evaluate_coral_rna_fm.py
+
+# the figure
+pixi run -- python scripts/make_figures.py figures.only=[1]
+```
+
+The frozen **DNABERT-2** and **RiNALMo-mega** heads are a collaborator's runs: their code is
+vendored in `external/coral_overlay/` (it is installed into a pinned CORAL checkout, not
+imported from `src/`) and their jobs are in `external/coral_overlay/rna_fm_overlay/jobs/`. Their
+weights are not redistributed; their saved metrics are in `figures/data/coral_validation/`.
+
+**Read figure 1 with its caveats**: the two panels are different folds, the epoch is chosen on
+the split it is reported on, and the released checkpoint's training set reuses 82.3 % of fold
+2161's validation positives. [`figures/README.md`](figures/README.md) states all of them.
+
+### Experiment 2 · Linear probing, 63 HepG2 RBPs
+
+One L2 logistic regression per RBP on frozen final-layer embeddings of the target nucleotide,
+against a positional one-hot baseline.
+
+| | |
+|---|---|
+| inputs | the 201-nt window sets, the four encoders' weights |
+| config | `conf/probing/{config,selection,embed,extension,probe,report}.yaml` |
+| hardware | ≈12 GPU-h (rtx4090) to embed, ≈7 CPU-h to fit 315 probes |
+| outputs | `<root>/linear_probing/` — per probe `metrics.json`, `sweep.csv`, `predictions.parquet`; the summary in `appendix/summary_all63/` |
+
+```bash
+pixi run -- python scripts/probing/select_rbps.py          # 1. choose the RBPs
+pixi run -- python scripts/probing/select_sites.py         # 2. the site table (15 RBPs)
+pixi run -- python scripts/probing/build_extension_sites.py  #    the other 48
+sbatch scripts/slurm/probing/embed.sbatch                  # 3. embed  (GPU, one job per encoder)
+sbatch scripts/slurm/probing/probe.sbatch                  # 4. fit    (CPU array, one per RBP)
+sbatch scripts/slurm/probing/report.sbatch --all63         # 5. evaluate
+pixi run -- python scripts/make_figures.py figures.only=[2]
+```
+
+Step 5 (`src/probing/report.py`) is what produces the per-RBP table, the aggregates, the
+intervals and the paired contrasts that figure 2 plots. The feature sets are fixed in
+`conf/probing/probe.yaml` to the four target-nucleotide embeddings and one-hot; the mean-pooled
+and 4-mer sets of earlier versions were dropped (their saved probes are under
+`<root>/linear_probing/_dropped/`).
+
+### Experiment 3 · Zero-shot CORAL on eCLIP, and window length
+
+Scores the released CORAL, and the three frozen-encoder heads, on the eCLIP test windows.
+
+| | |
+|---|---|
+| inputs | the window sets at all five lengths, the released CORAL checkpoint, the protein-state cache |
+| config | `conf/coral.yaml` |
+| hardware | GPU array, one RBP per task; 179 GB of saved scores in total |
+| outputs | `<root>/CORAL/results/eclip_l*_test_classification_metrics/`, and the harmonised per-run tables the figure reads |
+
+```bash
+# windows at every length (level 3 only)
+for L in 101 201 401 801 1001; do
+  sbatch scripts/slurm/prepare_sequences.sbatch data.length=$L data.split=test
+done
+
+# released CORAL, one job per RBP
+sbatch scripts/slurm/predict_coral.sbatch <RBP>
+
+pixi run -- python scripts/make_figures.py figures.only=[3]
+```
+
+The eight runs were harmonised onto one site set and scored by the P2 stage of the failure
+analysis, which now lives in the appendix. Figure 3's `collect` stage reads those saved tables —
+it imports no appendix code, and `figures.stage=plot` does not need them at all. To re-run that
+aggregation: `python appendix/failure_analysis/scripts/failure_analysis.py stage=baseline`.
+
+### Experiment 4 · Extended sequence context
+
+Encodes a longer input and reads the same 201-nt slice out of it.
+
+| | |
+|---|---|
+| inputs | the window sets, the gene sequences, the frozen RNA-FM and HydraRNA heads |
+| config | `conf/coral_rna_fm_context.yaml`, `conf/coral_hydra_rna_context.yaml` |
+| hardware | GPU array; the HydraRNA 10 kb arm is 8.6 GPU-h over 140 tasks |
+| outputs | `<root>/results/coral_{rna_fm,hydra_rna}/eclip_context*/summary.csv`, `differences.csv`, `strata.csv` |
+
+```bash
+# RNA-FM: 201 nt control against a 201-nt slice of a 1,001-nt encoding
+sbatch scripts/slurm/predict_coral_rna_fm_context.sbatch
+sbatch scripts/slurm/compare_coral_rna_fm_context.sbatch
+
+# HydraRNA: 1,001 / 4,095 / 10,239 nt and whole pre-mRNA
+sbatch scripts/slurm/hydra_rna_context.sbatch full_length
+sbatch scripts/slurm/hydra_rna_context.sbatch increasing_context_100k
+
+pixi run -- python scripts/make_figures.py figures.only=[4]
+```
+
+The two HydraRNA experiments use **different site subsets** (13,398 sites in genes of
+1,001–10,240 nt; 99,960 sites in genes longer than that) and each comparison is paired inside
+its own subset. Rows of figure 4 are therefore not comparable with one another — the figure and
+its README say so.
 
 ## Results
 
 | question | headline |
 |---|---|
-| Released CORAL on matched eCLIP windows | macro-RBP AUROC **0.482** (pooled 0.487, macro-F1 0.412) over 1,170,024 windows — at or below chance |
-| CORAL head on a frozen RNA-FM encoder, CORAL's own data | validation accuracy 0.803, F1 0.820, MCC 0.617 (one fold, validation-selected) |
-| CORAL head on a frozen full-length HydraRNA encoder | validation accuracy 0.754, F1 0.776, MCC 0.518; overfits after epoch 3 |
-| More RNA context | no effect: mean AUROC change −0.00004 (95 % CI −0.006 to +0.006) for RNA-FM; likewise for HydraRNA across five window lengths |
-| Linear probes, 63 RBPs × 10 feature sets | RNA-FM site vector **0.790**, RiNALMo-mega 0.786, HydraRNA 0.783, positional one-hot 0.755, DNABERT-2 0.742, 4-mer 0.722 |
-| What the probes use | the site vector beats one-hot by 0.028-0.035 in 57-62 of 63 RBPs; the window mean does not. Positives are GC-richer than their matched negatives in 60 of 63 RBPs, and GC was not matched |
-| Spread between RBPs | RBP identity explains about 82 % of the variance of the 630 probe AUROCs; the feature set about 13 % |
+| Released CORAL on matched eCLIP windows | macro-RBP AUROC **0.482** at 201 nt (0.472–0.496 across five lengths) — at or below chance |
+| CORAL head on frozen encoders, CORAL's own fold | validation MCC **0.617** (RNA-FM), 0.582 (DNABERT-2), 0.536 (RiNALMo-mega), 0.518 (HydraRNA) |
+| The same four encoders, zero-shot on eCLIP | the ranking **inverts**: DNABERT-2 0.4997, RNA-FM 0.4777, RiNALMo-mega 0.4732 |
+| Window length | +0.0240 AUROC from 101 to 1,001 nt (p < 1e-4, better in 65 of 98 RBPs), macro-F1 moves the other way |
+| More context at the same readout | RNA-FM −0.00004 [−0.0061, +0.0061]; HydraRNA null to a whole pre-mRNA |
+| Linear probes | RNA-FM **0.790**, RiNALMo-mega 0.786, HydraRNA 0.783, one-hot 0.755, DNABERT-2 0.742 |
+| What the probes use | the site vector beats one-hot by +0.028 to +0.035 in 57–62 of 63 RBPs; the window mean does not |
 
-Every number above is read from a saved output file; the notebooks regenerate them.
+Every number is read from a saved output file. `figures/*.csv` holds them with their intervals.
 
-## Reproducing the analyses and figures
-
-Three levels, described in full in [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md):
-
-1. **Figures and tables from saved results** — this repository, the pixi environment and the
-   result files. This is what the notebooks do.
-2. **Evaluation from trained checkpoints** — add the model environments and the downloaded
-   weights.
-3. **Everything from scratch** — needs the eCLIP input tables, which are not public.
-
-### Quickstart (level 1)
-
-```bash
-pixi install && pixi shell
-export RNA_BENCHMARK_ROOT=/path/to/rna_benchmark
-jupyter lab notebooks/
-```
-
-Each notebook loads saved outputs, imports from `src/`, defines no pipeline code, and runs top
-to bottom in a fresh kernel.
-
-| notebook | research question | loads |
-|---|---|---|
-| `01_dataset.ipynb` | What is in the benchmark, and are the windows correct? | the rbpkit inputs, `sequences/L201/`, its report folder, the reference genome |
-| `02_pipeline_demo.ipynb` | How is a window built, and does the pipeline hold together? | the integration subset; the demo sequence set goes to a temporary folder |
-| `03_probing_results.ipynb` | Can a linear probe read crosslink status from frozen embeddings? | `linear_probing/summary_all63/` |
-| `04_motifs_and_predictability.ipynb` | Do sequence motifs explain which RBPs are easy? | `linear_probing/motifs/` + the probe AUROCs |
-| `05_coral_failure_and_context.ipynb` | Why is the released model non-discriminative, and does context help? | `results/failure_analysis/`, the context-experiment summaries |
-| `06_heterogeneity.ipynb` | Why does discrimination differ between RBPs? | `results/heterogeneity/` |
-
-## Reproducibility limitations
+## Limitations
 
 Stated here rather than glossed over; the full list is in
-[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) and the known defects are in
+[docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) and the known defects in
 [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
-- **The input data cannot be regenerated by an outside reader.** rbpkit is private, its
+**Of the science**
+
+- **Two comparisons have no held-out test set.** The CORAL-fold runs use the validation split
+  both to select the epoch and to report the metric.
+- **The released checkpoint has seen its evaluation folds.** 82.3 % of fold 2161's validation
+  positives, and 70.5 % of fold 256's, appear as positive training pairs of the checkpoint that
+  scores them. Any absolute number from those folds reflects reuse of pairs, not generalisation.
+- **No positive control on CORAL's published benchmark.** The archive needed to reproduce
+  CORAL's own reported numbers is not on disk, so "CORAL scores 0.48 on eCLIP" cannot be fully
+  separated from "our inference stack scores 0.48 on everything". Two checks make an
+  implementation error unlikely: a bit-identical reproduction of a colleague's independent
+  implementation on QKI, and a cognate PDB pair scoring 0.965.
+- **n = 1 everywhere.** One fold, one seed, no replicate, for all four frozen-encoder runs.
+- **Known biases, disclosed not fixed.** GC content was not matched between positives and
+  negatives (and positives are GC-richer in 60 of 63 RBPs); paralogs cross the gene-level splits
+  (~29 % of test genes have a homologue in train); shifted windows are commoner among negatives;
+  some identical windows carry opposite labels.
+- **DNABERT-2's probe deficit is confounded** with its BPE tokenisation (its "target token"
+  spans 5.74 nt on average against exactly 1 nt for the RNA models).
+
+**Of the reproduction**
+
+- **The input data cannot be regenerated by an outside reader**: rbpkit is private, its
   production configs are not in its public repository, and the run recorded no commit.
-- **The ENCODE provenance is incomplete**: no release, no download date, no checksums. The
-  accessions in the file names are the only link back to the portal.
-- **The eCLIP coordinates are hg19→hg38 lift-overs**; the CrossMap version and the unmapped
-  counts were not recorded.
-- **Some results are a collaborator's**, not ours: the released-CORAL eCLIP scores, the frozen
-  DNABERT-2 and RiNALMo-mega heads, and the RNA-FM `epoch-4.pt`. Our ports reproduce their
-  scores where we could check (QKI to within 5e-9 in probability), but their files and the
-  attention-localization analysis are not redistributed here.
-- **Sixteen numbers quoted in [docs/CORAL_FAILURE.md](docs/CORAL_FAILURE.md) have no saved
-  artefact** — those measurements printed to stdout. Reproducing them means re-running the jobs.
-- **Two model comparisons have no held-out test set**: the CORAL-fold runs use the validation
-  split both to select the epoch and to report the metric.
-- **Known biases that are disclosed, not fixed**: GC content was not matched between positives
-  and negatives; paralogs cross the gene-level splits; shifted windows are far more frequent
-  among negatives; some identical windows carry opposite labels.
+- **The ENCODE provenance is incomplete**: no release, no download date, no checksums.
+- **Some results are a collaborator's**: the released-CORAL eCLIP scores, the frozen DNABERT-2
+  and RiNALMo-mega heads and the RNA-FM `epoch-4.pt`. Their metrics are in `figures/*.csv`;
+  their weights are not redistributed here.
+- **Only the 201-nt set was independently verified.** The other four lengths rely on
+  in-pipeline checks.
+- **Level 1 and level 1b are the only paths run end to end here.** `figures.stage=plot` made
+  the committed PNGs and `figures.stage=collect` made the committed CSVs. Levels 2 and 3 are
+  written from the record of the runs that produced the results, not re-executed since the
+  2026-12-16 restructuring. `docs/REPRODUCIBILITY.md` lists, path by path, what was run and what
+  was not.
+- **Probing steps 1-4 need one setting before they will run.** The train and validation windows
+  came from a collaborator's own directory, which is no longer named in the config;
+  `conf/probing/config.yaml` `paths.window_sets` must be pointed at a copy of them, or they must
+  be regenerated (`docs/PROBING.md`). Steps 1-4 are not needed to redraw figure 2.
 
 ## References and acknowledgements
 
 - **CORAL** — [github.com/MarioCatalano99/Coral](https://github.com/MarioCatalano99/Coral),
-  commit `2ad656c8`, Apache-2.0. Released weights and component-wise splits on Zenodo
-  (`10.5281/zenodo.19729892`, `10.5281/zenodo.19730809`).
+  commit `2ad656c8`, Apache-2.0; weights and splits on Zenodo (`10.5281/zenodo.19729892`,
+  `10.5281/zenodo.19730809`).
 - **HydraRNA** — [github.com/GuipengLi/HydraRNA](https://github.com/GuipengLi/HydraRNA),
   commit `2a3f5a2`, MIT.
-- **RNA-FM** and **RiNALMo-mega** — `multimolecule/rnafm`, `multimolecule/rinalmo-mega` on the
-  Hugging Face Hub, at the revisions pinned in [docs/WEIGHTS.md](docs/WEIGHTS.md).
+- **RNA-FM**, **RiNALMo-mega** — `multimolecule/rnafm`, `multimolecule/rinalmo-mega`, at the
+  revisions pinned in [docs/WEIGHTS.md](docs/WEIGHTS.md).
 - **DNABERT-2** — `zhihan1996/DNABERT-2-117M`, used through the CORAL checkout.
 - **ESM-2** — `facebook/esm2_t30_150M_UR50D`.
-- **GENCODE v44** and **GRCh38.p14**; repeat annotation from the UCSC `rmsk` track; RBP motifs
-  from ATtRACT and CIS-BP; protein sequences from UniProtKB.
+- **GENCODE v44**, **GRCh38.p14**, UCSC `rmsk`, ATtRACT and CIS-BP motifs, UniProtKB.
 - **ENCODE eCLIP** — the underlying crosslink data.
 - **rbpkit** — `AI-for-RNA-Biology/rbpkit` (private), which produced every input table.
 
 The input tables, the protein-state caches, the released-CORAL eCLIP scores, the frozen
-DNABERT-2 and RiNALMo-mega heads, the RNA-FM checkpoint, and the probing train/validation
-windows are the work of collaborators in this group and are not redistributed here. No licence
-is attached to this repository yet.
+DNABERT-2 and RiNALMo-mega heads, the RNA-FM checkpoint and the probing train/validation windows
+are the work of collaborators in this group and are not redistributed here. No licence is
+attached to this repository yet.

@@ -26,11 +26,19 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "ipykernel"]
 
+# appendix/: the probing analyses and the CORAL failure analysis, parked out of the pipeline
+# (appendix/README.md); a package, so its modules import as appendix.report, appendix.motifs and
+# appendix.failure_analysis.<module>.
 [tool.setuptools.packages.find]
-include = ["src*"]
+include = ["src*", "appendix*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = [
+    "tests",
+    "appendix/failure_analysis/tests",
+    "appendix/heterogeneity/tests",
+    "appendix/motifs/tests",
+]
 # Real-data tests are opt-in: `pytest -m realdata` (the last -m wins over this one).
 # CORAL tests need the CORAL environment and the real weights: `pytest -m coral`.
 # RNA-FM CORAL tests need the coral-rna-fm environment and RNA-FM: `pytest -m coral_rna_fm`.
@@ -45,6 +53,13 @@ markers = [
 line-length = 100
 # scripts/originals: a collaborator's original scripts and their vendored CORAL overlay, kept on
 # this machine only and never part of the repository, so they are never reformatted or fixed.
-# research_audit: another session's working notes. docs/CORAL_FAILURE.md: its code blocks are a
-# verbatim record of commands that were run, so they are not reformatted.
-extend-exclude = ["scripts/originals", "research_audit", "docs/CORAL_FAILURE.md"]
+# appendix/research_audit: another session's working notes. appendix/failure_analysis/docs/CORAL_FAILURE.md:
+# its code blocks are a verbatim record of commands that were run, so they are not reformatted.
+# external/coral_overlay: a collaborator's code, kept as they published it; it is copied verbatim
+# into a pinned CORAL checkout, so it follows CORAL's style.
+extend-exclude = [
+    "scripts/originals",
+    "external",
+    "appendix/research_audit",
+    "appendix/failure_analysis/docs/CORAL_FAILURE.md",
+]

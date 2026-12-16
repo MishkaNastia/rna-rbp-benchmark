@@ -12,13 +12,15 @@ paths:
   clip_dir: "{root}/clip_processed"
   # 201-nt windows, read only, each split with its run report (load_sequence_set checks the
   # files against it). Test: our sequence set (2026-12-04). Train and val: the same pipeline
-  # and settings at commit a4f5082, run by vhohenesche on 2026-12-09 (README.md there).
+  # and settings at commit a4f5082, run by a collaborator on 2026-12-09 (README.md there).
   test_windows: "{root}/sequences/L201"
   test_report: "{root}/sequences/reports/L201/test"
-  # Train and val came from a colleague's run of this same pipeline; they are not under
-  # paths.root. Point {window_sets} at your own copy, or regenerate both splits with
+  # Train and val came from a colleague's run of this same pipeline and were read from that
+  # person's own directory, which is not under paths.root and is not named here. The default
+  # below does not exist yet: before rerunning the probes, either point {window_sets} at a copy
+  # of those two splits or regenerate them with
   # `python scripts/prepare_sequences.py data.split=train` (docs/PROBING.md).
-  window_sets: /storage/research/dbmr_luisierlab/temp/vhohenesche/sequences_window_sets
+  window_sets: "{root}/sequences_window_sets"
   train_windows: "{window_sets}/L201"
   train_report: "{window_sets}/reports/L201/train"
   val_windows: "{window_sets}/L201"

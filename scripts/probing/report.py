@@ -1,4 +1,4 @@
-"""Step 5 of the linear probing experiment: evaluate the probes and write the summary."""
+"""Evaluate the saved probes and write the summary tables (src/probing/report.py)."""
 
 import argparse
 import sys
@@ -12,15 +12,18 @@ import pandas as pd
 from src.probing.config import CONFIG_FILE, load_config
 from src.probing.extension import extension_rbps, load_extension
 from src.probing.probe import PROBE_CONFIG_FILE, load_probe_config
-from src.probing.report import summarise
+from src.probing.report import REPORT_CONFIG_FILE, load_report_config, summarise
 from src.probing.selection import load_selection_config
 
 
 def main() -> None:
-    """Build the step-5 summary."""
+    """Build the summary of the saved probes."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", default=str(CONFIG_FILE), help="shared config YAML")
     parser.add_argument("--probe-config", default=str(PROBE_CONFIG_FILE), help="probe YAML")
+    parser.add_argument(
+        "--report-config", default=str(REPORT_CONFIG_FILE), help="the evaluation's own YAML"
+    )
     parser.add_argument(
         "--all63", action="store_true", help="the first 15 and the extension's 48 together"
     )
@@ -48,7 +51,7 @@ def main() -> None:
         summary_dir,
         rbps,
         pcfg["feature_sets"],
-        pcfg["bootstrap"],
+        load_report_config(args.report_config)["bootstrap"],
         overlaps,
         subsets=subsets,
         title=title,

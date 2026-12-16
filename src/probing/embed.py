@@ -15,13 +15,13 @@ import pandas as pd
 import yaml
 from numpy.lib.format import open_memmap
 
-from src.probing.tokens import bpe_layout, per_nucleotide_layout, pool
+from src.probing.tokens import bpe_layout, per_nucleotide_layout, target_vectors
 
 EMBED_CONFIG_FILE = Path(__file__).resolve().parents[2] / "conf" / "probing" / "embed.yaml"
 SITES_CSV = "sites.csv.gz"
 # The columns of the site table's content hash, as src.probing.sites.HASH_COLUMNS.
 HASH_COLUMNS = ["site_id", "seq", "clip_index", "label"]
-VECTORS = ("target", "mean")
+VECTOR = "target"  # the only representation probed: the crosslinked nucleotide
 
 
 def load_embed_config(cfg: Mapping[str, Any], path: str | Path = EMBED_CONFIG_FILE) -> dict:
@@ -95,13 +95,13 @@ def to_alphabet(seqs: Sequence[str], alphabet: str) -> list[str]:
 
 
 class EmbeddingStore:
-    """``target.npy`` and ``mean.npy`` as float32 memmaps, with a resume point.
+    """``target.npy`` as a float32 memmap, with a resume point.
 
     Parameters
     ----------
     out_dir : str or Path
     rows, dim : int
-        Shape of each array.
+        Shape of the array.
     identity : dict
         What the arrays hold (model, table hash, rows, limit); a resumed store must match.
     resume : bool
@@ -134,39 +134,34 @@ class EmbeddingStore:
             self.out_dir.mkdir(parents=True, exist_ok=True)
             self.rows_done = 0
             mode = "w+"
-        self.arrays = {
-            name: open_memmap(
-                self.out_dir / f"{name}.npy", mode=mode, dtype=np.float32, shape=(rows, dim)
-            )
-            for name in VECTORS
-        }
+        self.array = open_memmap(
+            self.out_dir / f"{VECTOR}.npy", mode=mode, dtype=np.float32, shape=(rows, dim)
+        )
         if mode == "w+":
             self.commit(0)
 
-    def write(self, start: int, target: np.ndarray, mean: np.ndarray) -> None:
+    def write(self, start: int, target: np.ndarray) -> None:
         """Put one batch's vectors at rows ``start:start + len(target)``."""
-        self.arrays["target"][start : start + len(target)] = target
-        self.arrays["mean"][start : start + len(mean)] = mean
+        self.array[start : start + len(target)] = target
 
     def commit(self, rows_done: int) -> None:
-        """Flush the arrays, then record ``rows_done`` (written atomically)."""
-        for array in self.arrays.values():
-            array.flush()
+        """Flush the array, then record ``rows_done`` (written atomically)."""
+        self.array.flush()
         temporary = self.progress.with_suffix(".tmp")
         temporary.write_text(json.dumps({"identity": self.identity, "rows_done": rows_done}))
         os.replace(temporary, self.progress)
         self.rows_done = rows_done
 
     def nonfinite(self, chunk: int = 65536) -> dict[str, int]:
-        """Number of NaN or infinite values in each array."""
+        """Number of NaN or infinite values in the array, keyed by its name."""
+        array = self.array
         return {
-            name: int(
+            VECTOR: int(
                 sum(
                     np.count_nonzero(~np.isfinite(array[i : i + chunk]))
                     for i in range(0, len(array), chunk)
                 )
             )
-            for name, array in self.arrays.items()
         }
 
 
@@ -185,8 +180,8 @@ def embed_sites(
     Parameters
     ----------
     encoder
-        Has ``encode(seqs, clip_indices, rows=None)`` returning ``(target, mean)`` NumPy
-        arrays ``[batch, dim]``; ``rows`` (global row numbers) is given for the stored
+        Has ``encode(seqs, clip_indices, rows=None)`` returning the target vectors as a
+        NumPy array ``[batch, dim]``; ``rows`` (global row numbers) is given for the stored
         batches only, so the encoder records statistics once.
     seqs, clip_indices : sequence
         All windows (in the model's letters) and their crosslink positions.
@@ -207,7 +202,7 @@ def embed_sites(
         ``check_seconds`` (the one-at-a-time check) and ``first_batch_seconds`` (includes
         GPU warm-up); ``windows_per_second``, the speed of batched encoding and writing
         without the check and the first batch (all batches if there is only one), the
-        figure that sizes a full run; ``check_windows``; ``check_max_abs_diff`` (per vector).
+        figure that sizes a full run; ``check_windows``; ``check_max_abs_diff``.
 
     Raises
     ------
@@ -217,28 +212,26 @@ def embed_sites(
     total, start_row = len(seqs), store.rows_done
     starts = list(range(start_row, total, batch_size))
     report_every = max(1, len(starts) // 10)
-    checked, diff = 0, dict.fromkeys(VECTORS, 0.0)
+    checked, diff = 0, 0.0
     check_seconds, first_batch_seconds, first_batch_rows = 0.0, 0.0, 0
     began = time.perf_counter()
     for number, start in enumerate(starts):
         stop = min(start + batch_size, total)
         batch, clips = list(seqs[start:stop]), list(clip_indices[start:stop])
         tick = time.perf_counter()
-        target, mean = encoder.encode(batch, clips, rows=list(range(start, stop)))
-        for name, vectors in zip(VECTORS, (target, mean)):
-            if vectors.shape != (stop - start, store.identity["dim"]):
-                raise ValueError(f"rows {start}:{stop}: {name} has shape {vectors.shape}")
-            if not np.isfinite(vectors).all():
-                raise ValueError(f"rows {start}:{stop}: {name} is not finite")
-        store.write(start, target, mean)
+        target = encoder.encode(batch, clips, rows=list(range(start, stop)))
+        if target.shape != (stop - start, store.identity["dim"]):
+            raise ValueError(f"rows {start}:{stop}: {VECTOR} has shape {target.shape}")
+        if not np.isfinite(target).all():
+            raise ValueError(f"rows {start}:{stop}: {VECTOR} is not finite")
+        store.write(start, target)
         if number == 0:
             first_batch_seconds, first_batch_rows = time.perf_counter() - tick, stop - start
         if start_row == 0 and number < check_batches and len(batch) > 1:
             tick = time.perf_counter()
             for i, (seq, clip) in enumerate(zip(batch, clips)):
                 alone = encoder.encode([seq], [clip])
-                for name, batched, single in zip(VECTORS, (target, mean), alone):
-                    diff[name] = max(diff[name], float(np.abs(batched[i] - single[0]).max()))
+                diff = max(diff, float(np.abs(target[i] - alone[0]).max()))
             checked += len(batch)
             check_seconds += time.perf_counter() - tick
         if (number + 1) % commit_every == 0 or stop == total:
@@ -342,13 +335,13 @@ class MultimoleculeEncoder(_TorchEncoder):
 
     def encode(
         self, seqs: list[str], clip_indices: list[int], rows: list[int] | None = None
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Target and mean vectors of a batch (see :func:`embed_sites`)."""
+    ) -> np.ndarray:
+        """Target vectors of a batch (see :func:`embed_sites`)."""
         torch = self.torch
         batch = self.tokenizer(seqs, return_tensors="pt", padding=True)
         if not bool(batch["attention_mask"].all()):
             raise ValueError("windows of one length must not need padding")
-        target, mask = per_nucleotide_layout(
+        target = per_nucleotide_layout(
             batch["input_ids"].numpy(),
             seqs,
             clip_indices,
@@ -361,18 +354,17 @@ class MultimoleculeEncoder(_TorchEncoder):
                 input_ids=batch["input_ids"].to(self.device),
                 attention_mask=batch["attention_mask"].to(self.device),
             ).last_hidden_state.float()
-            vectors = pool(states, target, torch.as_tensor(mask, device=self.device))
+            vectors = target_vectors(states, target)
         if rows is not None:
             self.stats["aligned_windows"] = self.stats.get("aligned_windows", 0) + len(seqs)
-        return vectors[0].cpu().numpy(), vectors[1].cpu().numpy()
+        return vectors.cpu().numpy()
 
 
 class DNABERT2Encoder(_TorchEncoder):
     """DNABERT-2 (BPE tokens), float32, from the CORAL repo's local copy.
 
     The target is the BPE token that holds the crosslink nucleotide; it usually also holds
-    some of its neighbours, and the span lengths are counted in ``summary()``. The mean is a
-    plain average over the BPE tokens, not weighted by their length.
+    some of its neighbours, and the span lengths are counted in ``summary()``.
     """
 
     name = "dnabert2"
@@ -390,8 +382,8 @@ class DNABERT2Encoder(_TorchEncoder):
 
     def encode(
         self, seqs: list[str], clip_indices: list[int], rows: list[int] | None = None
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Target and mean vectors of a batch (see :func:`embed_sites`)."""
+    ) -> np.ndarray:
+        """Target vectors of a batch (see :func:`embed_sites`)."""
         from src.coral_pipeline.tokenization import rna_offset_mapping
 
         torch = self.torch
@@ -404,18 +396,18 @@ class DNABERT2Encoder(_TorchEncoder):
         texts = [
             self.tokenizer.convert_ids_to_tokens(ids[i, :n].tolist()) for i, n in enumerate(lengths)
         ]
-        target, mask, spans = bpe_layout(offsets, texts, seqs, clip_indices, ids.shape[1])
+        target, spans = bpe_layout(offsets, texts, seqs, clip_indices)
         with torch.inference_mode():
             output = self.model(
                 input_ids=ids.to(self.device), attention_mask=attention.to(self.device)
             )
             states = output.last_hidden_state if hasattr(output, "last_hidden_state") else output[0]
-            vectors = pool(states.float(), target, torch.as_tensor(mask, device=self.device))
+            vectors = target_vectors(states.float(), target)
         if rows is not None:
             self.stats["aligned_windows"] += len(seqs)
             self.stats["target_span_nt"].update(end - start for start, end in spans)
             self.stats["tokens"].update(int(n) - 2 for n in lengths)
-        return vectors[0].cpu().numpy(), vectors[1].cpu().numpy()
+        return vectors.cpu().numpy()
 
     def summary(self) -> dict[str, Any]:
         """Aligned windows, and the counts of target-token lengths and tokens per window."""

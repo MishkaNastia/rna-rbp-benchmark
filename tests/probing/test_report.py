@@ -192,11 +192,15 @@ def test_variance_decomposition_refuses_missing_values():
 
 
 def test_contrast_list_counts():
-    sets = [f"{m}_{v}" for m in R.MODELS for v in ("target", "mean")] + ["onehot", "kmer4"]
-    families = pd.Series([c["family"] for c in R.contrast_list(sets)]).value_counts()
-    assert families["mean - target"] == 4
-    assert families["embedding - one-hot"] == 8 and families["embedding - 4-mer"] == 8
-    assert families.filter(like="exploratory").sum() == 12
+    sets = [f"{m}_target" for m in R.MODELS] + ["onehot"]
+    contrasts = R.contrast_list(sets)
+    families = pd.Series([c["family"] for c in contrasts]).value_counts()
+    assert families["embedding - one-hot"] == 4
+    assert families.filter(like="exploratory").sum() == 6  # the 6 encoder pairs
+    assert len(contrasts) == 10
+    # the dropped feature sets never appear, however they are named
+    assert not [c for c in contrasts if "mean" in c["a"] or "mean" in c["b"]]
+    assert not [c for c in contrasts if "kmer" in c["a"] or "kmer" in c["b"]]
 
 
 def write_probe(root, rbp, fs, frame, test_auroc):
@@ -225,7 +229,7 @@ def write_probe(root, rbp, fs, frame, test_auroc):
 
 def test_summarise_end_to_end(tmp_path):
     results, summary = tmp_path / "results", tmp_path / "summary"
-    sets = ["dnabert2_target", "dnabert2_mean", "onehot", "kmer4"]
+    sets = ["dnabert2_target", "rna_fm_target", "onehot"]
     rbps = ["R1", "R2", "R3"]
     for r, rbp in enumerate(rbps):
         base = predictions(seed=10 * r)
@@ -236,9 +240,9 @@ def test_summarise_end_to_end(tmp_path):
             )
             write_probe(results, rbp, fs, frame, roc_auc_score(frame["label"], frame["score"]))
     info = R.summarise(results, summary, rbps, sets, {"resamples": 50, "seed": 42, "level": 0.95})
-    assert info["probes_finished"] == 12 and not info["missing"]
+    assert info["probes_finished"] == 9 and not info["missing"]
     contrasts = pd.read_csv(summary / "contrasts.csv")
-    assert len(contrasts) == 1 + 2 + 2  # mean-target, 2 vs one-hot, 2 vs 4-mer
+    assert len(contrasts) == 2 + 1  # 2 vs one-hot, 1 encoder pair
     assert {"holm_p", "wilcoxon_p", "rbps_ci_favours_a"} <= set(contrasts.columns)
     for name in ("auroc_by_feature_set", "auroc_heatmap", "contrasts", "leakage"):
         assert (summary / "figures" / f"{name}.png").stat().st_size > 0
@@ -263,7 +267,7 @@ def test_rbp_seed_depends_on_the_name_only():
 
 def test_summarise_two_result_folders_and_subsets(tmp_path):
     first, second, summary = tmp_path / "a", tmp_path / "b", tmp_path / "s"
-    sets = ["dnabert2_target", "dnabert2_mean", "onehot"]
+    sets = ["dnabert2_target", "rna_fm_target", "onehot"]
     for r, (rbp, root) in enumerate([("R1", first), ("R2", first), ("R3", second), ("R4", second)]):
         base = predictions(seed=r)
         for k, fs in enumerate(sets):

@@ -109,5 +109,5 @@ split, so these are validation-selected numbers from one fold. The checkpoint is
 Memory was the open risk: CORAL's RNA self-attention is quadratic in the RNA, so the worst pair
 (5,999 RNA × 1,251 protein tokens) puts 0.86 GB in a single attention tensor in bfloat16,
 several per attention and twice over for the two cross layers, all kept for backward. Measured
-with `scripts/probe_coral_hydra_rna.py`; the training job therefore asks for an h100, not an
+with `scripts/measure_coral_hydra_rna_memory.py`; the training job therefore asks for an h100, not an
 rtx4090. CORAL's architecture is unchanged.

@@ -1,0 +1,12 @@
+# Checksums of the vendored run artefacts. Regenerated 2026-12-16: the three argument dumps
+# of the collaborator's runs had that person's home directory rewritten to COLLAB_A/ (no
+# hyperparameter changed), so their earlier hashes no longer apply. The metrics files are
+# untouched and keep their original hashes.
+772ec40d16a6d7d3d1333c7b6e0a35ffb60b24a483045a0a17174655f5f04282  metrics_dnabert2.csv
+a4154cc7ec3a223b2c1c895e7f7fbd0130b9731dca4bf18c9c98e49d390bb5ae  metrics_hydra_rna.csv
+929813000327811ca38574348c44ed34ed87ceeeb99684814429b3650cd3df52  metrics_rinalmo_mega.csv
+ffedfda4543f69be7ddbbbcd9a4a412d6d6d91c36e654d36bf8be11eab92a5b7  metrics_rna_fm.csv
+10056d900d4f53603a0a91ed3e73df70049bc94af3bde270f7f2f687b9f16d00  arguments_dnabert2.txt
+5762b584728590add843773d39076c652fbc5ae37f3e9457e991b0aead653ded  arguments_hydra_rna.txt
+be83b60a382d3d9267d4e42ff3ccd4c7f07560d15ac9614fc703dd09e948e506  arguments_rinalmo_mega.txt
+d5704e8881bc12c0dcc9c13c3fa65c1dfb74beacc2992f84bdf5c9d3a2f415c6  arguments_rna_fm.txt

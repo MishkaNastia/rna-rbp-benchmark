@@ -91,7 +91,16 @@ Coordinate rules (*checked* on AUH, HNRNPU K562, FUS iCLIP; confirmed in the rbp
 Parameters (same for all): `seed 42`, `split_by gene`, `splits 80/10/10`, `max_pos 150000`,
 `positive_selection random`, `min_score null`, `match_per_gene true`,
 `match_per_gene_region true`, `match_center_base true`, `match_region_position 10`,
-`neg_exclusion_nt 512`, `backfill false`, `replicate_sites separate`.
+`neg_exclusion_nt 512`, `backfill false`, `replicate_sites separate`,
+`match_composition null` (GC is **not** matched), `preserve_region_mix true`,
+`sample_spacing_nt null`, `n_workers 8`, `multiRBP false`.
+
+The two production configs also carry an `rbp_filter` list, which is not reproduced here
+because it is derivable from the committed registry: the hg38 eCLIP rows of
+`metadata/rbp_registry/rbp_manifest_availability.csv` for the cell line, intersected with the
+111 RBP labels of `rbp_proteins_esm2_input_metadata.csv`, give exactly the 63 HepG2 and 77
+K562 labels of the configs (*checked*, both sets equal with no differences; their union is the
+98 RBPs of the benchmark).
 
 - Positives: crosslink sites from the GFF in annotated regions, randomly sampled. No score
   filter: most sites have a crosslink count of 1.

@@ -52,7 +52,7 @@ compare:
     - [context, window]                     # does RNA-FM's view of the whole window help?
     - [context, whole_window]               # what cutting to 201 states loses
     - [window, whole_window]
-    - [whole_window, rna_fm_l1001_misaac]   # same model and input as the collaborator's run: about 0
+    - [whole_window, rna_fm_l1001_reference]   # same model and input as the collaborator's run: about 0
     - [context, dnabert2_l201]              # against the original CORAL on the same 201 nt
     - [window, dnabert2_l201]
     - [whole_window, dnabert2_l1001]
@@ -67,7 +67,7 @@ compare:
       dir: ${paths.coral_attention_l1001_dir}
       files: part-*.parquet
       score: interaction_probability
-    rna_fm_l1001_misaac:
+    rna_fm_l1001_reference:
       dir: ${paths.coral_rna_fm_eclip_l1001_dir}
       files: scores.parquet
       score: rna_fm_coral_margin

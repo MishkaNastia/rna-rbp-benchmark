@@ -1,0 +1,28 @@
+# Isolated runtime for the opt-in RNA-FM CORAL variant.
+#
+# Keep this separate from environment.yml: MultiMolecule's maintained RNA-FM
+# conversion requires a newer PyTorch than the paper-reproduction CORAL stack.
+# The variant installs CORAL itself with --no-deps so its pinned baseline
+# requirements cannot alter this environment.
+name: coral-rna-fm
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - torch==2.14.1
+      - multimolecule==0.2.3
+      - einops==0.8.1
+      - scikit-learn==1.7.2
+      - pandas==2.3.3
+      - statsmodels==0.15.0
+      - tqdm==4.70.1
+      - transformers==5.20.2
+      - pyarrow==25.0.1
+      - datasets==5.2.0
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - accelerate==1.15.0
+      - matplotlib==3.10.9

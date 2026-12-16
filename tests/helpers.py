@@ -91,3 +91,17 @@ def write_split_file(
     path.parent.mkdir(parents=True, exist_ok=True)
     rows.to_parquet(path)
     return path
+
+
+def write_fasta(path: Path, sequences: dict[str, str], width: int) -> Path:
+    """Write a FASTA file with ``width`` bases per line, and its ``.fai`` index."""
+    index = []
+    with path.open("wb") as handle:
+        for name, seq in sequences.items():
+            handle.write(f">{name}\n".encode())
+            offset = handle.tell()
+            for i in range(0, len(seq), width):
+                handle.write(f"{seq[i : i + width]}\n".encode())
+            index.append(f"{name}\t{len(seq)}\t{offset}\t{width}\t{width + 1}\n")
+    Path(f"{path}.fai").write_text("".join(index))
+    return path

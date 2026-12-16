@@ -14,8 +14,8 @@ def per_nucleotide_layout(
     letter_ids: Mapping[str, int],
     start_id: int,
     end_id: int,
-) -> tuple[list[int], np.ndarray]:
-    """Target token and pooling mask of a batch tokenized one token per nucleotide.
+) -> list[int]:
+    """Target token of a batch tokenized one token per nucleotide.
 
     Parameters
     ----------
@@ -34,8 +34,6 @@ def per_nucleotide_layout(
     -------
     target : list of int
         Token index of each crosslink nucleotide, ``clip_index + 1``.
-    mask : numpy.ndarray
-        ``[batch, tokens]`` float32, 1 at the ``L`` nucleotide tokens.
 
     Raises
     ------
@@ -59,9 +57,7 @@ def per_nucleotide_layout(
     for clip in clip_indices:
         if not 0 <= clip < length:
             raise ValueError(f"clip_index {clip} outside a {length}-nt window")
-    mask = np.zeros(input_ids.shape, dtype=np.float32)
-    mask[:, 1:-1] = 1.0
-    return [int(clip) + SPECIAL_BEFORE for clip in clip_indices], mask
+    return [int(clip) + SPECIAL_BEFORE for clip in clip_indices]
 
 
 def bpe_layout(
@@ -69,9 +65,8 @@ def bpe_layout(
     token_texts: Sequence[Sequence[str]],
     seqs: Sequence[str],
     clip_indices: Sequence[int],
-    width: int,
-) -> tuple[list[int], np.ndarray, list[tuple[int, int]]]:
-    """Target token, pooling mask and target spans of a BPE-tokenized batch.
+) -> tuple[list[int], list[tuple[int, int]]]:
+    """Target token and target span of each window of a BPE-tokenized batch.
 
     Parameters
     ----------
@@ -84,30 +79,25 @@ def bpe_layout(
         The windows exactly as the model read them.
     clip_indices : sequence of int
         Position of the crosslink nucleotide in each window.
-    width : int
-        Number of token columns of the padded batch.
 
     Returns
     -------
     target : list of int
         Index of the token that holds the crosslink nucleotide.
-    mask : numpy.ndarray
-        ``[batch, width]`` float32, 1 at the nucleotide tokens (not special, not padding).
     spans : list of (int, int)
         Nucleotides ``seq[start:end]`` of each target token.
 
     Raises
     ------
     ValueError
-        If the nucleotide tokens do not cover the window exactly once in order, a token's text
-        differs from its nucleotides, or a row is wider than ``width``.
+        If the nucleotide tokens do not cover the window exactly once in order, or a token's
+        text differs from its nucleotides.
     """
     target, spans = [], []
-    mask = np.zeros((len(seqs), width), dtype=np.float32)
     for row, (spans_row, texts, seq, clip) in enumerate(
         zip(offsets, token_texts, seqs, clip_indices)
     ):
-        if len(spans_row) != len(texts) or len(spans_row) > width:
+        if len(spans_row) != len(texts):
             raise ValueError(f"window {row}: {len(spans_row)} offsets, {len(texts)} tokens")
         content = [i for i, (start, end) in enumerate(spans_row) if end > start]
         position = 0
@@ -125,14 +115,13 @@ def bpe_layout(
             raise ValueError(f"window {row}: {len(hits)} tokens hold clip_index {clip}")
         target.append(hits[0])
         spans.append(tuple(spans_row[hits[0]]))
-        mask[row, content] = 1.0
-    return target, mask, spans
+    return target, spans
 
 
-def pool(states, target: Sequence[int], mask):
-    """Target-token and mean-pooled vectors of a batch.
+def target_vectors(states, target: Sequence[int]):
+    """The final-layer state of each window's target token, ``[batch, dim]``.
 
-    Written with operations NumPy arrays and PyTorch tensors share, so the encoders pool on
+    Written with operations NumPy arrays and PyTorch tensors share, so the encoders gather on
     the GPU and the tests check the same code with NumPy.
 
     Parameters
@@ -141,14 +130,10 @@ def pool(states, target: Sequence[int], mask):
         Final-layer states, ``[batch, tokens, dim]``.
     target : sequence of int
         Token index of each window's crosslink nucleotide.
-    mask : array or tensor
-        ``[batch, tokens]``, 1 at the tokens to average, else 0; same type as ``states``.
 
     Returns
     -------
-    tuple
-        ``(target_vectors, mean_vectors)``, each ``[batch, dim]``.
+    array or tensor
+        ``[batch, dim]``, the same type as ``states``.
     """
-    rows = list(range(len(target)))
-    weights = mask[:, :, None]
-    return states[rows, list(target)], (states * weights).sum(1) / weights.sum(1)
+    return states[list(range(len(target))), list(target)]

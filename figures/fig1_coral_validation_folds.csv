@@ -1,0 +1,3 @@
+fold,val_pairs,val_positives,val_negatives,positives_seen_as_training_positives,positives_seen_fraction,negatives_seen_as_training_positives,rnas_seen_fraction,proteins_seen_fraction,trained_on,scored_by
+2161,4196.0,2098.0,2098.0,1726.0,0.8227,0.0,0.6018,0.763,redundant_split/fold_1596 (train + val),released CORAL checkpoint
+256,3744.0,1872.0,1872.0,1320.0,0.7051000000000001,0.0,0.5222,0.6421,redundant_split/fold_1596 (train + val),frozen-encoder heads

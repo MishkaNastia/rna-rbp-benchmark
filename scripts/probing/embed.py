@@ -1,4 +1,4 @@
-"""Step 2 of the linear probing experiment: frozen embeddings of the site table, one model."""
+"""Step 2 of the linear probing experiment: frozen target vectors of the site table, one model."""
 
 import argparse
 import json
@@ -95,7 +95,6 @@ def main() -> None:
         "complete": store.rows_done == len(sites),
         "vectors": {
             "target": "final-layer state of the token holding the crosslink nucleotide",
-            "mean": "average of the final-layer states of the window's nucleotide tokens",
         },
         "encoder": encoder.describe(),
         "alignment": encoder.summary(),

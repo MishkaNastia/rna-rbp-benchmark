@@ -1,0 +1,14 @@
+data_root=COLLAB_A/code/CS-433-RNA-LM/coral/data/datasets
+epochs=10
+fold=256
+lr=1e-05
+num_workers=0
+output_dir=/storage/research/dbmr_luisierlab/projects/rna_benchmark/CORAL/results/rna_fm_coral
+parent_batch_size=1
+protein_embedding_cache=/storage/research/dbmr_luisierlab/projects/rna_benchmark/CORAL/protein_embedding/rna_fm_coral/componentwise_splits_60_80_fold_256_esm2_states.pt
+protein_encoder=facebook/esm2_t30_150M_UR50D
+seed=42
+split=componentwise_splits_60_80
+warmup_pct=0.05
+window_length=1001
+window_stride=500

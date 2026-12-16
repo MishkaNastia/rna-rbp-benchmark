@@ -6,7 +6,7 @@
 # nothing computed for them is redone.
 #
 # The 48 are step 1's eligible HepG2 RBPs (selection/selection.json) minus selected_rbps.txt;
-# scripts/build_extension_sites.py checks that the groups cover them exactly once. They are
+# scripts/probing/build_extension_sites.py checks that the groups cover them exactly once. They are
 # split into 4 groups of 12 with about the same number of windows (extension.balanced_groups on
 # selection/split_counts.csv: 971k-976k windows each), so each group is one site table and one
 # embedding job per model, and the four run on separate GPUs.
@@ -22,4 +22,5 @@ paths:
   sites_dir: "{output_dir}/extension/sites/group_{group}"
   embedding_dir: "{scratch}/linear_probing/extension/embeddings/group_{group}"
   results_dir: "{output_dir}/extension/results"   # <RBP>/<feature set>/, as for the first 15
-  summary_dir: "{output_dir}/summary_all63"       # all 63 RBPs (the first 15's summary stays)
+  # The appendix's evaluation of all 63 RBPs (the first 15's summary stays beside it).
+  summary_dir: "{output_dir}/appendix/summary_all63"

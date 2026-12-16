@@ -7,11 +7,11 @@ from typing import Any
 
 import numpy as np
 
-from src.probing.tokens import per_nucleotide_layout, pool
+from src.probing.tokens import per_nucleotide_layout, target_vectors
 
 
 class HydraRNAEncoder:
-    """Frozen HydraRNA: target and mean vectors of the final layer (1,024-d).
+    """Frozen HydraRNA: the final-layer target vector (1,024-d).
 
     Parameters
     ----------
@@ -43,12 +43,12 @@ class HydraRNAEncoder:
 
     def encode(
         self, seqs: list[str], clip_indices: list[int], rows: list[int] | None = None
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Target and mean vectors of a batch (see :func:`src.probing.embed.embed_sites`)."""
+    ) -> np.ndarray:
+        """Target vectors of a batch (see :func:`src.probing.embed.embed_sites`)."""
         from scripts.hydrarna.verify_hydra_rna import encode, tokenize
 
         torch = self.torch
-        target, mask = per_nucleotide_layout(
+        target = per_nucleotide_layout(
             tokenize(self.task, seqs).numpy(),
             seqs,
             clip_indices,
@@ -67,11 +67,11 @@ class HydraRNAEncoder:
             with torch.inference_mode():
                 states[row] = again.to(states.dtype)
         with torch.inference_mode():
-            vectors = pool(states.float(), target, torch.as_tensor(mask, device=self.device))
+            vectors = target_vectors(states.float(), target)
         if rows is not None:
             self.stats["aligned_windows"] += len(seqs)
             self.stats["bfloat16_fallback_rows"] += [rows[row] for row in broken]
-        return vectors[0].cpu().numpy(), vectors[1].cpu().numpy()
+        return vectors.cpu().numpy()
 
     def describe(self) -> dict[str, Any]:
         """Model, checkpoint, precision and library versions, for the manifest."""

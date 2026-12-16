@@ -79,29 +79,38 @@ and, for the probing encoders, from `conf/probing/{config,embed}.yaml`.
 
 ## Publishing
 
-Nothing has been uploaded. To make the checkpoints trained here downloadable:
+**Nothing has been uploaded.** The upload is prepared and waits for a decision:
 
-1. Create a model repository on the Hugging Face Hub, for example
-   `luisierlab/rna-rbp-benchmark-coral-hydra-rna`. If a different name is used, pass it to the
-   download script as `HF_REPO`, and change the default at the top of
-   `scripts/download_trained_weights.sh`.
-2. Log in on the machine that holds the files: `huggingface-cli login`.
-3. Upload from `$RNA_BENCHMARK_ROOT/checkpoints/coral_hydra_rna/componentwise_splits_60_80/fold_256`:
+| piece | state |
+|---|---|
+| the upload itself | `scripts/upload_trained_weights.sh` — a dry run by default; it uploads only with `--upload` and only after the prompt is answered `yes` |
+| the model card | `docs/MODEL_CARD.md` — what the head is, how it was trained, its validation numbers and its five stated limitations |
+| the checksum gate | the script refuses to publish `epoch-3.pt` unless its sha256 matches the value above |
+| the download path | `scripts/download_trained_weights.sh` already points at `luisierlab/rna-rbp-benchmark-coral-hydra-rna` and verifies the same checksum |
 
-   ```bash
-   huggingface-cli upload luisierlab/rna-rbp-benchmark-coral-hydra-rna \
-     "$RNA_BENCHMARK_ROOT/checkpoints/coral_hydra_rna/componentwise_splits_60_80/fold_256" . \
-     --repo-type model
-   ```
+```bash
+bash scripts/upload_trained_weights.sh             # says exactly what would be sent, sends nothing
+huggingface-cli login                              # a token with write access
+bash scripts/upload_trained_weights.sh --upload    # then confirm at the prompt
+bash scripts/download_trained_weights.sh --list    # verify the round trip afterwards
+```
 
-   `epoch-3.pt` alone is enough to reproduce the reported numbers; the other epochs only serve
-   the training curve.
-4. Write the model card: what the head is, what it was trained on (the CORAL benchmark fold
-   `componentwise_60_80/256`), the frozen encoder (HydraRNA at commit `2a3f5a2`), the
-   hyperparameters from `conf/coral_hydra_rna.yaml`, the validation numbers, the sha256 above,
-   and that it is released under this repository's terms.
-5. Run `bash scripts/download_trained_weights.sh` on a machine without the files and confirm
-   that the checksum check passes.
+If a different repository name is used, pass it as `HF_REPO` to both scripts and change the
+default at the top of each.
 
 Deciding whether the colleague's checkpoints may be published is a separate question, and needs
 their agreement.
+
+## What a reader outside this group cannot get
+
+The download scripts cover the pretrained encoders and our own checkpoint. These are **not**
+obtainable from them, and every step that needs one is marked in
+[REPRODUCIBILITY.md](REPRODUCIBILITY.md):
+
+| missing | consequence |
+|---|---|
+| the collaborator's frozen DNABERT-2, RNA-FM and RiNALMo-mega heads | their arms of figures 1 and 3 cannot be recomputed from the model; their saved metrics are in `figures/*.csv` |
+| the released-CORAL eCLIP scores (`<root>/CORAL/results/`, 179 GB) | figure 3's five-length ladder cannot be rescored; its metrics are in `figures/*.csv` |
+| the rbpkit input tables | no window set can be rebuilt from the raw eCLIP data |
+| the ESM-2 LoRA protein-state cache | no CORAL variant can be scored at all |
+| DNABERT-2's exact revision | not recorded; it comes inside the CORAL clone |

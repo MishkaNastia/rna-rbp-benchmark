@@ -23,7 +23,7 @@ interval is NaN.
 follow `baseline.confidence`. The reported runs used 0.95, so the two agree there; with any
 other confidence they would not.
 
-**Reports hard-code "95 %".** `baseline_combine.py:1687` and `src/probing/report.py:932`
+**Reports hard-code "95 %".** `baseline_combine.py:1687` and `appendix/report.py:1050`
 ("within 201 nt") write literals where the value comes from the config. True for the reported
 runs, wrong if the config changes.
 
@@ -32,7 +32,7 @@ under `<root>/results/heterogeneity/` is empty and neither `T12_partial_correlat
 `MASTER_TABLE_hypotheses.csv` exists, although the original `README.md` named the master table
 and a `REPORT.md` as the things to read first. The ranking of hypotheses and the
 confounder-adjusted partial correlations therefore do not exist as saved results, and no
-`REPORT.md` was ever written. `scripts/heterogeneity/hypotheses.py` would produce the two
+`REPORT.md` was ever written. `python scripts/heterogeneity.py heterogeneity.stage=hypotheses` would produce the two
 tables; it has not been run (`docs/HETEROGENEITY.md`).
 
 **`T8_confounding_survival.csv` picks the two levels it compares from the data it tests.**
@@ -93,7 +93,7 @@ RBP. `baseline_rbp` and `pairs_rbp` avoid this with a staging folder and `os.rep
 
 **Two code hashes are taken too late.** `features.py:350` and `pairs.py:225` hash their own file
 when called, not at import. With `step=all`, an edit made on disk while the loop runs stamps
-later RBPs with the new hash although they ran the old code. `src/failure_analysis/__init__.py`
+later RBPs with the new hash although they ran the old code. `appendix/failure_analysis/__init__.py`
 fixes exactly this for P2 by hashing at import.
 
 **Stale outputs are not noticed.** The `rbps` step of `site_features` skips any existing parquet
@@ -133,11 +133,11 @@ that looks complete. The context experiments guard against it by requiring the m
 ## Smaller
 
 - `report.weighted_auroc` returns a 0-d array when `bootstrap.resamples == 1`, against its
-  docstring (`src/probing/report.py:180`). Nothing downstream breaks.
+  docstring (`appendix/report.py:179`). Nothing downstream breaks.
 - `summarise` raises "No objects to concatenate" when no probe has predictions
-  (`src/probing/report.py:663`), although the module says missing probes are tolerated.
+  (`appendix/report.py:776`), although the module says missing probes are tolerated.
 - A leakage table row is malformed when `split_overlaps.csv` has no row for an RBP
-  (`src/probing/report.py:953-966`).
+  (`appendix/report.py:1069-1084`).
 - `src/probing/sites.py` has no `OSError` guard around `git`, unlike `selection.py`, so on a node
   without git the site table is built and then fails at the last step.
 - `exonic_share` (`pairs_combine.py:490`) is computed as one minus the intron share, so a missing

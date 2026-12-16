@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import json
-from itertools import product
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from src.probing import probe as P
-from src.probing.baselines import encode_letters, kmer_frequencies, onehot
+from src.probing.baselines import encode_letters, onehot
 from src.probing.leakage import nearest_distance, train_overlap
 from src.probing.selection import nearby_sites
 
@@ -39,20 +38,6 @@ def test_onehot_columns():
     # column 4 * i + c is letter c at position i
     assert np.flatnonzero(x[0]).tolist() == [0, 5, 10, 15]
     assert np.flatnonzero(x[1]).tolist() == [2, 6, 10, 12]
-
-
-def test_kmer_frequencies_match_counting():
-    rng = np.random.default_rng(0)
-    seqs = ["".join(rng.choice(list("ACGT"), 30)) for _ in range(5)]
-    x = kmer_frequencies(seqs, 3)
-    names = ["".join(p) for p in product("ACGT", repeat=3)]
-    for seq, row in zip(seqs, x):
-        windows = [seq[i : i + 3] for i in range(len(seq) - 2)]
-        expected = [windows.count(name) / len(windows) for name in names]
-        assert np.allclose(row, expected)
-    assert np.allclose(x.sum(axis=1), 1.0)
-    assert kmer_frequencies(["AAAAAA"], 4)[0, 0] == 1.0
-    assert kmer_frequencies(["TTTTTT"], 4)[0, 255] == 1.0
 
 
 # ---------------------------------------------------------------- leakage flags
@@ -118,9 +103,9 @@ def test_task_order():
 
 def test_split_feature_set():
     assert P.split_feature_set("rinalmo_mega_target") == ("rinalmo_mega", "target")
-    assert P.split_feature_set("dnabert2_mean") == ("dnabert2", "mean")
-    with pytest.raises(ValueError):
-        P.split_feature_set("onehot")
+    for name in ("onehot", "dnabert2_mean"):  # the mean vector is no longer a feature set
+        with pytest.raises(ValueError):
+            P.split_feature_set(name)
 
 
 def manifest(**changes):
@@ -130,7 +115,7 @@ def manifest(**changes):
         "table_hash": "h",
         "rows": 10,
         "limit": None,
-        "nonfinite": {"target": 0, "mean": 0},
+        "nonfinite": {"target": 0},
     }
     return {**base, **changes}
 
@@ -142,7 +127,7 @@ def test_check_embedding():
         manifest(table_hash="other"),
         manifest(rows=5),
         manifest(limit=5),
-        manifest(nonfinite={"target": 1, "mean": 0}),
+        manifest(nonfinite={"target": 1}),
     ):
         with pytest.raises(ValueError):
             P.check_embedding(bad, "h", 10)
@@ -153,14 +138,10 @@ def test_feature_matrix_reads_the_rows(tmp_path):
     folder.mkdir()
     target = np.arange(30, dtype=np.float32).reshape(10, 3)
     np.save(folder / "target.npy", target)
-    np.save(folder / "mean.npy", -target)
     (folder / "manifest.json").write_text(json.dumps(manifest()))
     rows = np.array([7, 2])
     x = P.feature_matrix("m_target", rows, [], tmp_path, "h", 10)
     assert x.dtype == np.float64 and x.tolist() == target[rows].tolist()
-    assert (
-        P.feature_matrix("m_mean", rows, [], tmp_path, "h", 10).tolist() == (-target[rows]).tolist()
-    )
     with pytest.raises(ValueError):
         P.feature_matrix("m_target", rows, [], tmp_path, "other", 10)
     assert P.feature_matrix("onehot", rows, ["AC", "GT"], tmp_path, "h", 10).shape == (2, 8)

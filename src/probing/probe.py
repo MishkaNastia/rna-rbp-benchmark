@@ -15,10 +15,10 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 from sklearn.preprocessing import StandardScaler
 
-from src.probing.baselines import kmer_frequencies, onehot
+from src.probing.baselines import onehot
 
 PROBE_CONFIG_FILE = Path(__file__).resolve().parents[2] / "conf" / "probing" / "probe.yaml"
-VECTORS = ("target", "mean")
+VECTOR = "target"  # the only representation probed (src.probing.embed.VECTOR)
 
 
 def load_probe_config(cfg: Mapping[str, Any], path: str | Path = PROBE_CONFIG_FILE) -> dict:
@@ -40,7 +40,7 @@ def task(index: int, rbps: Sequence[str], feature_sets: Sequence[str]) -> tuple[
 def split_feature_set(name: str) -> tuple[str, str]:
     """``"rna_fm_target"`` -> ``("rna_fm", "target")``."""
     model, _, vector = name.rpartition("_")
-    if vector not in VECTORS or not model:
+    if vector != VECTOR or not model:
         raise ValueError(f"not an embedding feature set: {name}")
     return model, vector
 
@@ -77,9 +77,9 @@ def feature_matrix(
     rows : numpy.ndarray
         Row numbers in the site table.
     seqs : sequence of str
-        The windows of those rows (for the baselines).
+        The windows of those rows (for the one-hot baseline).
     embedding_dir : str or Path
-        ``<embedding_dir>``, with ``<model>/{target,mean}.npy`` and ``manifest.json``.
+        ``<embedding_dir>``, with ``<model>/target.npy`` and ``manifest.json``.
     table_hash : str
         Content hash of the site table; the embeddings must have been made from it.
     table_rows : int
@@ -87,8 +87,6 @@ def feature_matrix(
     """
     if name == "onehot":
         return onehot(seqs).astype(np.float64)
-    if name == "kmer4":
-        return kmer_frequencies(seqs, 4).astype(np.float64)
     model, vector = split_feature_set(name)
     folder = Path(embedding_dir) / model
     check_embedding(json.loads((folder / "manifest.json").read_text()), table_hash, table_rows)
