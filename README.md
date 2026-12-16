@@ -126,8 +126,8 @@ pixi install
 pixi run -- python scripts/make_figures.py figures.stage=plot
 ```
 
-No cluster, no `RNA_BENCHMARK_ROOT`, no GPU, no downloads. It rewrites the four PNGs in
-`figures/` from the CSVs beside them. `figures.only=[2]` does one figure.
+No cluster, no `RNA_BENCHMARK_ROOT`, no GPU, no downloads. It rewrites the five PNGs in
+`figures/` (the four figures and figure 2's one-hot companion) from the CSVs beside them. `figures.only=[2]` does one figure.
 
 To rebuild the CSVs themselves from the saved results (needs the storage root):
 

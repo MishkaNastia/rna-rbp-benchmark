@@ -24,6 +24,7 @@ one is caught. Last run 2026-12-16: **38,588 values compared, 0 mismatches**.
 | `fig1_coral_validation.{png,csv}` | validation metrics of the four CORAL heads, every epoch and both phases, plus the released checkpoint's metrics |
 | `fig1_coral_validation_folds.csv` | how much of each evaluation fold the released checkpoint had already seen in training |
 | `fig2_linear_probing.{png,csv}` | per-RBP test AUROC of the five feature sets, with bootstrap intervals and the leakage-controlled value |
+| `fig2_linear_probing_vs_onehot.png` | each frozen embedding against one-hot, one panel per encoder, one dot per RBP; drawn from `fig2_linear_probing.csv` and the contrasts CSV |
 | `fig2_linear_probing_summary.csv` | mean, sd, median, range and t-interval over the 63 RBPs |
 | `fig2_linear_probing_contrasts.csv` | the paired contrasts: mean difference, t-interval, t and Wilcoxon p, Holm-adjusted p, RBPs favouring each side |
 | `fig3_zero_shot_length.{png,csv}` | the eight zero-shot runs: 18 metrics × 3 groups, with intervals, Wilcoxon p and the run's training provenance |
@@ -118,8 +119,12 @@ AUROC; the test split is scored once, with no refit.
 | DNABERT-2 target | 0.742 | [0.729, 0.755] |
 
 Paired over the same RBPs: RNA-FM **+0.0351**, RiNALMo **+0.0314**, HydraRNA **+0.0275** above
-one-hot (better in 62/62/57 of 63 RBPs, Holm p ≤ 7e-13); DNABERT-2 is **−0.0129 below** it, in
-0 of 63 RBPs.
+one-hot (better in 62/62/57 of 63 RBPs, Holm p ≤ 7e-13); DNABERT-2 is **−0.0129 below** it on
+average and better in only 17 of 63 RBPs.
+
+`fig2_linear_probing_vs_onehot.png` shows the same pairing RBP by RBP: one panel per encoder,
+one-hot test AUROC on x, embedding test AUROC on y. A dot above the dashed diagonal is an RBP
+whose embedding probe beats one-hot.
 
 **Caveats.** The RNA encoders read one nucleotide's vector while DNABERT-2's BPE token spans a
 mean of 5.74 nt, so its deficit is confounded with tokenisation. One-hot is window-aligned

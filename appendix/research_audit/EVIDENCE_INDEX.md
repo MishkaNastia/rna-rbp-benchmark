@@ -222,7 +222,7 @@ REPO/
 | Mean AUROC by feature set | RNA-FM target 0.7902 … 4-mer 0.7217 | ARTIFACT | `E_probe_auroc_mean.csv`; `E_probe_auroc_wide.csv` |
 | `target − one-hot` +0.0351/+0.0314/+0.0275, Holm p ≤ 2e-12 | 62/62/57 of 63 | ARTIFACT | `E_probe_contrasts.csv` (33 rows); `E_probe_contrasts_per_rbp.csv` (2,017) |
 | `mean − one-hot` Holm p = 1.000 | −0.001…+0.004 | ARTIFACT | `E_probe_contrasts.csv` |
-| DNABERT-2 below one-hot, 0/63 | −0.0129 / −0.0142 | ARTIFACT | same |
+| DNABERT-2 below one-hot, better in 17/63 (corrected 2026-12-16; "0/63" was the encoder-vs-encoder count) | −0.0129 / −0.0142 | ARTIFACT | same |
 | 15 → 48 replication: 29/32 signs hold | — | ARTIFACT | `E_probe_contrasts_by_subset.csv` (65 rows) |
 | Leakage control: 11,355 removed (2.20 %), Δ −0.0002…−0.0013 | 63/63 counts reproduce | ARTIFACT | `E_probe_leakage.csv`; `E_probe_leakage_removed_windows.csv` |
 | Dataset 5,190,065 windows, exactly 50/50 | 119 dropped | ARTIFACT | `E_sites_report_all63.csv` (190); `E_sites_balance_all63.csv` (379) |

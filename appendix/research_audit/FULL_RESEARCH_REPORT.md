@@ -631,7 +631,7 @@ across groups without reading the note.**
 | Probe: RiNALMo target − one-hot | +0.0314 | — | Holm ≤ 2e-12 | 62/63 |
 | Probe: HydraRNA target − one-hot | +0.0275 | — | Holm ≤ 2e-12 | 57/63 |
 | **Probe: mean-pooled − one-hot (×3)** | **−0.001 … +0.004** | — | **Holm = 1.000** | **no effect** |
-| Probe: DNABERT-2 target − one-hot | −0.0129 | — | — | **below** baseline, 0/63 |
+| Probe: DNABERT-2 target − one-hot | −0.0129 | — | Holm 5.7e-6 | **below** baseline, 17/63 |
 | **MuSIC centre: real − permuted protein** | **−0.0005** | — | — | **control better for 31/63** |
 | MuSIC gpool: real − permuted protein | +0.0165 | — | — | real better |
 | **Collaborator C's probe: context_all − context_5** | **+0.0925** | [+0.0817, +0.1032] | 5.7e-14 | **45/45 RBPs** |

@@ -148,6 +148,152 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
 
 ## Log
 
+### 2026-12-16 17:55 · Job
+- **Q:** "yes submit the debug job" — run the checks the login node could not.
+- **A:** Both jobs **COMPLETED, exit 0**. The full suite is green and every figure CSV still
+  matches its source table, so the embedding-vs-one-hot work is verified.
+  - **25324064 `rrb-smoke`** (`sbatch --qos=job_debug --time=00:20:00
+    scripts/slurm/smoke_test.sbatch`), 4:01 on bnode052: pixi env PASS, imports PASS, the three
+    configs resolve PASS, **`pytest -q`: 699 passed, 4 skipped, 53 deselected in 197 s**, "SMOKE
+    TEST: ALL PASSED". So the login-node core dump at 18:05 was the node, not a test: the same
+    suite passes on a compute node. `tests/test_statistics.py` (another session's file) passes
+    too — its `ruff` failure is a lint rule (implicit string concatenation), not a broken test.
+  - **25324078 `rrb-figures`** (`sbatch scripts/slurm/figures.sbatch figures.stage=check`), 31 s on
+    bnode054: **38,588 values compared, 0 mismatches** (664 + 5,263 + 23,223 + 9,438 over the four
+    figures), every row matched. That is the total `figures/README.md` already records, so no CSV
+    moved and that README line needed no edit.
+- **Changes:** `scripts/slurm/figures.sbatch` (new): a job script for `scripts/make_figures.py`,
+  copied from `template.sbatch`, defaulting to `figures.stage=all` and passing `"$@"` through.
+  Why: there was no SLURM script for the figures task, and the rule is that repeated or long runs
+  go through SLURM rather than the login node. epyc2, 2 CPUs, 16G, 30 min — `check` used 31 s, so
+  the header is generous on purpose for `collect`, which reads the whole results tree.
+- **Choices:** the figures check went to the default `gratis` QoS, not `job_debug`. Why:
+  `job_debug` allows **one submitted job per user** (`MaxSubmitJobsPU=1`, confirmed with
+  `sacctmgr`), so the second submission was rejected with `QOSMaxSubmitJobPerUserLimit` while the
+  smoke test held the slot; `gratis` took it and it queued about 30 s. Not taken: waiting for the
+  smoke test to end and reusing the debug slot, which would have cost four idle minutes. The
+  existing `smoke_test.sbatch` was reused rather than writing a pytest-only script — it already
+  runs the full suite plus the config checks — with its 30-minute header overridden to 20 to fit
+  the debug limit.
+- **Ran:** both jobs; `sacct` for the exit codes; both logs under `logs/` read in full.
+- **Not done:** still nothing committed.
+
+### 2026-12-16 17:53 · Change
+- **Q:** "yes, go ahead with the sequence-context stage" (step 3 of the statistical analysis
+  plan).
+- **A:** Done. Each comparison's own results folder already held `metrics.csv` (absolute values
+  per arm) and `differences.csv` (paired differences per RBP x cell line with the gene
+  bootstrap's interval), so again nothing was recomputed. Every published figure-4 value is
+  reproduced. Results:
+  - **RNA-FM's null is a real null, not an absence of power.** context - window = **-0.00004**
+    [-0.0061, +0.0061] over 98 RBPs, and TOST rejects both one-sided hypotheses at the 0.01
+    margin (**p = 0.0008, equivalent**). Giving the encoder 1,001 nt and reading the same 201 nt
+    changes the ranking by less than anything the paper interprets.
+  - **All four HydraRNA arms in the >10,240-nt subset are equivalent to zero** (1,001 nt
+    -0.0023, 4,095 nt -0.0042, 10,239 nt -0.0036, each TOST p 0.013-0.046). "Widening does not
+    help" is now a positive statement, not a failure to reject.
+  - **A contrast the audit never reported: beyond ~1 kb, more context actively hurts.**
+    In the full-gene subset `full_context - context_1001` = **-0.0188** [-0.0283, -0.0093]
+    (Holm p = 4e-7, 0 of 98 experiments favour the whole pre-mRNA, 14 favour 1,001 nt). The
+    audit reported both arms against the 201-nt window but not the step between them, which is
+    the cleaner statement.
+  - **HydraRNA's one positive arm holds up**: `context_1001 - window_201` = **+0.0267**
+    [+0.0143, +0.0391], Holm p = 3e-5, better in 70 of 98 RBPs, and broadly spread (10 RBPs
+    carry half the gain, the best contributes 9.6 %, leave-one-out range 0.0244-0.0286).
+  - **The strata do not localise consistently.** The audit's CDS effect is confirmed in the
+    >10,240-nt experiment (**+0.0425** [+0.0219, +0.0630], Holm p = 8e-4, 68 RBPs) and is
+    **absent in the 1,001-10,240-nt one** (+0.0091, p = 0.41), where the gain sits in introns
+    instead (+0.0225, Holm p = 0.0026). Two experiments, two different regions: the
+    region-level reading is not stable. The 5'UTR rows (n = 5 and 15 RBPs) are too small to
+    read at all.
+  - **The collaborator's probe ladder is the one place context clearly helps, and it is
+    textbook-clean.** Per RBP, with the layer chosen on validation: +-5 nt -> whole sequence =
+    **+0.1115** on eCLIP_HepG2 (27 RBPs, 27/27 better, d_z = 4.6) and **+0.0608** on iCLIP (18
+    RBPs, 18/18). The within-RBP rank correlation over the four numeric widths is **exactly 1.0
+    in 27 of 27 eCLIP RBPs** and 44 of 45 pooled, slope +0.0126 per doubling, and the step from
+    500 nt to the whole sequence is **equivalent to zero** (-0.0007). Context helps
+    monotonically and saturates near 500 nt.
+  - **The contrast with the CORAL ladder is the result worth printing.** Same question, two
+    readouts: where the probe can use the context, 45/45 RBPs improve and 44/45 are perfectly
+    monotone; inside CORAL's head, **0 of 98** RBPs are monotone and the ceiling is chance.
+- **Changes:**
+  - `src/analysis/statistics/context.py` (new): the stage. Writes
+    `context_{checks,descriptives,contrasts,strata,ladder,ladder_trend}.csv`.
+  - `conf/statistics.yaml` (changed): the `context` block - the three experiments with their
+    subset size, their declared contrasts each carrying the question it answers, the region
+    strata, and the probe ladder's selection.
+  - `src/analysis/statistics/__init__.py` (changed): `context` added to `STAGES`.
+  - `tests/test_statistics.py` (changed): a synthetic null experiment and a synthetic gain
+    experiment, plus a synthetic ladder, checking that the stage calls the first equivalent and
+    the second not, that no Holm family spans two experiments, and that the ladder saturates.
+    19 tests.
+- **Choices:**
+  - **Every claim of no effect gets an equivalence test.** Three of the six primary context
+    contrasts are nulls; a p-value above 0.05 would have said nothing about them. The margin is
+    the task's 0.01.
+  - **Nothing is pooled across the three experiments**, and the tables enforce it: the Holm
+    family is `experiment | metric | subset`, every row carries `subset_sites` and a
+    `comparable_with` column, and a test asserts no family spans two experiments. RNA-FM's row
+    is 1,170,006 sites, HydraRNA's two are 13,398 (1.15 %) and 99,957.
+  - **The probe ladder's two eval sets are tested apart first** (27 eCLIP_HepG2 RBPs and 18
+    iCLIP), and the pooled 45 is a third row labelled "two eval sets of different protocols,
+    pooled only because the audit quotes it". The effect is large and same-signed in both, so
+    the pooling does not carry the conclusion - which is how to address it rather than ignore
+    it. The 45 matches the audit's 45 exactly (27 + 18).
+  - **The ladder's trend is fitted on the four numeric widths only.** `context_all` is not a
+    number of nucleotides, so it enters as the separate saturation contrast against 500 nt
+    rather than as a fifth point on a log axis.
+  - **This stage has no two-level interval and says so on every row** (`clustering` column):
+    the comparisons saved each experiment's gene-bootstrap interval but not its draws, so the
+    mean over RBPs carries between-RBP uncertainty alone. The published per-experiment interval
+    counts are reported beside it as a description, labelled experiments and not RBPs.
+  - `within_gene_auroc` is run beside `auroc` for every contrast, so a between-gene effect
+    cannot be read as a within-gene one; `centred` (windows not shifted at a gene boundary) is
+    the subset sensitivity.
+- **Dropped:** two config keys had to be renamed after Hydra or OmegaConf swallowed them -
+  `strata.values` collides with `DictConfig.values()`, so it is `strata.levels`; and a test's
+  experiment key `null` was read as the YAML null. Both are commented where they were changed.
+- **Ran:** `python scripts/statistics.py statistics.stage=context` (seconds, 6 checks passed, 6
+  tables); `pytest tests/test_statistics.py` -> 19 passed; ruff clean. The login node ran out of
+  process slots twice during this step (`fork: Resource temporarily unavailable`, and a ruff
+  panic), so the commands were run through `.pixi/envs/default/bin/python` with
+  `OMP_NUM_THREADS=1` instead of `pixi run`; `pixi run check` still needs one clean pass.
+- **Not done:** MuSIC, between-RBP variability, `statistical_summary.csv`,
+  `STATISTICAL_REPORT.md`, `figures/statistics/`. Nothing is committed.
+
+
+### 2026-12-16 18:05 · Issue
+- **Q:** "continue" (after the embedding-vs-one-hot figure).
+- **A:** Ran the verification left open, and chased the "0 of 63" error into the audit. `ruff check .`
+  has **one failure and it is not from this work**: `tests/test_statistics.py:496`, an implicit
+  string concatenation inside an untracked file of the in-progress statistics session
+  (`conf/statistics.yaml`, `scripts/statistics.py`, `src/analysis/statistics/`,
+  `tests/test_statistics.py`). `src/figures`, `tests/test_figures.py` and `figures/` are clean.
+  **The full `pytest` could not be run:** the login node (`submit02`) ran out of process slots
+  mid-run — the run dumped core at the 580 s timeout, then `pixi` itself panicked with
+  `Os { code: 11 … "Resource temporarily unavailable" }` and the `Bash` tool died twice and
+  recovered after a wait. This is the same node problem that killed the 17:40 survey. The figure
+  tests themselves passed (9 passed) while the node was healthy.
+- **Changes:**
+  - `appendix/research_audit/EVIDENCE_INDEX.md` (changed, line 225): "DNABERT-2 below one-hot,
+    0/63" -> "better in 17/63", with the correction dated inline. Why: 0/63 is the DNABERT-2
+    **vs RNA encoder** count; against one-hot DNABERT-2 wins in 17 of 63 RBPs
+    (`rbps_a_better` = 17, `rbps_b_better` = 46, `rbps_ci_favours_a` = 6, `rbps_ci_favours_b` = 34
+    in `contrasts.csv`). The two numbers were conflated.
+  - `appendix/research_audit/FULL_RESEARCH_REPORT.md` (changed, line 634): same cell, "0/63" ->
+    "17/63" in a column whose other rows hold the RBPs-favouring count (62/63, 57/63); the empty
+    p cell filled with the Holm p (5.7e-6) that the contrasts table gives.
+  - `appendix/research_audit/SCIENTIFIC_FINDINGS.md` (**not** changed): its "0/63" sits on the
+    clause "0.040-0.048 below every RNA encoder, in 0/63 RBPs", where 0/63 is correct. Left as is.
+- **Ran:** `pixi run ruff check .` (1 error, in the other session's file, listed above);
+  `pixi run pytest -q` (**could not complete** — core dump, then a pixi panic, both from the node
+  running out of forks, not from a test); `pixi run pytest -q tests/test_figures.py` earlier in
+  the session: 9 passed.
+- **Not done:** the full suite and `figures.stage=check`. The project rule is to run a long or
+  repeated job through SLURM and to submit only when asked, so no job was submitted: `sbatch
+  scripts/slurm/smoke_test.sbatch`, or a short `--qos=job_debug` job running `pixi run pytest -q`,
+  needs your go-ahead. Nothing was committed.
+
 ### 2026-12-16 17:45 · Change
 - **Q:** "did you plot embedding vs one hot for each frozen embedding model for the probes if not do it and put in figures"
 - **A:** It was not plotted. Figure 2 showed the five feature sets side by side as violins and the
@@ -183,6 +329,109 @@ Entry template (drop lines that do not apply; a quick question needs only **Q** 
   (9 passed). The other three PNGs are byte-identical to before (sha256 checked).
 - **Not done:** `figures.stage=check` and the full `pixi run check` were not rerun — no CSV changed,
   and the full suite needs more than the shell's budget here.
+
+### 2026-12-16 17:58 · Question
+- **Q:** "message the context.py session and ask how far it's going".
+- **A:** Messaged, and the ownership question bounced once. `ListAgents` shows five peer
+  sessions in this tree. The restructuring session [edb717] replied that
+  `src/analysis/statistics/` is **not** theirs: they own the `appendix/` move, `src/figures/`
+  and the anonymisation, which they have **committed** (`23ba0d6` "Restructure the release
+  around the four experiments", 266 files, plus `a974b06` and `71a6732`), and they deliberately
+  left the statistics milestone uncommitted for its owner. They named a third session as its
+  owner; by the files they listed (`figures/fig2_linear_probing_vs_onehot.png`,
+  `docs/PROBING.md`, `src/figures/plot.py`) that is "Embedding vs one-hot probe figures"
+  [72e515], which has now been asked the same four questions (which stages it owns, whether
+  anything is mid-edit, which of `dataset`/`coral_validation`/`music`/`manuscript` it intends to
+  take, and whether it is restructuring `results/` or editing `.gitignore`). No answer yet.
+- **Confirmed from git:** the restructure is committed; `conf/statistics.yaml`,
+  `scripts/statistics.py`, `src/analysis/statistics/`, `tests/test_statistics.py` and
+  `results/` are **all still untracked**. The earlier entry's "nothing is committed" is
+  therefore out of date as of `23ba0d6`.
+- **Relayed by [edb717], worth keeping:** the statistics session has also edited files outside
+  its area (`src/figures/plot.py`, `tests/test_figures.py`, `figures/README.md`, `README.md`,
+  `docs/PROBING.md`, `docs/REPRODUCIBILITY.md`), so statistics and figures are entangled;
+  `.gitignore` and this log are being appended to by three sessions, so every edit must be
+  anchored on a fresh read (one of this session's writes was duly refused by its anchor check
+  and re-anchored); and `python scripts/make_figures.py figures.stage=check` verifies all
+  38,588 values in the nine tracked `figures/*.csv` against their source tables (0 mismatches at
+  `23ba0d6`). That check is the cheapest regression guard if the consolidation ever rewrites
+  those CSVs or their sources, and should be run before any such commit.
+- **Ran (read-only, nothing written):** two findings the brief asks for directly.
+  - **No full-benchmark zero-shot HydraRNA-CORAL run exists.** `CORAL/results/` holds
+    `eclip_l{101,201,401,801,1001}_test_*` for the released DNABERT-2 checkpoint and
+    `{frozen_dnabert2,frozen_rinalmo_mega,rna_fm}_coral_eclip_l1001_test*`, and nothing for
+    HydraRNA. HydraRNA appears only as `checkpoints/coral_hydra_rna/` (training),
+    `linear_probing/*/hydra_rna_target` (probing) and
+    `results/coral_hydra_rna/eclip_context_test/` — the **gene-length-restricted** context
+    experiment (`metadata.json`: `min_gene_length` 1001, `max_gene_length` 10240, checkpoint
+    `fold_256/epoch-3.pt`), which is a subset and not the benchmark. So the zero-shot stage has
+    no HydraRNA arm, and any manuscript claim of a full-benchmark HydraRNA AUROC or AUPRC is
+    unsupported. To be recorded in `discrepancies.md` as unavailable, per the request.
+  - **All eight zero-shot arms share one evaluation population**, so the paired contrasts are
+    legitimate: `failure_analysis/baseline/metrics.csv` gives 98 RBPs, 140 experiments, 2 cell
+    lines and 1,170,006 sites for every one of the eight runs, identically.
+- **Issue found, not fixed:** `conf/statistics.yaml` sets `zero_shot.metrics: [auroc, auprc,
+  macro_f1]`, but the request asks for accuracy and MCC too, and `metrics.csv` already carries
+  `mcc` and `balanced_accuracy` per RBP and cell line. Adding them is a one-line config change
+  once the file's owner is known; not made, because the file belongs to another session.
+- **Ran (read-only, added 18:12 while waiting on [72e515]):** verified every figure-1 headline
+  from `figures/data/coral_validation/` (tracked, committed at `23ba0d6`, so no session owns it).
+  All four match the README exactly — selected validation MCC **RNA-FM 0.6170** (epoch 4),
+  **DNABERT-2 0.5822** (epoch 3), **RiNALMo-mega 0.5364** (epoch 4), **HydraRNA 0.5182**
+  (epoch 3); README states 0.617 / 0.582 / 0.536 / 0.518. `fold_overlap.json` also matches: fold
+  2161 `positives_seen_fraction` **0.8227** and fold 256 **0.7051** against the README's 82.3 %
+  and 70.5 %.
+- **Finding that bears on the request's "do not treat epochs as replicates":** for every encoder
+  the selected epoch is the **maximum of a noisy ten-epoch sequence**, not a typical value. Across
+  epochs the validation MCC has mean 0.401-0.480 and sd 0.044-0.071, so each selected value sits
+  1.6-2.6 across-epoch sds above its own mean. RNA-FM is the clearest: 0.6170 at epoch 4 with
+  0.3991 at epoch 3 and 0.4307 at epoch 5 on either side. Because the epoch is chosen on the same
+  split the metric is reported on (`MISSING_INFORMATION.md` §3.4b), the published figure is an
+  optimistic maximum rather than an estimate. The `coral_validation` stage must therefore report
+  the across-epoch mean, sd, median and range as a **description of the trajectory**, explicitly
+  not as a replicate-based interval, and must label the selected value as selection-optimistic.
+  Generalisation gap at the selected epoch is small or negative (-0.026 to +0.070), which is
+  consistent with the selected epoch being a validation spike rather than an overfitting point.
+- **Ownership, 18:20: two of three candidates have disclaimed `src/analysis/statistics/`.**
+  [72e515] "Embedding vs one-hot probe figures" replied that it has never opened
+  `conf/statistics.yaml`, `scripts/statistics.py`, `src/analysis/statistics/`,
+  `tests/test_statistics.py` or `results/`; its work is figure 2 only and would commit just
+  `src/figures/plot.py`, `tests/test_figures.py`, `figures/fig2_linear_probing_vs_onehot.png`,
+  `figures/README.md`, `README.md`, `docs/PROBING.md`, `docs/REPRODUCIBILITY.md`, two
+  `appendix/research_audit/` files, `scripts/slurm/figures.sbatch` and this log. [edb717] had
+  already disclaimed it. The last candidate by start time (~17:00, matching the first writes at
+  17:07) is [bd289e] "CORAL and MuSIC RBP comparisons", now asked the same four questions. If it
+  disclaims too, the candidates are exhausted and this session will claim the area, adding only
+  `dataset`, `coral_validation`, `music` and the manuscript index and leaving
+  `probing`/`zero_shot`/`context` as they stand.
+- **Cross-session blocker for the statistics owner:** `tests/test_statistics.py:496` fails
+  `ruff check .` (implicit string concatenation in the
+  `++statistics.context.experiments={...}` override list), so `pixi run check` — the commit gate
+  in CLAUDE.md — fails for **every** session until its owner parenthesises those strings. The
+  tests themselves pass. Found and reported by [72e515]; not fixed here, the file is another
+  session's.
+- **Verified a reported number and found the prior report wrong** (the request forbids copying
+  values from earlier reports unverified). Recomputed from `results/statistics/probing_contrasts.csv`,
+  `auroc`, family "embedding vs one-hot": RNA-FM **+0.0351** (62 of 63 RBPs positive, 1
+  negative, 57 with a CI excluding zero); RiNALMo-mega **+0.0314** (62/1, 51); HydraRNA
+  **+0.0275** (57/6, 46); DNABERT-2 **-0.0129** (**17** positive, 46 negative, 6 vs 34 by CI).
+  This verifies the README's "+0.028 to +0.035 in 57-62 of 63 RBPs" exactly. It also confirms
+  that **"DNABERT-2 below one-hot, 0 of 63" was wrong** in
+  `appendix/research_audit/EVIDENCE_INDEX.md` and `FULL_RESEARCH_REPORT.md`: the 0/63 is the
+  DNABERT-2-vs-RNA-encoder count, conflated with the one-hot contrast; the true figure against
+  one-hot is 17 of 63. [72e515] had already corrected both cells and left
+  `SCIENTIFIC_FINDINGS.md`, where the 0/63 attaches to the encoder clause and is correct. For
+  `discrepancies.md`. Column-name note for the index: the counts are `n_positive` /
+  `n_negative`, not `rbps_a_better` / `rbps_b_better`.
+- **Infrastructure, and the explanation of this session's shell failures:** the login node
+  (submit02) is intermittently out of process slots. A full `pytest` there core-dumped and pixi
+  panicked with EAGAIN for [72e515]; this session lost its shell entirely for ~15 minutes and
+  `pixi run` emitted `<jemalloc>: arena 0 background thread creation failed (11)`, the same
+  EAGAIN. **Run anything long through `sbatch`, not on the login node.** [72e515] verified on a
+  compute node that the published numbers are intact: job 25324078 `figures.stage=check` —
+  38,588 values, 0 mismatches; job 25324064 full `pytest` — 699 passed, 4 skipped.
+- **Not done:** still nothing written outside this log. No stage added, no CSV produced, no
+  file moved, nothing committed.
 
 ### 2026-12-16 17:40 · Issue
 - **Q:** "Consolidate and reproduce all manuscript results": review the repository, existing

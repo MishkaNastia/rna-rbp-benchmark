@@ -1,4 +1,4 @@
-"""Plot stage: the tracked CSVs in ``figures/`` -> the four PNGs.
+"""Plot stage: the tracked CSVs in ``figures/`` -> the PNGs.
 
 Reads nothing else: no storage root, no checkpoint, no GPU. Every figure uses the one palette
 and the one set of model names of :mod:`src.analysis.style`.
@@ -110,7 +110,7 @@ def plot_coral_validation(cfg: DictConfig) -> None:
 
 
 def plot_linear_probing(cfg: DictConfig) -> None:
-    """Figure 2: per-RBP test AUROC of the five feature sets, as violins."""
+    """Figure 2: per-RBP test AUROC as violins, and each embedding against one-hot."""
     use_style()
     per_rbp = _read(cfg, "fig2_linear_probing.csv")
     summary = _read(cfg, "fig2_linear_probing_summary.csv")
@@ -148,6 +148,54 @@ def plot_linear_probing(cfg: DictConfig) -> None:
     ax.grid(axis="x", visible=False)
     figure.tight_layout()
     _save(cfg, figure, "fig2_linear_probing")
+    _plot_probes_against_onehot(cfg, per_rbp)
+
+
+def _plot_probes_against_onehot(cfg: DictConfig, per_rbp: pd.DataFrame) -> None:
+    """Figure 2, companion: one panel per frozen encoder, one dot per RBP, one-hot on x.
+
+    Parameters
+    ----------
+    cfg : omegaconf.DictConfig
+        ``conf/figures.yaml``.
+    per_rbp : pandas.DataFrame
+        ``fig2_linear_probing.csv``: ``rbp``, ``feature_set``, ``auroc``.
+    """
+    contrasts = _read(cfg, "fig2_linear_probing_contrasts.csv")
+    contrasts = contrasts[contrasts.b == "onehot"].set_index("a")
+    auroc = per_rbp.pivot(index="rbp", columns="feature_set", values="auroc")
+    encoders = [f for f in PROBE_LABELS if f in contrasts.index]
+    low, high = float(auroc.min().min()) - 0.01, float(auroc.max().max()) + 0.01
+
+    figure, axes = plt.subplots(
+        1, len(encoders), figsize=(2.6 * len(encoders), 3.4), sharex=True, sharey=True
+    )
+    for ax, feature in zip(np.atleast_1d(axes), encoders, strict=True):
+        row = contrasts.loc[feature]
+        label = PROBE_LABELS[feature]
+        ax.plot([low, high], [low, high], color=TEXT_2, linewidth=0.9, linestyle="--", zorder=1)
+        ax.scatter(
+            auroc["onehot"],
+            auroc[feature],
+            s=14,
+            color=_color(label),
+            alpha=0.7,
+            linewidths=0,
+            zorder=2,
+        )
+        ax.set_title(
+            f"{label}\nmean difference {row['mean']:+.3f}\n"
+            f"better than one-hot in {int(row.rbps_a_better)} of {int(row.n)} RBPs",
+            loc="left",
+            fontsize=8,
+        )
+        ax.set_xlim(low, high)
+        ax.set_ylim(low, high)
+        ax.set_aspect("equal")
+        ax.set_xlabel("one-hot test AUROC")
+    np.atleast_1d(axes)[0].set_ylabel("embedding test AUROC")
+    figure.tight_layout()
+    _save(cfg, figure, "fig2_linear_probing_vs_onehot")
 
 
 def plot_zero_shot_length(cfg: DictConfig) -> None:

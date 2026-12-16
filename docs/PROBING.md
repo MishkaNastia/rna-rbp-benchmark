@@ -35,7 +35,7 @@ dependency runs one way: the appendix imports `src.probing`, never the reverse.
 | 2-3 embeddings | `embed.py`, `embed_hydra_rna.py`, `tokens.py`, `embed.py` | `embed.yaml` | `<scratch>/linear_probing/embeddings/<model>/target.npy`, `manifest.json` |
 | 4 probes | `baselines.py`, `leakage.py`, `probe.py`, `probe.py` | `probe.yaml` | `<root>/linear_probing/results/<RBP>/<feature set>/` |
 | 5 evaluation | `src/probing/report.py`, `scripts/probing/report.py` | `conf/probing/report.yaml` | `<root>/linear_probing/appendix/summary/` |
-| 6 figure | `src/figures/`, `scripts/make_figures.py` | `conf/figures.yaml` | `figures/fig2_linear_probing.{png,csv}` |
+| 6 figure | `src/figures/`, `scripts/make_figures.py` | `conf/figures.yaml` | `figures/fig2_linear_probing.{png,csv}`, `figures/fig2_linear_probing_vs_onehot.png` |
 | extension | `extension.py`, `build_extension_sites.py` | `extension.yaml` | `<root>/linear_probing/extension/`, `<scratch>/linear_probing/extension/`, `<root>/linear_probing/appendix/summary_all63/` |
 
 ## Step 1: the site table

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -62,3 +64,16 @@ def test_the_report_flags_rows_that_did_not_match() -> None:
     left = pd.DataFrame({"value": [1.0, 2.0]})
     report.compare("one table", left, left.head(1), ["value"])
     assert report.failures and "2 rows published, 1 matched" in report.failures[0]
+
+
+def test_figure_2_also_draws_each_embedding_against_onehot(tmp_path: Path) -> None:
+    from src.figures.plot import plot_linear_probing
+
+    tracked = Path(__file__).parents[1] / "figures"
+    for source in tracked.glob("fig2_*.csv"):
+        (tmp_path / source.name).write_bytes(source.read_bytes())
+    plot_linear_probing(OmegaConf.create({"figures": {"dir": str(tmp_path), "dpi": 50}}))
+    assert {p.name for p in tmp_path.glob("*.png")} == {
+        "fig2_linear_probing.png",
+        "fig2_linear_probing_vs_onehot.png",
+    }

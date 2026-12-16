@@ -8,7 +8,7 @@ rerun. `<root>` is `$RNA_BENCHMARK_ROOT` (see `conf/paths/default.yaml`); `<scra
 
 | level | what you need | what you get |
 |---|---|---|
-| 1. The four figures | this repository and the pixi environment — **nothing else** | `python scripts/make_figures.py figures.stage=plot` redraws all four PNGs from the tracked CSVs beside them |
+| 1. The four figures | this repository and the pixi environment — **nothing else** | `python scripts/make_figures.py figures.stage=plot` redraws all five PNGs (the four figures and `fig2_linear_probing_vs_onehot.png`) from the tracked CSVs beside them |
 | 1b. The CSVs behind them | level 1, plus the saved outputs under `<root>/results` and `<root>/linear_probing` | `figures.stage=collect` rebuilds `figures/*.csv` from the saved results |
 | 2. Evaluation from trained checkpoints | level 1b, plus the model environments (`envs/`), the pretrained weights (`scripts/download_pretrained_weights.sh`) and our checkpoint (`scripts/download_trained_weights.sh`) | the reported metrics, recomputed from the checkpoints |
 | 3. Everything from scratch | level 2, plus the eCLIP input tables, which this repository does **not** distribute and which were produced by the private `rbpkit` (see the README) | the whole pipeline, subject to the gaps listed below |
