@@ -1,4 +1,4 @@
-"""Draw every figure from the tracked tables: one figure per experiment and metric."""
+"""Draw the preprint panels from the numerical tables and the probe input schematic."""
 
 import matplotlib
 
@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from tables import FROZEN, INPUT, LENGTHS, MIN_PER_CLASS, MODELS, MUSIC, PROBES, REGIONS, mean_ci
+from tables import INPUT, MIN_PER_CLASS, MODELS, MUSIC, PROBES, REGIONS, mean_ci
 
 OUT = INPUT  # figures are written next to the tables they are drawn from
 
@@ -70,14 +70,7 @@ WIDTH = 3.25  # one column, inches
 
 def save(fig, name):
     OUT.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        fig.savefig(
-            OUT / f"{name}.{ext}",
-            dpi=300,
-            bbox_inches="tight",
-            pad_inches=0.02,
-            metadata={"CreationDate": None} if ext == "pdf" else None,
-        )
+    fig.savefig(OUT / f"{name}.png", dpi=300, bbox_inches="tight", pad_inches=0.02)
     plt.close(fig)
 
 
@@ -85,7 +78,7 @@ def chance(ax, y=0.5):
     ax.axhline(y, color="#9A9A9A", lw=0.7, ls=(0, (3, 3)), zorder=1)
 
 
-def violins(ax, groups, colors, ylabel, ref=None, positions=None):
+def violins(ax, groups, colors, ylabel, ref=None, positions=None, points=False):
     """One violin per group over RBPs, with the mean and its 95% t interval across RBPs.
 
     ``positions`` places the violins for a grouped layout; the caller then labels the axis.
@@ -103,6 +96,9 @@ def violins(ax, groups, colors, ylabel, ref=None, positions=None):
         body.set_alpha(0.55)
         body.set_linewidth(0.6)
     for i, values in zip(positions, data, strict=True):
+        if points:
+            offsets = np.random.default_rng(i).uniform(-0.13, 0.13, len(values))
+            ax.scatter(i + offsets, values, s=3, color=INK, alpha=0.35, linewidths=0, zorder=2)
         m, h = mean_ci(values)
         ax.vlines(i, m - h, m + h, color=INK, lw=1.2, zorder=3)
         ax.scatter(i, m, s=14, color="white", edgecolor=INK, lw=0.8, zorder=4)
@@ -147,72 +143,49 @@ def validation_ax(ax, metric, legend=True):
 
 
 def validation_figures():
-    for metric in ("mcc", "accuracy", "f1"):
-        fig, ax = plt.subplots(figsize=(WIDTH, 2.1))
-        validation_ax(ax, metric)
-        save(fig, f"01_validation_{metric}")
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.1))
+    validation_ax(ax, "mcc")
+    save(fig, "01_validation_mcc")
+
+
+def stars(p):
+    return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else "n.s."
+
+
+def adjusted():
+    return pd.read_csv(INPUT / "06_statistics_paired.csv").set_index("comparison").holm_wilcoxon_p
 
 
 def probing_figures():
-    wide = pd.read_csv(INPUT / "02_probing_per_rbp.csv").pivot(index="rbp", columns="feature_set")
-    for metric in ("auroc", "balanced_accuracy", "macro_f1", "mcc"):
-        fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
-        violins(
-            ax,
-            {PROBES[k]: wide[metric][k] for k in PROBES},
-            COLORS,
-            LABELS[metric],
-            ref=0.5 if metric != "mcc" else 0,
+    wide = pd.read_csv(INPUT / "02_probing_per_rbp.csv").pivot(
+        index="rbp", columns="feature_set", values="auroc"
+    )
+    order = [
+        "onehot",
+        "dnabert2_target",
+        "rna_fm_target",
+        "rinalmo_mega_target",
+        "hydra_rna_target",
+    ]
+    fig, ax = plt.subplots(figsize=(WIDTH, 1.65))
+    violins(ax, {PROBES[k]: wide[k] for k in order}, COLORS, "Held-out AUROC", ref=0.5, points=True)
+    save(fig, "02_probing_auroc")
+    fig, ax = plt.subplots(figsize=(WIDTH, 1.35))
+    ax.axvline(0, color=INK, lw=0.7)
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", visible=True)
+    p = adjusted()
+    for i, key in enumerate(order[1:]):
+        name = PROBES[key]
+        avg, half = mean_ci(wide[key] - wide.onehot)
+        ax.errorbar(avg, i, xerr=half, color=COLORS[name], fmt="o", ms=4, capsize=2)
+        ax.text(
+            1.02, i, stars(p[name + " - one-hot"]), transform=ax.get_yaxis_transform(), va="center"
         )
-        save(fig, f"02_probing_{metric}")
-    auroc = wide["auroc"]
-    fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
-    deltas = {PROBES[k]: auroc[k] - auroc.onehot for k in PROBES if k != "onehot"}
-    violins(ax, deltas, COLORS, "ΔAUROC vs. one-hot", ref=0)
+    ax.set_yticks(range(4), [PROBES[k] for k in order[1:]])
+    ax.set_ylim(3.5, -0.5)
+    ax.set_xlabel("ΔAUROC vs. one-hot")
     save(fig, "02_probing_delta_auroc")
-
-
-def transfer_ax(ax, metric, legend=True):
-    """Zero-shot site-level performance by scored window length, with the frozen heads."""
-    per = pd.read_csv(INPUT / "03_transfer_matched_per_rbp.csv")
-    positions = np.arange(len(LENGTHS))
-    stats = [mean_ci(per.loc[per.run == f"pretrained_dnabert2_l{n}", metric]) for n in LENGTHS]
-    m, h = map(np.array, zip(*stats, strict=True))
-    ax.fill_between(positions, m - h, m + h, color=COLORS["Released CORAL"], alpha=0.15, lw=0)
-    ax.plot(positions, m, color=COLORS["Released CORAL"], marker="o", ms=3, label="Released CORAL")
-    for i, (run, label) in enumerate(FROZEN.items()):
-        mm, hh = mean_ci(per.loc[per.run == run, metric])
-        ax.errorbar(
-            positions[-1] + 0.18 * (i + 1),
-            mm,
-            yerr=hh,
-            fmt="s",
-            ms=3.5,
-            capsize=2,
-            elinewidth=1,
-            color=COLORS[label],
-            label=f"{label} (frozen)",
-        )
-    chance(ax)
-    ax.set_xticks(positions, [f"{n:,}" for n in LENGTHS])
-    ax.set_xlim(-0.3, positions[-1] + 0.85)
-    ax.set_xlabel("Scored window (nt)")
-    ax.set_ylabel(LABELS[metric])
-    if legend:
-        ax.legend(
-            ncol=2,
-            loc="lower center",
-            bbox_to_anchor=(0.5, 1.0),
-            handlelength=1.2,
-            columnspacing=0.8,
-        )
-
-
-def transfer_figures():
-    for metric in ("auroc", "auprc", "balanced_accuracy", "macro_f1"):
-        fig, ax = plt.subplots(figsize=(WIDTH, 2.2))
-        transfer_ax(ax, metric)
-        save(fig, f"03_transfer_{metric}")
 
 
 CONTEXT_ROWS = [
@@ -276,25 +249,61 @@ def context_ax(ax, metric, labels=None):
 
 
 def context_figures():
-    for metric in ("auroc", "within_gene_auroc"):
-        fig, ax = plt.subplots(figsize=(WIDTH, 2.2))
-        context_ax(ax, metric)
-        save(fig, f"04_context_{metric}")
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.2))
+    context_ax(
+        ax,
+        "auroc",
+        [
+            "RNA-FM, 1,001 nt\n(all genes)",
+            "HydraRNA, 1,001 nt\n(short genes)",
+            "HydraRNA, full gene\n(short genes)",
+            "HydraRNA, 1,001 nt\n(long genes)",
+            "HydraRNA, 4,095 nt\n(long genes)",
+            "HydraRNA, 10,239 nt\n(long genes)",
+        ],
+    )
+    save(fig, "04_context_auroc")
 
 
 def music_figures():
     per = pd.read_csv(INPUT / "05_music_per_rbp.csv")
-    models = MUSIC
-    for metric in ("auroc", "auprc", "balanced_accuracy", "f1_macro"):
-        real = per[per.variant == "real"].pivot(index="rbp", columns="model", values=metric)
-        fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
-        violins(ax, {m: real[m] for m in models}, MUSIC_COLORS, LABELS[metric], ref=0.5)
-        save(fig, f"05_music_{metric}")
-    wide = per.pivot_table(index=["model", "rbp"], columns="variant", values="auroc")
+    real = per[per.variant == "real"].pivot(index="rbp", columns="model", values="auroc")
+    probes = pd.read_csv(INPUT / "02_probing_per_rbp.csv").pivot(
+        index="rbp", columns="feature_set", values="auroc"
+    )
+    if not probes.index.equals(real.index):
+        raise ValueError("MuSIC and probe proteins differ")
+    groups = {m: real[m] for m in MUSIC}
     fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
-    deltas = {m: (wide.loc[m].real - wide.loc[m].permuted) for m in models}
-    violins(ax, deltas, MUSIC_COLORS, "ΔAUROC (correct − permuted protein)", ref=0)
-    save(fig, "05_music_permutation_auroc")
+    violins(ax, groups, MUSIC_COLORS, "AUROC", ref=0.5)
+    save(fig, "05_music_auroc")
+    p = adjusted()
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.1))
+    combined = {"One-hot": probes.onehot, "RNA-FM": probes.rna_fm_target, **groups}
+    violins(ax, combined, COLORS | MUSIC_COLORS, "Held-out AUROC", ref=0.5, points=True)
+    for i, (start, label) in enumerate(
+        [(3, "centre 5k"), (1, "RNA-FM probe"), (0, "one-hot probe")]
+    ):
+        y = 0.91 + 0.045 * i
+        ax.plot([start, start, 4, 4], [y - 0.01, y, y, y - 0.01], lw=0.6, color=INK)
+        ax.text(
+            (start + 4) / 2, y, stars(p["MuSIC centre 20k - " + label]), ha="center", va="bottom"
+        )
+    ax.set_ylim(0.47, 1.055)
+    save(fig, "05_music_with_probes")
+    wide = per.pivot_table(index=["model", "rbp"], columns="variant", values="auroc")
+    deltas = {m: wide.loc[m].real - wide.loc[m].permuted for m in MUSIC}
+    for annotate, name in [
+        (False, "05_music_permutation_auroc"),
+        (True, "05_music_permutation_test"),
+    ]:
+        fig, ax = plt.subplots(figsize=(WIDTH, 1.4 if annotate else 2.3))
+        violins(ax, deltas, MUSIC_COLORS, "ΔAUROC", ref=0)
+        if annotate:
+            for i, m in enumerate(MUSIC):
+                ax.text(i, 0.59, stars(p[f"MuSIC {m}: correct - permuted protein"]), ha="center")
+            ax.set_ylim(-0.1, 0.69)
+        save(fig, name)
 
 
 def music_regions_figure():
@@ -354,7 +363,10 @@ def probing_scatter():
         r = stats.loc[f"{label} - one-hot"]
         fig, ax = plt.subplots(figsize=(1.62, 1.62))
         paired_scatter(ax, wide.onehot, wide[f"{key}_target"], COLORS[label], lim)
-        num = lambda v: f"{v:+.3f}".replace("-", "\u2212")
+
+        def num(v):
+            return f"{v:+.3f}".replace("-", "\u2212")
+
         ax.text(
             0.04,
             0.97,
@@ -393,16 +405,66 @@ def music_vs_probe():
     both = probe.set_index("rbp").auroc.to_frame("probe").join(music.set_index("rbp").auroc)
     fig, ax = plt.subplots(figsize=(2.2, 2.2))
     paired_scatter(ax, both.probe, both.auroc, MUSIC_COLORS["centre 20k"], (0.62, 0.92))
+    for rbp in [*both.eval("probe-auroc", engine="python").nlargest(3).index, both.auroc.idxmax()]:
+        x, y = both.loc[rbp, ["probe", "auroc"]]
+        right = x < 0.865
+        ax.annotate(
+            rbp,
+            (x, y),
+            xytext=(3 if right else -3, 4),
+            textcoords="offset points",
+            ha="left" if right else "right",
+            fontsize=6,
+        )
     ax.set_xlabel("AUROC, RNA-FM linear probe")
     ax.set_ylabel("AUROC, MuSIC centre-20k")
     save(fig, "05_music_vs_probe")
+
+
+def schematic():
+    """S1 is an illustration of the encoding rule, using a short example."""
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.05), layout="constrained")
+    seq = "GUACCGAUGCA"
+    for ax, title in zip(
+        axes, ["A    Target-nucleotide embedding", "B    Positional one-hot"], strict=True
+    ):
+        ax.set(xlim=(-2, 11), ylim=(-0.5, 7.5))
+        ax.axis("off")
+        ax.set_title(title, weight="bold")
+        for i, base in enumerate(seq):
+            ax.add_patch(
+                plt.Rectangle(
+                    (i, 5.8), 1, 0.95, fc="#90C6C5" if i == 5 else "#F5F5F5", ec="#999", lw=0.5
+                )
+            )
+            ax.text(i + 0.5, 6.27, base, ha="center", va="center")
+        ax.text(-0.25, 6.27, "201 nt", ha="right", va="center")
+    ax = axes[0]
+    ax.add_patch(plt.Rectangle((0, 3), 11, 1.25, fc="white", ec=INK, lw=0.7))
+    ax.text(5.5, 3.62, "Frozen encoder", ha="center", va="center")
+    for y in [5.8, 3]:
+        ax.annotate(
+            "", (5.5, y - 1.5), (5.5, y), arrowprops=dict(arrowstyle="-|>", color=INK, lw=0.7)
+        )
+    ax.text(5.5, 0.72, "Target token  ·  d features", ha="center")
+    ax = axes[1]
+    for j, base in enumerate("ACGU"):
+        ax.text(-0.3, 4.8 - j, base, ha="right", va="center")
+        for i, letter in enumerate(seq):
+            ax.add_patch(
+                plt.Rectangle(
+                    (i, 4.35 - j), 1, 0.9, fc=INK if base == letter else "white", ec="#999", lw=0.5
+                )
+            )
+    ax.text(5.5, 0.5, "201 × 4  →  804 features", ha="center")
+    save(fig, "02_probing_schematic")
 
 
 ALL = (
     validation_figures,
     probing_figures,
     probing_scatter,
-    transfer_figures,
+    schematic,
     context_figures,
     music_figures,
     music_regions_figure,

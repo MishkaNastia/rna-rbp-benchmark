@@ -1,4 +1,4 @@
-# Task: the protein sequence of every RBP label (src/proteins/registry.py; docs/DATA.md).
+# Task: the protein sequence of every RBP label (src/proteins/registry.py; README.md).
 #   python scripts/prepare_proteins.py proteins.manifest_dir=<rbpkit>/configs/manifest
 #   python scripts/prepare_proteins.py 'proteins.steps=[filter]'
 #   python scripts/prepare_proteins.py 'proteins.steps=[validate]' proteins.registry_dir=metadata/rbp_registry

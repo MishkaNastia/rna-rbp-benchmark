@@ -118,7 +118,19 @@ def transfer():
     per, scores = matched(frame)
     save(per, "03_transfer", "matched_per_rbp")
     paired_auroc(per)
-    save(scores.assign(n_sites=1170006, n_rbps=98), "03_transfer", "matched")
+    # Matched transfer has no site identifiers in the public summaries.
+    # analysis/rescore.py independently checks the size of the intersection.
+    half = per.groupby("run").auroc.sem().reindex(scores.run).to_numpy() * t.ppf(0.975, 97)
+    save(
+        scores.assign(
+            n_sites=1170006,
+            n_rbps=98,
+            auroc_ci_low=scores.auroc - half,
+            auroc_ci_high=scores.auroc + half,
+        ),
+        "03_transfer",
+        "matched",
+    )
     full = pd.read_csv(INPUT / "03_transfer_supplement.csv")
     macro = full[full.scope == "macro_rbp"]
     if (

@@ -18,7 +18,7 @@ Two references, because not everyone has the lab store:
 
 Exits non-zero if any compared value differs by more than the tolerance, so it can gate a
 reproduction. Both AUROCs are checked: the average over the 63 RBPs (the headline number) and
-the pooled AUROC over all 515,398 windows. See docs/MUSIC.md.
+the pooled AUROC over all 515,398 windows. See README.md.
 """
 
 import argparse
@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[2]
 MODELS = ("gpool_5k", "centre_5k", "centre_20k")
 #: The reported file per model. gpool_5k was scored twice: its first pass wrote
 #: heldout_scores.json with no control and a flat layout, and the reported numbers (and the saved
-#: predictions) come from the later --identity-control pass. See docs/MUSIC.md, "Determinism".
+#: predictions) come from the later --identity-control pass. See README.md, "Determinism".
 REPORTED = {
     "gpool_5k": "heldout_scores_control.json",
     "centre_5k": "heldout_scores.json",

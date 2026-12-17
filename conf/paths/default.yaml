@@ -6,7 +6,7 @@ root: ${oc.env:RNA_BENCHMARK_ROOT,${oc.env:HOME}/rna_benchmark}
 # Reference data this repository reads but does not produce and does not distribute (genome,
 # annotation and eCLIP GFFs). They sit outside paths.root because the
 # lab shares one copy. The defaults are that copy; point RNA_BENCHMARK_EXTERNAL at your own, or
-# override any single path below with its own variable. docs/DATA.md names the source of each.
+# override any single path below with its own variable. README.md names the source of each.
 external: ${oc.env:RNA_BENCHMARK_EXTERNAL,${oc.env:HOME}/rna_reference}
 
 # ==============================
@@ -28,7 +28,7 @@ hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
 # ProtT5 residue embeddings, the protein input of MuSIC (embeddings/<RBP>.npz)
 protein_prott5_dir: ${paths.root}/protein_embedding_prott5/prot_t5_xl_uniref50
 
-# Protein inputs of the 111 ESM-2-eligible RBPs (see docs/DATA.md)
+# Protein inputs of the 111 ESM-2-eligible RBPs (see README.md)
 esm2_embedding_dir: ${paths.root}/protein_embedding_esm2raw
 rbp_fasta: ${paths.esm2_embedding_dir}/data/rbp_proteins_esm2_input.fasta
 
@@ -108,7 +108,7 @@ scratch_dir: ${oc.env:RNA_BENCHMARK_SCRATCH,${oc.env:HOME}/rna_scratch}
 coral_hydra_rna_context_work_dir: ${paths.scratch_dir}/coral_hydra_rna_context/eclip_${data.split}
 coral_hydra_rna_context_dir: ${paths.prediction_dir}/coral_hydra_rna/eclip_context_${data.split}
 coral_hydra_rna_context_results_dir: ${paths.results_dir}/coral_hydra_rna/eclip_context_${data.split}
-# GRCh38.p14, the reference rbpkit cut the gene sequences from (docs/DATA.md); .fai beside it.
+# GRCh38.p14, the reference rbpkit cut the gene sequences from (README.md); .fai beside it.
 genome_fasta: ${oc.env:RNA_BENCHMARK_GENOME,${paths.external}/annotation/hg38/GENCODE/GRCh38.p14.genome.fa}
 # GENCODE v44 annotation, the release of rbpkit's gene ids: gene names and types.
 gencode_gtf: ${oc.env:RNA_BENCHMARK_GENCODE,${paths.external}/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz}

@@ -1,5 +1,5 @@
 {
-  "_about": "Single manifest of every model asset the benchmark needs. scripts/download_weights.py reads it; docs/CHECKPOINTS.md explains each entry. 'dest' is relative to $RNA_BENCHMARK_ROOT. Source types: url, drive, git, hf_file, hf_snapshot, zenodo (archive whose listed members are checked). Experiments: coral (pair-level validation), eclip (CORAL inference on eCLIP windows), context, probing, music.",
+  "_about": "Single manifest of every model asset the benchmark needs. scripts/download_weights.py reads it; README.md explains each entry. 'dest' is relative to $RNA_BENCHMARK_ROOT. Source types: url, drive, git, hf_file, hf_snapshot, zenodo (archive whose listed members are checked). Experiments: coral (pair-level validation), eclip (CORAL inference on eCLIP windows), context, probing, music.",
   "trained": [
     {
       "name": "coral_dnabert2",

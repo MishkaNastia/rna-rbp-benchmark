@@ -402,7 +402,37 @@ def heterogeneity(per, wide):
     return pd.DataFrame(rows)
 
 
+def populations():
+    """Table S1. Count each held-out panel once, even when multiple models scored it."""
+    rows = []
+
+    def record(name, n, sites):
+        rows.append(dict(population=name, rbps=int(n), sites=int(sites)))
+
+    matched = pd.read_csv(INPUT / "03_transfer_matched.csv")
+    if len(matched) != 8 or len(matched[["n_sites", "n_rbps"]].drop_duplicates()) != 1:
+        raise ValueError("Expected a single CORAL panel")
+    record("CORAL intersection", matched.n_rbps.iloc[0], matched.n_sites.iloc[0])
+    probes = pd.read_csv(INPUT / "02_probing_per_rbp.csv")
+    music = pd.read_csv(INPUT / "05_music_per_rbp.csv")
+    for title, frame, col in [("Probes", probes, "test_windows"), ("MuSIC", music, "n_windows")]:
+        counts = frame.groupby("rbp")[col]
+        if not counts.nunique().eq(1).all():
+            raise ValueError(f"Inconsistent windows for {title}")
+        record(title, len(counts), counts.first().sum())
+    if set(probes.rbp) != set(music.rbp):
+        raise ValueError("Different HepG2 RBP panels")
+    units = pd.read_csv(INPUT / "04_context_units.csv")
+    for title, group in units.groupby("experiment", sort=False):
+        sizes = group.groupby("source").sites.sum()
+        if sizes.nunique() != 1:
+            raise ValueError(f"Different site counts for {title}")
+        record(title, group.rbp.nunique(), sizes.iloc[0])
+    return pd.DataFrame(rows)
+
+
 def main():
+    populations().to_csv(OUT / "06_statistics_populations.csv", index=False)
     rng = np.random.default_rng(SEED)
     per, wide = probe_tables()
     music_table, music = music_tests(wide, rng)

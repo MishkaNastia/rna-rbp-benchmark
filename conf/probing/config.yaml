@@ -21,7 +21,7 @@ paths:
   val_windows: "{window_sets}/L201"
   val_report: "{window_sets}/reports/L201/val"
   # Hugging Face cache the encoders are read from; scripts/download_weights.py
-  # fills it (docs/CHECKPOINTS.md).
+  # fills it (README.md).
   hf_cache: "{root}/protein_embedding/huggingface_cache/hub"
   # Outputs. The site table and results are kept; the embeddings are large and cheap to remake.
   output_dir: "{root}/linear_probing"

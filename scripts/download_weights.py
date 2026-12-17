@@ -65,7 +65,7 @@ def fetch_file(entry, dest):
         elif source["type"] == "hf_file":
             if "PENDING" in (source["repo"], source["revision"]):
                 raise FileNotFoundError(
-                    f"{entry['name']} is not published yet (see docs/CHECKPOINTS.md). Authorized lab members "
+                    f"{entry['name']} is not published yet (see README.md). Authorized lab members "
                     f"can copy it from the lab store; expected SHA-256 {entry['sha256']}."
                 )
             from huggingface_hub import hf_hub_download
@@ -183,12 +183,15 @@ def main():
     if args.model and args.experiment:
         parser.error("use --model or --experiment, not both")
     root = args.root.expanduser().resolve()
+    if not chosen:
+        parser.error("No assets match the requested selection")
+    root.mkdir(parents=True,exist_ok=True)
     # Repositories first: some files are placed inside a clone.
     failed = []
     for entry in sorted(chosen, key=lambda e: e["source"]["type"] != "git"):
         try:
             install(entry, root, args.archives)
-        except (FileNotFoundError, subprocess.CalledProcessError, ImportError) as error:
+        except (OSError, ValueError, tarfile.TarError, subprocess.CalledProcessError, ImportError) as error:
             failed.append(entry["name"])
             print(f"Could not install {entry['name']}: {error}", flush=True)
     print(f"Verified {len(chosen) - len(failed)} of {len(chosen)} assets in {root}")

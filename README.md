@@ -22,24 +22,52 @@ analysis layer turns the saved per-RBP results into the summary tables, statisti
 ## Quick start
 
 Regenerating every summary table, statistic and figure from the saved results needs only this
-repository, Python 3.11 or later and a CPU (about 10 s, offline after installation):
+repository, Python 3.13 and a CPU (offline after installation):
 
 ```bash
-git clone https://github.com/MishkaNastia/rna-rbp-benchmark.git
+git clone --depth 1 https://github.com/MishkaNastia/rna-rbp-benchmark.git
 cd rna-rbp-benchmark
-python3 -m venv .venv && source .venv/bin/activate
+python3.13 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements-figures.txt
 python analysis/reproduce.py      # checks the saved inputs, recomputes statistics, redraws figures/
 ```
 
-The script fails if a saved input CSV is missing or altered. It rewrites the derived CSVs and
-figures in `figures/` in place. In the pixi environment (`pixi run python analysis/reproduce.py`)
-they come out byte-identical to the committed files; with the pip pins above, the numbers agree to
-floating-point precision (see [Analysis and reproducibility](#analysis-and-reproducibility)) and
-only the figure files differ byte-wise.
+Run from the checkout root. The command checks the 15 saved inputs in
+[the checksum manifest](conf/figures.sha256) before writing to [figures](figures).
+It regenerates the numerical summaries, statistical tests and PNG panels.
+It never fits models, runs inference or requires a lab account. Use a clean checkout
+so that local edits to generated files are safe to replace.
 
-Everything upstream of the saved results (inference, training, dataset construction) needs GPUs
-and, for the eCLIP sites, lab-internal data; see [Reproducibility limitations](#reproducibility-limitations).
+### Find a result in the preprint
+
+All filenames below are under `figures/`. Panel layout and typography can differ from the typeset PDF.
+The raw eCLIP predictions and trained models live outside the checkout.
+
+| Paper | Files and interpretation |
+|---|---|
+| Table 1 | [Matched transfer](figures/03_transfer_matched.csv) gives balanced accuracy, AUROC with 95% limits and AUPRC. All eight runs use the same 1,170,006 sites. The full-population file uses different denominators. |
+| Figure 1 and Table S4 | [Context](figures/04_context_auroc.png), [absolute scores](figures/04_context_absolute.csv) and [paired changes](figures/04_context_paired.csv). Filter to AUROC and compare within each cohort. |
+| Figure 2 A and B | [Probe distributions](figures/02_probing_auroc.png) and [changes from one-hot](figures/02_probing_delta_auroc.png). The [per-RBP file](figures/02_probing_per_rbp.csv) contains 63 × 5 rows. |
+| Figure 3 A and B | [Joint models and probes](figures/05_music_with_probes.png) and [permutation effects](figures/05_music_permutation_test.png). Pair by RBP because the two site panels differ by 28 windows. |
+| Figure 4 | [Region distributions](figures/05_music_regions_auroc.png) and [region summaries](figures/05_music_regions_summary.csv). Each comparison uses RBPs with at least 20 positives in both regions. |
+| Table S1 | [Evaluation populations](figures/06_statistics_populations.csv) counts scored sites and distinct proteins. |
+| Tables S2 and S3 | Training arguments in [conf/coral_runs](conf/coral_runs), encoder settings in [conf/probing/embed.yaml](conf/probing/embed.yaml) and provenance in [conf/checkpoints.json](conf/checkpoints.json). These are model specifications. |
+| Figures S1 and S2 | [Feature schematic](figures/02_probing_schematic.png) illustrates the input rules. [Validation MCC](figures/01_validation_mcc.png) marks the [selected epochs](figures/01_validation_selected.csv). |
+| Figure S3 and Appendix B.3 | `02_probing_scatter_*.png` and [variance decomposition](figures/06_statistics_heterogeneity.csv). |
+| Figures S4–S6 | [MuSIC AUROC](figures/05_music_auroc.png), [permutation](figures/05_music_permutation_auroc.png) and [comparison with RNA-FM](figures/05_music_vs_probe.png). |
+| Tables S5 and S6 | [Metric means and SDs](figures/05_music_metrics_summary.csv), variant `real`. [Permutation effects](figures/05_music_permutation.csv) use correct minus permuted scores. Read adjusted p-values from the paired tests below. |
+
+For every inferential comparison use [06_statistics_paired.csv](figures/06_statistics_paired.csv).
+The `family` field defines the Holm correction group. The paper uses `mean` and `ci_low/ci_high`
+for the paired mean and 95% t interval, and `holm_wilcoxon_p` for the two-sided signed-rank test.
+The supplementary `boot_low/boot_high` columns use 10,000 RBP draws with seed 20261217.
+See [associations](figures/06_statistics_associations.csv) for Spearman correlations.
+The original within-RBP gene intervals require saved site predictions.
+
+**Choose a starting point.** For the published figures, stop here. To obtain just the seven
+trained checkpoints see [Model checkpoints](#model-checkpoints). To rerun a pipeline, first
+read [Installation and setup](#installation-and-setup) and [Data access](#data-acquisition-and-preprocessing).
+The commands below submit real jobs and are optional for checking the saved results.
 
 ## Experiments
 
@@ -91,36 +119,37 @@ rna-rbp-benchmark/
 ├── external/            CORAL overlay and vendored MuSIC code, with upstream licences
 ├── envs/                conda environments for the GPU model stacks
 ├── metadata/            resolved RBP protein identifiers
-├── docs/                dataset provenance, checkpoint inventory, MuSIC notes
 └── tests/               pytest suite
 ```
 
 ## Installation and setup
 
-```bash
-git clone https://github.com/MishkaNastia/rna-rbp-benchmark.git
-cd rna-rbp-benchmark
-```
-
-Three environments are needed, depending on how far into the pipeline you go.
-
-**1. Analysis only** (any OS, CPU, no network, no weights, no private data). Enough to
-regenerate every statistic and figure from the saved results:
+Use the CPU environment above for all public figures. For an optional rerun on Linux,
+start in the repository root, use Bash and keep these variables in the same shell.
+Choose a fresh work directory on shared storage. Set the reference root to the lab copy.
 
 ```bash
-python3.13 -m venv .venv && source .venv/bin/activate
-python -m pip install -r requirements-figures.txt   # numpy, pandas, matplotlib, scipy
-python analysis/reproduce.py
-```
-
-**2. Data preparation, analysis and tests** (Linux, [pixi](https://pixi.sh), Python 3.12):
-
-```bash
+export BENCH="$PWD"
+export RNA_BENCHMARK_ROOT="$HOME/rna_benchmark"
+export RNA_BENCHMARK_EXTERNAL="$HOME/rna_reference"
+export RNA_BENCHMARK_SCRATCH="$HOME/rna_scratch"
+export SEQUENCES_DIR="$RNA_BENCHMARK_ROOT/sequences"
+export CORAL_WORKSPACE="$RNA_BENCHMARK_ROOT/overlay-work"
+export CORAL_REPO="$CORAL_WORKSPACE/coral"
+export CORAL_STATE_ROOT="$RNA_BENCHMARK_ROOT/CORAL"
+export CHECKPOINT_ROOT="$RNA_BENCHMARK_ROOT/checkpoints"
+export RBP_FASTA="$RNA_BENCHMARK_ROOT/protein_embedding_esm2raw/data/rbp_proteins_esm2_input.fasta"
+export MUSIC_DATA="$RNA_BENCHMARK_ROOT/music_cache/music_data/within_species"
+export MUSIC_DATA_20K="$RNA_BENCHMARK_ROOT/music_cache/music_data_20k/within_species"
+export MUSIC_ENV="$RNA_BENCHMARK_ROOT/envs/music"
+export PIXI="$(command -v pixi)"
+export PYTHONPATH="$BENCH${PYTHONPATH:+:$PYTHONPATH}"
+mkdir -p logs "$CORAL_WORKSPACE" "$CORAL_STATE_ROOT" "$RNA_BENCHMARK_SCRATCH"
 pixi install --frozen
 pixi run python -m pytest -q
 ```
 
-**3. Training, embedding extraction and inference** (Linux, NVIDIA GPU, Slurm). The model stacks
+**Training, embedding extraction and inference** (Linux, NVIDIA GPU, Slurm). The model stacks
 need incompatible PyTorch and CUDA versions, so each has its own conda environment:
 
 | Environment | Specification | Used for |
@@ -137,13 +166,12 @@ conda env create -f envs/coral-rna-fm.yml
 conda env create -p "$RNA_BENCHMARK_ROOT/envs/music" -f envs/music.yml
 ```
 
-**Paths.** Nothing is hardcoded: every data, checkpoint and output location is resolved from
-[`conf/paths/default.yaml`](conf/paths/default.yaml) through three environment variables.
+For MuSIC, finish the environment with the CUDA 11.8 wheel and the exact RiNALMo
+revision. The wheel requires Linux x86-64 and Python 3.11.
 
 ```bash
-export RNA_BENCHMARK_ROOT=/path/to/rna_benchmark     # prepared data, weights, outputs (default ~/rna_benchmark)
-export RNA_BENCHMARK_EXTERNAL=/path/to/reference     # genome, annotation, eCLIP GFFs
-export RNA_BENCHMARK_SCRATCH=/path/to/scratch        # large temporary caches (MuSIC, probe embeddings)
+conda run -p "$MUSIC_ENV" python -m pip install https://github.com/Dao-AILab/flash-attention/releases/download/v2.3.2/flash_attn-2.3.2+cu118torch2.1cxx11abiFALSE-cp311-cp311-linux_x86_64.whl
+conda run -p "$MUSIC_ENV" python -m pip install --no-deps git+https://github.com/lbcb-sci/RiNALMo@2c2c5c14a5ae609d8c560a5d9ca32e51e0288955
 ```
 
 **Cluster.** The jobs under `scripts/slurm/` and in the CORAL overlay carry account-, partition-
@@ -199,9 +227,32 @@ Windows are written to `$RNA_BENCHMARK_ROOT/sequences/`.
 files, the `rbpkit` repository and the prepared site tables from the Luisier Lab. Request the
 lab's prepared `clip_processed/` rather than rebuilding it: the `rbpkit` commit that produced the
 reported datasets was not recorded, so a rebuild is not guaranteed to reproduce the same sites.
-[docs/DATA.md](docs/DATA.md) documents the sources and versions, the `rbpkit` configuration and
-command, how the build commit was bracketed from timestamps, and the window panel of each
-experiment.
+Request the indexed GRCh38.p14 FASTA, GENCODE v44 annotations and the 111-protein
+FASTA as well. Put the latter at `$RBP_FASTA`. Registry validation alone does not
+download sequences. See [path defaults](conf/paths/default.yaml) for expected filenames.
+For scoring MuSIC without embedding, also request the test and validation caches
+under `$MUSIC_DATA` and ProtT5 embeddings under
+`$RNA_BENCHMARK_ROOT/protein_embedding_prott5/prot_t5_xl_uniref50/embeddings`.
+
+<details>
+<summary>Optional reconstruction from lab GFFs with RBPKit</summary>
+
+Run from an authorized RBPKit checkout with its own locked environment, configured
+manifests and reference paths. Use the same exported RNA_BENCHMARK_ROOT.
+
+```bash
+mkdir -p configs/prepare
+cp "$BENCH"/conf/rbpkit/*.yaml configs/prepare/
+for config in configs/prepare/hg38_eCLIP_*_usable_rigorous.yaml; do
+  for rbp in $(sed -n 's/^rbp_filter: \[\(.*\)\]$/\1/p' "$config" | tr ',' ' '); do
+    pixi run --locked python -m rbpkit.prepare --config-dir configs/prepare \
+      --config-name "$(basename "$config" .yaml)" "rbp_filter=[$rbp]"
+  done
+done
+cd "$BENCH"
+```
+
+</details>
 
 ## Model checkpoints
 
@@ -224,6 +275,7 @@ expects it, and verifies its checksum:
 
 ```bash
 python scripts/download_weights.py --list                 # what each experiment needs and what exists
+python -m pip install huggingface_hub gdown              # upstream downloads only
 python scripts/download_weights.py --experiment probing   # coral | eclip | context | probing | music
 python scripts/download_weights.py --trained-only         # the seven models trained here
 python scripts/download_weights.py                        # everything
@@ -233,8 +285,11 @@ Files already present with the right checksum are skipped; mismatches and unreac
 reported by name and the script exits non-zero. Hugging Face and Google Drive sources need
 `pip install huggingface_hub gdown`. Zenodo has been observed to refuse automated downloads
 (HTTP 403); if that happens, fetch the two archives by hand and pass `--archives /path/to/folder`.
-[docs/CHECKPOINTS.md](docs/CHECKPOINTS.md) lists each checkpoint's architecture, training data,
-selection criterion, size, licence and local path, and which checkpoints each experiment needs.
+Use [checkpoint record 24465806](https://zenodo.org/records/24465806) and
+[split record 24466337](https://zenodo.org/records/24466337). Git and curl must be on PATH.
+A trained-only download needs neither the pretrained encoders nor lab access.
+All three MuSIC checkpoints are now public, updating the availability statement in Appendix A.6.
+The lab still controls the site tables and caches.
 
 ## CORAL
 
@@ -246,9 +301,8 @@ unmodified. Set the overlay up once; all `jobs/*.sbatch` commands below run insi
 
 ```bash
 python scripts/download_weights.py --experiment coral --experiment eclip
-export BENCH="$PWD" SEQUENCES_DIR="$RNA_BENCHMARK_ROOT/sequences"
-export CORAL_REPO="$RNA_BENCHMARK_ROOT/overlay-work/coral"
-export CORAL_STATE_ROOT=/path/to/new/coral_outputs              # keep away from earlier results
+sbatch --wait scripts/slurm/install_hydra_rna_env.sbatch
+sbatch --wait scripts/slurm/verify_hydra_rna.sbatch
 native="$RNA_BENCHMARK_ROOT/Models/Coral"
 git clone --local "$native" "$CORAL_REPO"
 git -C "$CORAL_REPO" checkout 2ad656c8b4cb85697920d9241c2baa43a7a39357
@@ -277,6 +331,14 @@ cd "$CORAL_REPO" && sbatch --wait jobs/validate_released.sbatch
 
 It writes to `$CORAL_STATE_ROOT/results/public_componentwise_fold2161_final_checkpoint_parity/`.
 
+To check Appendix B.1 from the repository root, compare validation positives against
+both files used to train the released checkpoint (redundant fold 1596). The command
+counts matches by ID pair and by exact RNA and protein sequence pair independently.
+
+```bash
+python analysis/check_overlap.py "$RNA_BENCHMARK_ROOT/Models/Coral/data/datasets"
+```
+
 ### Inference on eCLIP data
 
 CORAL scores whole RNA–protein pairs, so each eCLIP window is paired with its RBP's protein and
@@ -295,7 +357,6 @@ for length in 101 201 401 801 1001; do
 done
 sbatch --wait --array=0-4 jobs/coral_eclip_length_classification_metrics.sbatch  # full-population metrics
 cd "$BENCH"
-pixi run python analysis/rescore.py "$SEQUENCES_DIR" "$CORAL_STATE_ROOT/results" generated/rescored
 ```
 
 Predictions land in `$CORAL_STATE_ROOT/results/eclip_l<length>_test_attention_profiles/<RBP>/`.
@@ -332,9 +393,16 @@ for model in dnabert2 rna_fm rinalmo_mega; do
   sbatch --wait jobs/predict_frozen.sbatch "$model"   # eCLIP scores, 1,001-nt windows
   sbatch --wait jobs/score_frozen.sbatch "$model"     # full-population metrics
 done
+cd "$BENCH"
+pixi run python analysis/rescore.py "$SEQUENCES_DIR" "$CORAL_STATE_ROOT/results" generated/rescored
 ```
 
-To retrain them from scratch:
+The matched scorer needs all eight prediction trees from the two loops above.
+It writes `generated/rescored/{units,per_rbp,matched}.csv`. Compare the first to
+`figures/03_transfer_units.csv`. The 1,001-nt transfer benchmark includes three
+frozen heads. HydraRNA is evaluated separately in the context cohorts.
+
+To retrain from scratch, use a separate root to protect the downloaded heads:
 
 ```bash
 cd "$CORAL_REPO"
@@ -377,6 +445,8 @@ done
 
 ## Linear probing
 
+Start from the repository root with the prepared L201 windows and their reports.
+
 The probes test how much binding-site information is linearly accessible in frozen RNA language
 model embeddings, using 201-nt HepG2 windows for all 63 HepG2 RBPs on the `rbpkit`
 train/validation/test splits. Five representations are kept, one probe per RBP and
@@ -391,7 +461,7 @@ representation:
 
 Each probe is an L2-regularised logistic regression (lbfgs) on features standardised on the
 training split, with the regularisation strength chosen by validation AUROC. Evaluation is per
-RBP on the test split — AUROC, balanced accuracy, macro-F1 and MCC with gene-bootstrap intervals
+RBP on the test split — AUROC, balanced accuracy, macro-F1 and MCC with gene-bootstrap intervals for AUROC
 — and representations are compared on the same RBPs with paired tests. Embedding needs a GPU;
 fitting is CPU-only. Configurations are in [`conf/probing/`](conf/probing).
 
@@ -411,8 +481,23 @@ sbatch --wait --array=0-239 scripts/slurm/probing/probe.sbatch --extension
 pixi run python scripts/probing/report.py --root "$RNA_BENCHMARK_ROOT/linear_probing"
 ```
 
-Outputs go to `$RNA_BENCHMARK_ROOT/linear_probing/results/<RBP>/<features>/` as `metrics.json`,
-`predictions.parquet` and `sweep.csv`.
+Each RBP and feature directory under `linear_probing/results/` or
+`linear_probing/extension/results/` contains `metrics.json`, `predictions.parquet`
+and `sweep.csv`. If the lab supplies these folders, only the final report command
+is needed. Compare `linear_probing/per_rbp.csv` with `figures/02_probing_per_rbp.csv`.
+The test AUROC intervals use 1,000 draws of whole genes, with seed 42 and the CRC-32
+of the RBP name. The same draws are shared by all five representations.
+
+**Optional restricted archive.** With lab access, package the existing predictions
+without refitting. The ZIP stores only binary labels, per-protein gene cluster codes,
+scores, selected metrics and numeric sweeps. It omits sequence, genomic coordinates,
+site identifiers, gene identifiers and machine paths. Keep this archive in authorized
+storage. Each command verifies the resulting table against all 315 public rows.
+
+```bash
+pixi run python scripts/probing/report.py --root "$RNA_BENCHMARK_ROOT/linear_probing" --package "$RNA_BENCHMARK_ROOT/probes.zip" --verify --out generated/from-lab.csv
+pixi run python scripts/probing/report.py --root "$RNA_BENCHMARK_ROOT/probes.zip" --verify --out generated/from-zip.csv
+```
 
 **Refitting.** `run_probe` keeps the classifier and the fitted scaler in memory and writes only
 those three files, so **no probe or scaler was serialised** and there is nothing to download;
@@ -434,7 +519,7 @@ base-pairing channels on the RNA side, and **ProtT5-XL-UniRef50** residue embedd
 the protein side; the whole MuSIC network (CNN, cross-attention, head) is trained with
 `BCEWithLogitsLoss` on the centre-site label, selecting on validation AUROC. The upstream model
 code is vendored in [`external/music/`](external/music) with its diffs recorded in
-[`MODIFIED_FROM_UPSTREAM.md`](external/music/MODIFIED_FROM_UPSTREAM.md); the joint dataset,
+[the two patches](external/music/lab_changes). The joint dataset,
 loader, training loop and checkpointing are in [`src/music/`](src/music). Three upstream changes
 were made: a `readout` argument, a fixed relative path to the RNAfold parser, and the replacement
 of upstream's two-pass cross-species loop with a single pass (within one species the second pass
@@ -454,25 +539,35 @@ python scripts/download_weights.py --experiment music
 
 # Scoring the published checkpoints (one GPU, ~9 min each; readout is derived from the name)
 for m in gpool_5k centre_5k centre_20k; do
-  sbatch --export=ALL,MODEL=$m scripts/slurm/music/score.sbatch
+  sbatch --wait --export=ALL,MODEL=$m scripts/slurm/music/score.sbatch
 done
 pixi run python scripts/music/compare_rescored.py        # 514 values per model against figures/
 
-# Full pipeline from the rbpkit site tables
-sbatch scripts/slurm/embed_prott5.sbatch                              # ProtT5 protein embeddings
+```
+
+To rebuild the inputs instead, use empty cache directories. The two training caps
+need separate RNA caches. The held-out windows are shared. After training, rerun
+the scoring loop with `WEIGHTS="$RNA_BENCHMARK_ROOT/retrained/music/$m/model_best.pth"`
+exported for each model and an independent output directory.
+
+```bash
+pixi install --frozen -e gpu
+sbatch --wait scripts/slurm/embed_prott5.sbatch "embedding.fasta=$RBP_FASTA" "embedding.metadata=$BENCH/metadata/rbp_registry/rbp_proteins_esm2_input_metadata.csv"                              # ProtT5 protein embeddings
 pixi run python scripts/music/to_fasta.py \
-  --sequences-dir "$SEQUENCES_DIR" --out-dir "$MUSIC_DATA" \
+  --sequences-dir "$SEQUENCES_DIR/L201" --out-dir "$MUSIC_DATA" \
   --rbp-list conf/music/rbps.txt --n-per-class 5000 --val-per-class 1250 \
   --splits train val test
 pixi run python scripts/music/to_fasta.py \
-  --sequences-dir "$SEQUENCES_DIR" --out-dir "$MUSIC_DATA_20K" \
+  --sequences-dir "$SEQUENCES_DIR/L201" --out-dir "$MUSIC_DATA_20K" \
   --rbp-list conf/music/rbps.txt --n-per-class 20000 --val-per-class 1250 \
   --splits train val test                                            # centre_20k data set
 g++ -O2 -o external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2 \
        external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2.cpp
-sbatch --array=0-62 scripts/slurm/music/fold_rna.sbatch               # RNAfold dot-brackets
-sbatch --array=0-62 scripts/slurm/music/embed_rna.sbatch              # RiNALMo-giga window caches
-sbatch --array=0-62 scripts/slurm/music/rechunk_h5.sbatch             # one chunk per window
+for cache in "$MUSIC_DATA" "$MUSIC_DATA_20K"; do
+  for step in fold_rna embed_rna rechunk_h5; do
+    MUSIC_DATA="$cache" sbatch --wait --array=0-62 "scripts/slurm/music/$step.sbatch"
+  done
+done
 for v in gpool_5k_pretrain gpool_5k centre_5k centre_20k; do
   sbatch --wait --export=ALL,VARIANT=$v scripts/slurm/music/train.sbatch
 done
@@ -489,9 +584,15 @@ outputs, and fails on its own if the pooled AUROC has moved from the published v
 Retrained checkpoints will not reproduce the published numbers digit for digit, because the
 original runs were preempted and resumed. The RNA caches are large (627 GB at the 5k cap,
 1.29 TB at 20k); the held-out and validation caches were preserved off scratch, so **scoring
-needs no regeneration**, while retraining does. [docs/MUSIC.md](docs/MUSIC.md) covers the
-upstream modifications, the two AUROC definitions, the preserved caches, the determinism of
-rescoring and the recovery of per-window identities.
+needs no regeneration**, while retraining does.
+For region-level scoring, the original saved scores lack site identifiers.
+`scripts/music/align_predictions.py` replays the original seed-0 loader order
+with 16 workers, batches of 256 and one buffered block. It checks labels,
+protein indices, repeated inputs and one-to-one site alignment before writing
+`heldout_windows.parquet`. Run inside the MuSIC environment using the lab's
+original prediction tree in `$RNA_BENCHMARK_ROOT/predictions/music`. For fresh
+scores, pass `--predictions "$RNA_BENCHMARK_ROOT/rescored/music"` to the alignment script.
+The export commands below refer to the historical lab tree, including training histories.
 
 ## Analysis and reproducibility
 
@@ -514,9 +615,7 @@ associations); and redraws every figure. It never trains, scores or embeds.
 The checksums cover the input CSVs, which are the saved experimental results. The derived CSVs
 and figures are rewritten in place on every run, and their last digits depend on the versions of
 numpy, scipy and pandas in use: between the two environments above, every derived value agrees to
-about 1e-13, apart from one Wilcoxon *p*-value that moves by 1e-6 relative. A `git diff` after
-regenerating is therefore expected to be empty or to show differences at that scale, and nothing
-larger.
+about 1e-13, apart from one Wilcoxon *p*-value that moves by 1e-6 relative. Font rendering can also vary across systems.
 
 Three things can be reproduced, each needing more than the last:
 
@@ -530,18 +629,18 @@ are lab-internal, and a GPU. The commands are in the pipeline sections above.
 **3. The complete pipeline** — dataset construction (`rbpkit`, lab-internal; the build commit was
 not recorded), embedding extraction, training and scoring. See the limitations below.
 
-Each input CSV is written by one export command from its experiment's saved outputs:
+These export commands use the lab files. For MuSIC use the MuSIC environment. The matched-site scorer names its primary output `units.csv`. It contains the scoring columns used by the analysis.
 
 | Input CSV | Written by |
 |---|---|
 | `01_validation_{history,predictions,released}.csv`, `03_transfer_supplement.csv` | `python scripts/export_coral_results.py` |
-| `03_transfer_units.csv` | `python analysis/rescore.py "$SEQUENCES_DIR" "$CORAL_STATE_ROOT/results" <out>` |
+| `03_transfer_units.csv` | `python analysis/rescore.py "$SEQUENCES_DIR" "$CORAL_STATE_ROOT/results" generated/rescored` |
 | `02_probing_per_rbp.csv` | `python scripts/probing/report.py --root "$RNA_BENCHMARK_ROOT/linear_probing" --out figures/02_probing_per_rbp.csv` |
 | `04_context_{units,absolute,contrasts}.csv` | `python scripts/export_context_results.py` |
 | `05_music_{per_rbp,headline,calibration,training,regions}.csv` | `python scripts/music/align_predictions.py`, then `python scripts/music/export_results.py` |
 | `05_music_metrics_per_rbp.csv` | `python analysis/music_metrics.py` |
 
-After replacing an input CSV, update its line in `conf/figures.sha256` with `sha256sum`.
+Compare re-exported data in a separate checkout. Keep the published checksum manifest intact when validating the submission.
 
 The test suite covers the data preparation, window re-derivation, probing, MuSIC and analysis
 code, and is the quickest check that an environment is sound:
@@ -556,7 +655,7 @@ python -m pytest -m coral -q                             # in the coral environm
 
 | Step | Hardware | Cost (from the job logs) |
 |---|---|---|
-| Statistics and figures | any CPU | about 10 s |
+| Statistics and figures | any CPU | allow a few minutes |
 | Test suite | CPU | about 2 min |
 | CORAL heads, training | 1 GPU (RTX 4090 or H100 requested) | 2.2–18.6 GPU-hours per head |
 | Context experiments | 1 GPU | 10.5 (RNA-FM) and 12.0 (HydraRNA) GPU-hours |

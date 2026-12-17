@@ -112,7 +112,7 @@ def main() -> int:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout
     )
 
-    rbps = [l.strip() for l in args.rbp_list.read_text().splitlines() if l.strip()]
+    rbps = [line.strip() for line in args.rbp_list.read_text().splitlines() if line.strip()]
     rels = relative_paths(rbps, args.model)
     LOG.info("%d RBPs, %d cache files", len(rbps), len(rels))
 

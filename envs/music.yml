@@ -1,4 +1,4 @@
-# Environment of the joint MuSIC runs (docs/MUSIC.md). Versions are those installed in the
+# Environment of the joint MuSIC runs (README.md). Versions are those installed in the
 # environment that trained and scored the reported models (read on 2026-12-17).
 # RiNALMo is installed from its repository; flash-attn uses the prebuilt CUDA 11.8 wheel that
 # upstream MuSIC names. RNAfold (ViennaRNA 2.7.2) comes from bioconda.

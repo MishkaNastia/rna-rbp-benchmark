@@ -77,7 +77,9 @@ def test_figures(tmp_path, monkeypatch):
     assert {
         "01_validation_mcc.png",
         "02_probing_auroc.png",
-        "03_transfer_auroc.png",
+        "02_probing_schematic.png",
+        "05_music_with_probes.png",
+        "05_music_permutation_test.png",
         "04_context_auroc.png",
         "05_music_auroc.png",
     } <= pngs
@@ -105,6 +107,7 @@ def test_statistics(tmp_path, monkeypatch):
     assert {p.name for p in tmp_path.glob("*.csv")} == {
         "06_statistics_paired.csv",
         "06_statistics_associations.csv",
+        "06_statistics_populations.csv",
         "06_statistics_heterogeneity.csv",
         "02_probing_delta_per_rbp.csv",
     }
@@ -144,3 +147,86 @@ def test_manifest_is_complete():
             assert len(e["sha256"]) == 64
         if "revision" in e["source"] and e["source"]["revision"] != "PENDING":
             assert len(e["source"]["revision"]) == 40
+
+
+def test_saved_probe_roundtrip(tmp_path):
+    import json
+    import zipfile
+    from scripts.probing import report
+
+    folder = tmp_path / "results" / "TEST"
+    for feature in report.FEATURES:
+        dest = folder / feature
+        dest.mkdir(parents=True)
+        frame = pd.DataFrame(
+            dict(
+                site_id=["s1", "s2", "s3", "s4"],
+                gene_id=["g1", "g1", "g2", "g2"],
+                label=[0, 1, 0, 1],
+                score=[-1.0, 2.0, -2.0, 1.0],
+            )
+        )
+        frame.to_parquet(dest / "predictions.parquet")
+        metrics = dict(C=1.0, train_auroc=1.0, val_auroc=1.0, test_auroc=1.0, converged=True)
+        (dest / "metrics.json").write_text(json.dumps(metrics))
+        pd.DataFrame([dict(**metrics, n_iter=2)]).to_csv(dest / "sweep.csv", index=False)
+    panel, selected, sweeps = report.read_group(folder, include_fits=True)
+    assert len(selected) == len(sweeps) == 5
+    assert set(panel) == {"gene", "label", *report.FEATURES}
+    archive = tmp_path / "predictions.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("TEST.parquet", panel.to_parquet(index=False))
+    ((name, data),) = report.panels(archive)
+    assert name == "TEST"
+    assert [r["auroc"] for r in report.score_panel(name, data)] == [1.0] * 5
+    frame.iloc[::-1].to_parquet(folder / report.FEATURES[0] / "predictions.parquet")
+    with pytest.raises(ValueError, match="Test sites differ"):
+        report.read_group(folder)
+
+
+def test_readme_commands_and_links():
+    import re
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "README.md").read_text()
+    assert text.count("```") % 2 == 0
+    for block in re.findall(r"```bash\n(.*?)```", text, re.S):
+        subprocess.run(["bash", "-n"], input=block, text=True, check=True)
+    for dest in re.findall(r"\]\(([^)]+)\)", text):
+        if not dest.startswith(("https:", "http:", "#")):
+            assert (root / dest.split("#")[0]).exists(), dest
+    overlay = root / "external/coral_overlay/rna_fm_overlay"
+    for folder in (root / "scripts/slurm", overlay / "jobs"):
+        for job in folder.rglob("*.sbatch"):
+            subprocess.run(["bash", "-n", str(job)], check=True)
+            for script in re.findall(
+                r"^\s*(?:python|\x22\$python\x22|bash) (scripts/[\w./-]+\.(?:py|sh))",
+                job.read_text(),
+                re.M,
+            ):
+                if folder == overlay / "jobs" and script == "scripts/predict.py":
+                    # The upstream script is patched by the overlay installer.
+                    assert script in (overlay.parent / "cached_inference.patch").read_text()
+                    continue
+                assert (
+                    any((base / script).exists() for base in (root, overlay))
+                    or (overlay.parent / Path(script).name).exists()
+                ), script
+
+
+def test_overlap_distinguishes_ids_from_sequences(tmp_path):
+    from check_overlap import overlap
+
+    header = "RNA_id,Protein_id,RNA_seqs,Prot_seqs,labels\n"
+    released = tmp_path / "redundant_split/fold_1596"
+    released.mkdir(parents=True)
+    (released / "train.csv").write_text(header + "a,b,AAA,PP,1\n")
+    (released / "val.csv").write_text(header + "c,d,CCC,QQ,1\n")
+    for fold in (2161, 256):
+        folder = tmp_path / f"componentwise_splits_60_80/fold_{fold}"
+        folder.mkdir(parents=True)
+        (folder / "val.csv").write_text(
+            header + "a,b,AAA,PP,1\ne,f,CCC,QQ,1\nc,d,CCC,QQ,0\na,d,AAA,QQ,1\n"
+        )
+    assert list(overlap(tmp_path)) == [(2161, 3, 1, 2), (256, 3, 1, 2)]
