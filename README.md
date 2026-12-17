@@ -264,18 +264,18 @@ sbatch --wait jobs/setup_coral_ubelix.sbatch && sbatch --wait jobs/setup_rna_fm_
 
 The released checkpoint `coral-epoch-9` and the component-wise 60/80 folds come from the
 authors' Zenodo records (upstream code pinned at `2ad656c8`). Before using the model on eCLIP
-data, it is scored on the 4,196 public fold-2161 validation pairs with the original protein tower
-(`01_validation_predictions.csv`). These pairs overlap CORAL's training data, so this is an
-implementation check, not a generalisation result. A second pass with cached protein token
-states, the path used on eCLIP, agreed to a maximum probability difference of 1.0e-6 with no
-changed prediction; that comparison was run with scripts not included here, and only its record
-(lab-internal `parity.json`) remains. The job writes `results/validation_2161/direct.csv`;
-`scripts/export_coral_results.py` reads the reported copy from
-`CORAL/results/public_componentwise_fold2161_final_checkpoint_parity/direct.csv`.
+data, it is scored on the 4,196 public fold-2161 validation pairs twice: with the original
+protein tower (`direct.csv`, exported as `01_validation_predictions.csv`) and from cached protein
+token states (`cached.csv`), the path used on eCLIP. The two agreed to a maximum probability
+difference of 1.0e-6 with no changed prediction (`parity.json`; the comparison tolerance is
+2e-6, after a first check at 1e-6 failed on this one-ULP difference). These pairs overlap
+CORAL's training data, so this is an implementation check, not a generalisation result.
 
 ```bash
 cd "$CORAL_REPO" && sbatch --wait jobs/validate_released.sbatch
 ```
+
+It writes to `$CORAL_STATE_ROOT/results/public_componentwise_fold2161_final_checkpoint_parity/`.
 
 ### Inference on eCLIP data
 
@@ -585,8 +585,6 @@ MuSIC RNA caches 627 GB (5k) and 1.29 TB (20k).
 - **Not recorded.** The GPU model of the CORAL head runs (only the request is recorded), the
   ProtT5 revision used and a checksum of the RiNALMo-giga weights at embedding time.
 - **Not saved.** The linear probes and their scalers (refit them, see [Linear probing](#linear-probing)).
-- **Not tracked.** The fold-2161 cached-protein comparison (see
-  [Original CORAL](#original-coral-and-benchmark-evaluation)).
 
 ## References and acknowledgements
 
