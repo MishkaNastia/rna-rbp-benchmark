@@ -26,5 +26,8 @@ dependencies:
       - fairseq==0.12.2
       - numpy==1.26.4
       - pandas==2.3.3
+      # Must stay compatible with the numpy pin above: pyarrow >= 21 requires numpy >= 2.0.
+      # pandas reads the sequence parquet files through it (src/coral_pipeline/hydra_rna_context.py).
+      - pyarrow==17.0.0
       - scikit-learn==1.6.1
       - pyyaml

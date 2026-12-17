@@ -219,11 +219,12 @@ rerun during the reorganisation**, so nothing below claims a fresh end-to-end re
 | Claim | How it was checked | Result |
 |---|---|---|
 | The three checkpoints are the ones the results came from | SHA-256 against `conf/checkpoints.json` | all three match |
-| Both readouts build and load those checkpoints strictly | reading `external/music/model_code/model.py`: `readout` adds no parameters | consistent by construction; `tests/music/test_model.py` asserts it, but was **not run** during the reorganisation (the MuSIC environment it needs has no `pytest`) |
+| Both readouts build and load those checkpoints strictly | `tests/music/test_model.py` in an environment built from `envs/music.yml` | 6 passed |
 | Every input scoring needs is present and readable | all 126 held-out cache files and all 63 protein embeddings opened | complete |
 | The preserved cache is independent of scratch | not symlinks; size and first/last MB match the originals | confirmed |
 | The exported CSVs match the saved JSON | `compare_rescored.py --reference figures` run on the reported outputs of all three models, 514 values each | agree; largest difference 5.0e-7, which is the CSVs' six-decimal rounding |
 | `envs/music.yml` pins what actually ran | every version compared with the environment that produced the results | all match; the spec adds `pyarrow` and RNAfold, which that environment lacked |
+| `envs/music.yml` builds, and the result works | built from the file, then imports, a parquet round-trip, `RNAfold --version` and `tests/music` | **builds and passes.** The build exposed one defect, now fixed: `pyarrow` was unpinned and resolved to a release needing NumPy 2, which cannot import against the pinned 1.26.4 and would have broken `to_fasta.py` |
 | The jobs are submittable as written | `sbatch --test-only` on all five | all accepted except `train.sbatch`, refused on a free-tier CPU-minutes limit |
 | **Held-out scoring reproduces the reported metrics** | — | **not rerun here.** The reported values come from the original scoring jobs; a rerun is one `score.sbatch` per model, about 9 GPU-minutes each |
 | **Training reproduces the reported checkpoints** | — | **not rerun here**, and it cannot be without regenerating a training cache |
@@ -235,8 +236,8 @@ checks made during the reorganisation.
 
 `tests/music/test_model.py` checks that both readouts produce the right output shape, and that
 the centre readout responds to a change at position 100. With `RNA_BENCHMARK_ROOT` set, it also
-checks that all three published checkpoints load strictly. Run it in the MuSIC environment,
-which needs `pytest` installed alongside `envs/music.yml`:
+checks that all three published checkpoints load strictly. Run it in the MuSIC environment
+(`envs/music.yml` includes `pytest`); it needs no GPU and takes a few seconds:
 
 ```bash
 OPENBLAS_NUM_THREADS=1 python -m pytest tests/music -q
