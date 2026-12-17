@@ -24,6 +24,26 @@ def test_archive(monkeypatch, tmp_path):
     assert len(list(tmp_path.glob("*.csv"))) == 10
 
 
+def test_music_metric_panel():
+    """The saved MuSIC panel agrees with the headline AUROC and with its own summary."""
+    import music_metrics
+
+    per = pd.read_csv(tables.INPUT / "05_music_metrics_per_rbp.csv")
+    assert len(per) == 3 * 2 * 63
+    # Every RBP's held-out panel is exactly 1:1, so accuracy is balanced accuracy.
+    assert (per.n_positives * 2 == per.n_windows).all()
+    np.testing.assert_allclose(per.accuracy, per.balanced_accuracy, atol=1e-12)
+    assert (per.threshold == 0.5).all()
+    head = pd.read_csv(tables.INPUT / "05_music_headline.csv").set_index(["model", "variant"])
+    mine = per.groupby(["model", "variant"]).auroc.mean()
+    np.testing.assert_allclose(mine, head.auroc[mine.index], atol=1e-6)
+    summary = music_metrics.summarise(per).set_index(["model", "variant"])
+    saved = pd.read_csv(tables.INPUT / "05_music_metrics_summary.csv").set_index(
+        ["model", "variant"]
+    )
+    np.testing.assert_allclose(summary[saved.columns], saved.loc[summary.index], atol=1e-12)
+
+
 def test_reject_misaligned_panel():
     frame = pd.read_csv(tables.INPUT / "03_transfer_units.csv")
     with pytest.raises(ValueError):

@@ -94,6 +94,7 @@ Each input CSV is written by one command from the saved outputs of its experimen
 | `04_context_{units,absolute,contrasts}.csv` | `python scripts/export_context_results.py` | context comparison tables |
 | `05_music_{per_rbp,headline,calibration,training}.csv` | `python scripts/music/export_results.py` | MuSIC `heldout_scores*.json`, `history.json` |
 | `05_music_regions.csv` | `python scripts/music/align_predictions.py`, then the same `export_results.py` run (it writes both) | saved per-window scores, the RNA caches and the prepared site tables |
+| `05_music_metrics_{per_rbp,summary}.csv` | `python analysis/music_metrics.py` (defaults to `$RNA_BENCHMARK_ROOT/predictions/music`) | the three `heldout_predictions.npz` score files |
 
 `align_predictions.py` recovers which held-out window each saved MuSIC prediction belongs to.
 Scoring stored the predictions by position only, so the mapping is replayed from the scoring
