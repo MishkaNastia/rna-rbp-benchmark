@@ -229,7 +229,7 @@ def music_figures():
 
 def music_regions_figure():
     """Per-RBP AUROC within each transcript region, the three MuSIC models side by side."""
-    per = pd.read_csv(INPUT / "05_music_regions.csv").query("n_positives >= @MIN_PER_CLASS")
+    per = pd.read_csv(INPUT / "05_music_regions.csv").query(f"n_positives >= {MIN_PER_CLASS}")
     fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
     offsets = dict(zip(MUSIC, (-0.3, 0, 0.3), strict=True))
     groups, colors, positions = {}, {}, []

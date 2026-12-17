@@ -24,7 +24,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "analysis"))
-import metrics  # noqa: E402
+import metrics
 
 # encoder key -> training run folder, relative to the root
 HEADS = {

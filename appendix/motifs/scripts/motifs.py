@@ -27,10 +27,10 @@ from appendix.motifs.motifs import (
     top_kmers,
     write_report,
 )
+from scripts.probing.report import rbp_seed
 from src.probing.config import CONFIG_FILE, load_config
 from src.probing.embed import table_hash
 from src.probing.extension import extension_rbps, group_config, load_extension
-from scripts.probing.report import rbp_seed
 from src.probing.selection import load_selection_config
 
 COLUMNS = ["site_id", "RBP", "split", "label", "gene_id", "clip_index", "seq"]

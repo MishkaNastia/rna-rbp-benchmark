@@ -18,7 +18,6 @@ from src.probing.extension import (
 from src.probing.selection import load_selection_config
 from src.probing.sites import write_site_table
 
-
 REPO = Path(__file__).resolve().parents[2]
 
 

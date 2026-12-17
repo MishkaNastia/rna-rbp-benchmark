@@ -8,8 +8,9 @@ draws all figures (figures.py). CPU only, offline, under a minute. It never trai
 embeds anything and fails if an input CSV is missing or altered.
 """
 
-import figures
 import statistical_tests
+
+import figures
 import verify
 
 if __name__ == "__main__":

@@ -286,23 +286,3 @@ def load_trainable_state(model: RNAFMCoral, checkpoint: str | Path) -> None:
             f"{sorted(set(state) ^ trainable)[:5]}"
         )
     model.load_state_dict(state, strict=False)
-
-
-def evaluate_rna_fm(cfg: DictConfig) -> dict[str, float]:
-    """Score the fold's validation pairs with ``cfg.evaluate.checkpoint``.
-
-    Parameters
-    ----------
-    cfg
-        Config of the ``coral_rna_fm`` task.
-
-    Returns
-    -------
-    dict
-        ``loss``, ``accuracy``, ``f1`` and ``mcc``, as in a validation row of ``metrics.csv``.
-    """
-    model, loaders, device = _setup(cfg, ("val",))
-    load_trainable_state(model, cfg.evaluate.checkpoint)
-    row = run_epoch(model, loaders["val"], device)
-    log.info("%s on %s/val.csv: %s", cfg.evaluate.checkpoint, cfg.fold.dir, row)
-    return row

@@ -5,10 +5,11 @@ threshold metrics at probability 0.5. No refitting. Writes the table tracked as
     python scripts/probing/report.py --root "$RNA_BENCHMARK_ROOT/linear_probing" --out figures/02_probing_per_rbp.csv
 """
 
-from pathlib import Path
 import argparse
 import os
 import zlib
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
