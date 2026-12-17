@@ -43,6 +43,19 @@ def verify():
     np.testing.assert_allclose(original.auprc, metrics.weighted_average_precision(p, y, weights))
     if len(y) != 4196:
         raise ValueError("Expected fold 2161 scores")
+    parity = pd.read_csv(INPUT / "01_validation_parity.csv").set_index("mode")
+    if sorted(parity.index) != ["cached", "direct"] or not (
+        (parity.n_pairs == len(y))
+        & (parity.prediction_disagreements == 0)
+        & (parity.max_abs_probability_delta <= parity.atol)
+        & parity.within_tolerance
+    ).all():
+        raise ValueError("Inconsistent released CORAL parity record")
+    for metric in ("accuracy", "balanced_accuracy", "f1_macro", "auroc", "auprc"):
+        np.testing.assert_allclose(parity[metric], original[metric])
+    counts = pd.read_csv(INPUT / "01_validation_overlap.csv").set_index("fold")
+    if counts.loc[2161, "positives"] != y.sum():
+        raise ValueError("Overlap audit and fold 2161 labels disagree")
     probing()
     transfer()
     comparisons = context()

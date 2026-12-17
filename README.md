@@ -32,7 +32,7 @@ python -m pip install -r requirements-figures.txt
 python analysis/reproduce.py      # checks the saved inputs, recomputes statistics, redraws figures/
 ```
 
-Run from the checkout root. The command checks the 15 saved inputs in
+Run from the checkout root. The command checks the 17 saved inputs in
 [the checksum manifest](conf/figures.sha256) before writing to [figures](figures).
 It regenerates the numerical summaries, statistical tests and PNG panels.
 It never fits models, runs inference or requires a lab account. Use a clean checkout
@@ -333,7 +333,16 @@ It writes to `$CORAL_STATE_ROOT/results/public_componentwise_fold2161_final_chec
 
 To check Appendix B.1 from the repository root, compare validation positives against
 both files used to train the released checkpoint (redundant fold 1596). The command
-counts matches by ID pair and by exact RNA and protein sequence pair independently.
+counts ID matches against training positives and exact RNA–protein sequence matches
+against all released training rows. Compare its output with the [saved overlap
+counts](figures/01_validation_overlap.csv). The blank fold-2161 sequence count
+has no archived measurement. Use the command above to check it from the raw splits.
+
+The [parity summary](figures/01_validation_parity.csv) records both runs.
+The offline check compares these metrics with the released predictions. Repeating
+the probability comparison requires the validation job. The original records are
+`final_report/data/{parity.json,pair_overlap.txt}` at commit `cab243b` and
+`figures/data/coral_validation/fold_overlap.json` at `5de6ea7`.
 
 ```bash
 python analysis/check_overlap.py "$RNA_BENCHMARK_ROOT/Models/Coral/data/datasets"

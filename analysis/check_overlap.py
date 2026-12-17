@@ -21,8 +21,9 @@ def overlap(root):
     released = root / "redundant_split/fold_1596"
     ids, sequences = set(), set()
     for split in ("train.csv", "val.csv"):
-        for key, seq, _ in pairs(released / split):
-            ids.add(key)
+        for key, seq, label in pairs(released / split):
+            if label == 1:
+                ids.add(key)
             sequences.add(seq)
     for fold in (2161, 256):
         path = root / f"componentwise_splits_60_80/fold_{fold}/val.csv"

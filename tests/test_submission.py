@@ -221,7 +221,7 @@ def test_overlap_distinguishes_ids_from_sequences(tmp_path):
     header = "RNA_id,Protein_id,RNA_seqs,Prot_seqs,labels\n"
     released = tmp_path / "redundant_split/fold_1596"
     released.mkdir(parents=True)
-    (released / "train.csv").write_text(header + "a,b,AAA,PP,1\n")
+    (released / "train.csv").write_text(header + "a,b,AAA,PP,1\na,d,GGG,RR,0\n")
     (released / "val.csv").write_text(header + "c,d,CCC,QQ,1\n")
     for fold in (2161, 256):
         folder = tmp_path / f"componentwise_splits_60_80/fold_{fold}"
