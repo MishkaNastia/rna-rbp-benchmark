@@ -199,7 +199,47 @@ def music():
     return table
 
 
+#: Transcript regions in display order, and the fewest positives (negatives are region-matched,
+#: so as many negatives) an RBP needs in a region for its AUROC there to be counted.
+REGIONS = {"five_prime_UTR": "5′UTR", "CDS": "CDS", "three_prime_UTR": "3′UTR", "intron": "Intron"}
+MIN_PER_CLASS = 20
+
+
+def music_regions():
+    """Joint MuSIC by transcript region: per-RBP AUROC within each region, and region − intron.
+
+    Each RBP enters a region only with at least :data:`MIN_PER_CLASS` positives there. Contrasts
+    pair a region with intron on the same RBPs; Holm runs over the three contrasts of a model.
+    """
+    per = pd.read_csv(INPUT / "05_music_regions.csv")
+    if set(per.model) != set(MUSIC) or not per.groupby(["model", "region"]).size().eq(63).all():
+        raise ValueError("Expected 63 RBPs per MuSIC model and region")
+    if not (per.n_windows == 2 * per.n_positives).all():
+        raise ValueError("Negatives are no longer region-matched to positives")
+    per = per[per.n_positives >= MIN_PER_CLASS]
+    rows = []
+    for model in MUSIC:
+        wide = per[per.model == model].pivot(index="rbp", columns="region", values="auroc")
+        block = []
+        for region in REGIONS:
+            mean, half = mean_ci(wide[region])
+            contrast = {}
+            if region != "intron":
+                both = wide[[region, "intron"]].dropna()
+                contrast = {f"vs_intron_{k}": v for k, v in paired(both[region] - both.intron).items()}
+            block.append({"model": model, "region": region, "n_rbps": int(wide[region].notna().sum()),
+                          "auroc": mean, "ci_low": mean - half, "ci_high": mean + half,
+                          "median_auroc": wide[region].median()} | contrast)
+        table = pd.DataFrame(block)
+        tested = table.vs_intron_wilcoxon_p.notna()
+        table.loc[tested, "vs_intron_holm_p"] = holm(table.loc[tested, "vs_intron_wilcoxon_p"])
+        rows.append(table)
+    table = pd.concat(rows, ignore_index=True)
+    save(table, "05_music", "regions_summary")
+    return table
+
+
 if __name__ == "__main__":
-    for build in (validation, probing, transfer, context, music):
+    for build in (validation, probing, transfer, context, music, music_regions):
         build()
         print(f"Verified {build.__name__}")

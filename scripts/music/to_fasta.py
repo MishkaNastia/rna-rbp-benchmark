@@ -76,9 +76,10 @@ DEFAULT_WINDOW = 201
 #: training path, which is the point -- it is scored once, by the evaluation step.
 SPLIT_TO_FILE = {"train": "train.fa", "val": "test.fa", "test": "heldout.fa"}
 
-#: Splits written by default. ``test`` is opt-in via --splits, because it is large
-#: (872,088 windows over the 63 HepG2 RBPs, 449 GB of features) and is only needed once a
-#: model is ready to be scored.
+#: Splits written by default. ``test`` is opt-in via --splits, because it is large and is only
+#: needed once a model is ready to be scored. The 63 RBPs' ``test.parquet`` files hold 872,088
+#: test sites, HepG2 and K562 together; ``--cell-line HepG2`` keeps 515,398 of them, the
+#: held-out panel every MuSIC result is reported on.
 DEFAULT_SPLITS = ("train", "val")
 
 

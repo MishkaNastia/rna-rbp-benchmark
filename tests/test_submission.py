@@ -19,8 +19,9 @@ def test_archive(monkeypatch, tmp_path):
     verify()
     assert tables.validation().selected_epoch.iloc[:4].tolist() == [3, 4, 4, 3]
     assert len(tables.context()) == 6
-    assert {p.name for p in tmp_path.glob("*.csv")} >= {"03_transfer_paired.csv", "05_music_permutation.csv"}
-    assert len(list(tmp_path.glob("*.csv"))) == 9
+    assert {p.name for p in tmp_path.glob("*.csv")} >= {
+        "03_transfer_paired.csv", "05_music_permutation.csv", "05_music_regions_summary.csv"}
+    assert len(list(tmp_path.glob("*.csv"))) == 10
 
 
 def test_reject_misaligned_panel():

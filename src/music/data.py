@@ -292,13 +292,24 @@ class BlockShuffleDataset(torch.utils.data.IterableDataset):
     def __len__(self) -> int:
         return self.n_rows
 
-    def __iter__(self):
-        info = torch.utils.data.get_worker_info()
-        wid, nw = (info.id, info.num_workers) if info else (0, 1)
+    def plan(self, wid: int, nw: int):
+        """Yield, per buffer of worker ``wid`` of ``nw``, its blocks and their row order.
 
+        Each item is ``(blocks, perm)``: the ``(file, first row, count)`` blocks the buffer
+        reads, and a permutation of their concatenated rows, which is the order the rows are
+        emitted in. This is the whole of the shuffling; :meth:`__iter__` only adds the reads,
+        so :class:`ScoringOrder` can replay the order without touching the cache.
+        """
         order = np.random.default_rng([self.seed, self.epoch]).permutation(len(self.blocks))
         mine = order[wid::nw]
         rng = np.random.default_rng([self.seed, self.epoch, wid])
+        for pos in range(0, len(mine), self.buffer_blocks):
+            blocks = [self.blocks[b] for b in mine[pos : pos + self.buffer_blocks]]
+            yield blocks, rng.permutation(sum(count for _, _, count in blocks))
+
+    def __iter__(self):
+        info = torch.utils.data.get_worker_info()
+        wid, nw = (info.id, info.num_workers) if info else (0, 1)
 
         import h5py
 
@@ -312,20 +323,18 @@ class BlockShuffleDataset(torch.utils.data.IterableDataset):
             return h["combined_features"]
 
         try:
-            for pos in range(0, len(mine), self.buffer_blocks):
-                chunk = mine[pos : pos + self.buffer_blocks]
+            for chunk, perm in self.plan(wid, nw):
                 # Kept as a list of per-block arrays, deliberately not concatenated. A
                 # concatenate would hold the blocks and their copy at the same time,
                 # doubling the peak for no benefit: shuffling needs an order, not
                 # contiguous memory, so the order is a permutation of (block, row) pairs.
                 xs = []
                 meta = []
-                for b in chunk:
-                    fi, start, count = self.blocks[b]
+                for fi, start, count in chunk:
                     xs.append(dataset(fi)[start : start + count])
                     meta.append((self.labels_per_file[fi], self.rbp_per_file[fi]))
                 pairs = [(bi, ri) for bi, a in enumerate(xs) for ri in range(len(a))]
-                for k in rng.permutation(len(pairs)):
+                for k in perm:
                     bi, ri = pairs[k]
                     label, rbp = meta[bi]
                     yield (
@@ -337,6 +346,35 @@ class BlockShuffleDataset(torch.utils.data.IterableDataset):
         finally:
             for h in handles.values():
                 h.close()
+
+
+class ScoringOrder(BlockShuffleDataset):
+    """The windows of a :class:`BlockShuffleDataset`, as ``(file, row)`` instead of features.
+
+    Same blocks, same :meth:`~BlockShuffleDataset.plan`, so through the same DataLoader it
+    yields windows in exactly the order the real dataset does, without opening the cache.
+    ``heldout_predictions.npz`` stores scores by position only; this recovers which window
+    each position was (see ``scripts/music/align_predictions.py``).
+    """
+
+    @classmethod
+    def of(cls, ds: BlockShuffleDataset) -> ScoringOrder:
+        """The order of ``ds``, at its current epoch."""
+        rows = [0] * len(ds.paths)
+        for fi, start, count in ds.blocks:
+            rows[fi] = max(rows[fi], start + count)
+        order = cls(ds.paths, ds.labels_per_file, ds.rbp_per_file, rows, ds.block,
+                    ds.buffer_blocks, ds.seed)
+        order.set_epoch(ds.epoch)
+        return order
+
+    def __iter__(self):
+        info = torch.utils.data.get_worker_info()
+        wid, nw = (info.id, info.num_workers) if info else (0, 1)
+        for chunk, perm in self.plan(wid, nw):
+            pairs = [(fi, start + r) for fi, start, count in chunk for r in range(count)]
+            for k in perm:
+                yield torch.tensor(pairs[k], dtype=torch.int64)
 
 
 def load_split_blocks(

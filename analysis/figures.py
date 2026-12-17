@@ -6,7 +6,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from tables import FROZEN, INPUT, LENGTHS, MODELS, MUSIC, PROBES, mean_ci
+from tables import FROZEN, INPUT, LENGTHS, MIN_PER_CLASS, MODELS, MUSIC, PROBES, REGIONS, mean_ci
 
 OUT = INPUT  # figures are written next to the tables they are drawn from
 
@@ -80,22 +80,30 @@ def chance(ax, y=0.5):
     ax.axhline(y, color="#9A9A9A", lw=0.7, ls=(0, (3, 3)), zorder=1)
 
 
-def violins(ax, groups, colors, ylabel, ref=None):
-    """One violin per group over RBPs, with the mean and its 95% t interval across RBPs."""
+def violins(ax, groups, colors, ylabel, ref=None, positions=None):
+    """One violin per group over RBPs, with the mean and its 95% t interval across RBPs.
+
+    ``positions`` places the violins for a grouped layout; the caller then labels the axis.
+    """
     data = [np.asarray(v, dtype=float) for v in groups.values()]
     data = [v[~np.isnan(v)] for v in data]
-    parts = ax.violinplot(data, positions=range(len(data)), widths=0.75, showextrema=False)
+    grouped = positions is not None
+    positions = list(positions) if grouped else list(range(len(data)))
+    parts = ax.violinplot(data, positions=positions, widths=0.75 if not grouped else 0.28,
+                          showextrema=False)
     for body, label in zip(parts["bodies"], groups, strict=True):
         body.set_facecolor(colors[label])
         body.set_edgecolor(colors[label])
         body.set_alpha(0.55)
         body.set_linewidth(0.6)
-    for i, values in enumerate(data):
+    for i, values in zip(positions, data, strict=True):
         m, h = mean_ci(values)
         ax.vlines(i, m - h, m + h, color=INK, lw=1.2, zorder=3)
         ax.scatter(i, m, s=14, color="white", edgecolor=INK, lw=0.8, zorder=4)
-    ax.set_xticks(range(len(groups)), list(groups), rotation=30, ha="right", rotation_mode="anchor")
-    ax.set_xlim(-0.6, len(groups) - 0.4)
+    if not grouped:
+        ax.set_xticks(range(len(groups)), list(groups), rotation=30, ha="right",
+                      rotation_mode="anchor")
+        ax.set_xlim(-0.6, len(groups) - 0.4)
     ax.set_ylabel(ylabel)
     ax.tick_params(axis="x", length=0)
     if ref is not None:
@@ -219,6 +227,27 @@ def music_figures():
     save(fig, "05_music_permutation_auroc")
 
 
+def music_regions_figure():
+    """Per-RBP AUROC within each transcript region, the three MuSIC models side by side."""
+    per = pd.read_csv(INPUT / "05_music_regions.csv").query("n_positives >= @MIN_PER_CLASS")
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.3))
+    offsets = dict(zip(MUSIC, (-0.3, 0, 0.3), strict=True))
+    groups, colors, positions = {}, {}, []
+    for r, region in enumerate(REGIONS):
+        for model in MUSIC:
+            groups[(region, model)] = per.query("model == @model and region == @region").auroc
+            colors[(region, model)] = MUSIC_COLORS[model]
+            positions.append(r + offsets[model])
+    violins(ax, groups, colors, LABELS["auroc"], ref=0.5, positions=positions)
+    n = per[per.model == MUSIC[0]].groupby("region").size()
+    ax.set_xticks(range(len(REGIONS)), [f"{REGIONS[r]}\n(n = {n[r]})" for r in REGIONS])
+    ax.set_xlim(-0.6, len(REGIONS) - 0.4)
+    handles = [plt.Rectangle((0, 0), 1, 1, fc=MUSIC_COLORS[m], alpha=0.55, ec="none") for m in MUSIC]
+    ax.legend(handles, MUSIC, ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0),
+              handlelength=1, columnspacing=1)
+    save(fig, "05_music_regions_auroc")
+
+
 def paired_scatter(ax, x, y, color, lim):
     """Per-RBP scatter of two paired AUROCs on equal axes, with the y = x reference."""
     ax.grid(False)
@@ -273,7 +302,7 @@ def music_vs_probe():
 
 
 ALL = (validation_figures, probing_figures, probing_scatter, transfer_figures, context_figures,
-       music_figures, music_vs_probe)
+       music_figures, music_regions_figure, music_vs_probe)
 
 if __name__ == "__main__":
     for plot in ALL:
