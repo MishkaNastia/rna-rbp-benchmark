@@ -1,0 +1,120 @@
+# Task: why the CORAL variants' ability to discriminate eCLIP crosslink sites from their
+# matched negatives differs between RBPs, RNAs, regions and experimental configurations
+# (appendix/heterogeneity/, appendix/heterogeneity/README.md). The unit of analysis is the RBP and all
+# resampling is over RBPs, so the dependence between the overlapping windows of one
+# experiment is never counted as independent information.
+#
+# Run the stages in order, from the repository root in the pixi environment, each with
+#   python appendix/heterogeneity/scripts/heterogeneity.py heterogeneity.stage=<stage>
+#   experiment_metadata        -> data/experiment_metadata.csv
+#   site_aggregates            -> data/site_aggregates.csv
+#   master_table               -> data/master_experiment_table.csv
+#   rbp_level                  -> T1-T5
+#   confounding                -> T6-T9, data/matched_pairs.parquet
+#   embedding_distance         -> data/protein_embedding_distances.csv
+#   contrasts                  -> T10, T11
+#   hypotheses                 -> T12, MASTER_TABLE_hypotheses.csv
+#   confounding_prespecified   -> T8b, T8c
+#   figures                    -> F1-F8
+# embedding_distance needs torch and therefore the CORAL conda environment (docs/CORAL.md);
+# every other stage runs in the pixi environment.
+#
+# The values below are the ones the saved tables and figures under paths.heterogeneity_dir
+# were produced with. Changing the seed or a replicate count changes every number in them.
+defaults:
+  - paths: default                  # storage layout, shared by all tasks
+  - data: default                   # dataset definition; paths/default.yaml resolves ${data.*}
+  - fold: coral_componentwise_256   # training fold of the three frozen arms (embedding distance)
+  - _self_
+
+heterogeneity:
+  stage: ???   # the stage to run, one of the list above
+  # ---------------------------------------------------------------- resampling
+  seed: 20261213   # numpy.random.default_rng seed; each stage seeds its own generator
+  n_boot: 10000    # bootstrap replicates over RBPs (Spearman CI, mean difference)
+  n_perm: 10000    # permutation replicates (association p, group p)
+  # Partial correlations refit a least-squares projection per replicate, which dominates the
+  # cost, so they use a tenth of n_boot.
+  partial_n_boot: 1000
+  contrast_n_boot: 4000   # paired level contrasts of the two confounding stages
+  stratum_n_boot: 2000    # mean within-pair concordance of one stratum, over RBPs
+  ci_percentiles: [2.5, 97.5]   # 95% bootstrap interval
+  q_threshold: 0.05             # BH-FDR level at which an arm counts as significant
+  tertiles: 3                   # qcut bins of every continuous variable
+  tertile_labels: [low, mid, high]
+
+  # Smallest number of units a statistic needs. Below it the statistic is NaN, or the row is
+  # dropped: a resampling interval over a handful of RBPs carries no information.
+  min_units:
+    spearman: 5                    # finite pairs, plain Spearman
+    spearman_rbp: 8                # RBPs, the RBP-level association test
+    mean_diff: 3                   # units per group, bootstrap mean difference
+    partial: 12                    # RBPs, partial correlation
+    group: 3                       # RBPs; smaller groups are pooled into "other_small"
+    group_total: 10                # RBPs in a group permutation test
+    stratum: 4                     # RBPs behind one stratum mean
+    paired_levels: 8               # RBPs with both levels, data-driven contrasts (T8)
+    paired_levels_prespecified: 10 # RBPs with both levels, pre-specified contrasts (T8b)
+    contrast_rbps: 15              # RBPs for a tertile contrast (T10)
+    contrast_values: 4             # distinct values of the variable for a tertile contrast
+    stratum_pairs: 1000            # matched pairs behind one confounder cross-stratification
+
+  # ---------------------------------------------------------------- the runs analysed
+  # The four encoder arms at 1001 nt, every association's primary family.
+  primary_runs: [pretrained_dnabert2_l1001, frozen_dnabert2_l1001,
+                 frozen_rna_fm_l1001, frozen_rinalmo_l1001]
+  # The released arm at every window length, used only to replicate an association.
+  length_runs: [pretrained_dnabert2_l101, pretrained_dnabert2_l201,
+                pretrained_dnabert2_l401, pretrained_dnabert2_l801,
+                pretrained_dnabert2_l1001]
+  # Each run is scored against its own training fold, the `training` key of
+  # failure_analysis/similarity/protein_table.csv.
+  fold_of_run:
+    pretrained_dnabert2_l101: fold1596_train_val
+    pretrained_dnabert2_l201: fold1596_train_val
+    pretrained_dnabert2_l401: fold1596_train_val
+    pretrained_dnabert2_l801: fold1596_train_val
+    pretrained_dnabert2_l1001: fold1596_train_val
+    frozen_dnabert2_l1001: fold256_train
+    frozen_rna_fm_l1001: fold256_train
+    frozen_rinalmo_l1001: fold256_train
+
+  # ---------------------------------------------------------------- per stage
+  # Quantiles of the crosslink read-count histogram of each experiment's rbpkit report.
+  score_quantiles: [0.5, 0.75, 0.9]
+  # The P2 population was scored at this window length; one row per site in the site features.
+  site_length: 1001
+  # The training fold whose RNAs the blastn similarity of a window is taken against.
+  rna_similarity_training: fold1596_train_val
+  # Level of the site-level similarity table: the whole input window, not the site.
+  rna_similarity_level: window_1001
+
+  # Summaries of the distance to the training proteins in CORAL's own ESM-2 space. The counts
+  # and the threshold also name the columns: emb_cos_top<k>_mean, emb_n_train_above_cos<99>.
+  embedding:
+    neighbour_counts: [10, 100]
+    cosine_threshold: 0.99
+
+  hypotheses:
+    # Share of the window-length runs whose association must have the sign of the primary
+    # arms before the association counts as replicated across window lengths.
+    sign_replication_fraction: 0.8
+    evidence_score_strong: 4     # of five replication criteria, with arms_significant >= 3
+    evidence_score_moderate: 3
+    # Cell-line fits (arm x cell line) that must be significant before an association counts
+    # as replicated in both cell lines, on top of the signs agreeing.
+    min_cell_line_fits: 2
+    # Experiments behind the two categorical hypotheses. Recorded as a constant by the
+    # original run instead of being counted from the table (docs/KNOWN_ISSUES.md).
+    categorical_n_experiments: 140
+
+hydra:
+  # paths/, data/ and fold/ are the repository's shared config groups, read from conf/ at the
+  # repository root; only this task's own file lives here.
+  searchpath:
+    - file://conf
+  run:
+    dir: outputs/${hydra.job.name}/${heterogeneity.stage}/${now:%Y-%m-%d}/${now:%H-%M-%S}
+  sweep:
+    dir: outputs/${hydra.job.name}/${heterogeneity.stage}/multirun/${now:%Y-%m-%d}/${now:%H-%M-%S}
+    subdir: ${hydra.job.num}
