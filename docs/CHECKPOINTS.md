@@ -14,9 +14,9 @@ file was matched to its run by the training record stored alongside it (`argumen
 | `coral_rna_fm` | same head | as above, plus RNA-FM context | RNA-FM (multimolecule/rnafm) | same | epoch 4 (0.617) | 160 MB | `b0c65ca6…` | GitHub release `weights-v1` |
 | `coral_rinalmo_mega` | same head | as above | RiNALMo-mega (multimolecule/rinalmo-mega) | same | epoch 4 (0.536) | 160 MB | `ad0e5538…` | GitHub release `weights-v1` |
 | `coral_hydra_rna` | same head | pair-level validation, HydraRNA context | HydraRNA (commit 2a3f5a2, `HydraRNA_model.pt`) | same | epoch 3 (0.518) | 161 MB | `d68663a3…` | GitHub release `weights-v1` |
-| `music_gpool_5k` | MuSIC CNN + cross-attention, upstream global-pooling readout | MuSIC | RiNALMo-giga + RNAfold (inputs) and ProtT5-XL (inputs) | 63 HepG2 RBPs, 5,000 windows/class/RBP: 630,000 train / 157,500 val | max val AUROC: phase-2 epoch 9 (0.6858) | 54 MB | `c918859f…` | lab store; not yet publicly hosted |
-| `music_centre_5k` | same, centre readout | MuSIC | same | same | epoch 11 of 16 run (0.7570) | 54 MB | `c16f8ed8…` | not yet publicly hosted |
-| `music_centre_20k` | same, centre readout | MuSIC | same | 20,000 windows/class/RBP cap: 2,511,080 train / 157,500 val | epoch 14 of 15 (0.7707) | 54 MB | `eded356d…` | not yet publicly hosted |
+| `music_gpool_5k` | MuSIC CNN + cross-attention, upstream global-pooling readout | MuSIC | RiNALMo-giga + RNAfold (inputs) and ProtT5-XL (inputs) | 63 HepG2 RBPs, 5,000 windows/class/RBP: 630,000 train / 157,500 val | max val AUROC: phase-2 epoch 9 (0.6858) | 54 MB | `c918859f…` | GitHub release `weights-v1` |
+| `music_centre_5k` | same, centre readout | MuSIC | same | same | epoch 11 of 16 run (0.7570) | 54 MB | `c16f8ed8…` | GitHub release `weights-v1` |
+| `music_centre_20k` | same, centre readout | MuSIC | same | 20,000 windows/class/RBP cap: 2,511,080 train / 157,500 val | epoch 14 of 15 (0.7707) | 54 MB | `eded356d…` | GitHub release `weights-v1` |
 
 Notes:
 
@@ -26,17 +26,11 @@ Notes:
   stride 500, and the log-mean-exp pair margin. The training arguments are archived in
   [`conf/coral_runs/`](../conf/coral_runs). Their per-epoch
   metrics are in [`figures/01_validation_epochs.csv`](../figures/01_validation_epochs.csv).
-- **Publishing the MuSIC heads.** The four CORAL heads are served from the GitHub release
-  `weights-v1` of this repository; the three MuSIC heads are the only assets not yet there, and
-  `scripts/download_weights.py --experiment music` fails for them with a message saying so and
-  quoting the expected SHA-256. Two routes are open and neither has been taken yet: add the three
-  files to the `weights-v1` release, which needs no new account and makes every checkpoint come
-  from one place; or publish them in a Hugging Face model repository, which gives the weights a
-  citable home of their own. Either way the `source` entries in
-  [`conf/checkpoints.json`](../conf/checkpoints.json) replace the placeholder, and the digests
-  must not change: they are what the downloader verifies, and they are the ones in the table
-  above. Redistribution has still to be authorised by the lab, because the heads were trained on
-  unpublished eCLIP-derived data.
+- **Release assets.** All seven heads are served from the GitHub release
+  [`weights-v1`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/tag/weights-v1) of
+  this repository, flat and renamed `<run>-epoch-<N>` so the selected epoch is visible;
+  `download_weights.py` puts each back at its `dest`. `SHA256SUMS` covers the CORAL files and
+  `SHA256SUMS-music` the MuSIC files. The MuSIC assets map to the lab store as follows:
 
   | Release asset | Source file on the lab store |
   |---|---|
@@ -44,8 +38,6 @@ Notes:
   | `music_centre_5k-epoch-11.pth` | `checkpoints/music/centre_5k/model_best.pth` |
   | `music_centre_20k-epoch-14.pth` | `checkpoints/music/centre_20k/model_best.pth` |
 
-  Until then the heads are available from the authors on request, and everything else MuSIC needs
-  (RiNALMo-giga, ProtT5-XL) is public and downloads already.
 - **MuSIC files** are plain `state_dict`s. `gpool` and `centre` have identical parameter names
   and shapes, so a checkpoint loads strictly into either readout. **Always pass `--readout`.**
   [`tests/music/test_model.py`](../tests/music/test_model.py) loads all three strictly.
@@ -98,8 +90,58 @@ python scripts/download_weights.py --model rinalmo_giga   # one asset
 python scripts/download_weights.py                        # everything
 ```
 
-Files already present with the right checksum are skipped. A mismatch, an unreachable source or
-an entry still marked `PENDING` is reported by name at the end, and the script exits non-zero.
+Files already present with the right checksum are skipped. A mismatch or an unreachable source
+is reported by name at the end, and the script exits non-zero.
 Zenodo has refused automated downloads (HTTP 403). If that happens, save the two archives by
 hand and pass `--archives /path/to/folder`. Hugging Face and Drive sources need
 `pip install huggingface_hub gdown`.
+
+### Release assets and local paths
+
+All weights go under the data root `$RNA_BENCHMARK_ROOT` (default `~/rna_benchmark`), not under
+the repository. The paths below are relative to it and are exactly where the code looks, so no
+renaming or configuration is needed. Each asset is a single checkpoint, so nothing needs
+extracting.
+
+| Model | RNA encoder / variant | Download | Local path under `$RNA_BENCHMARK_ROOT` |
+|---|---|---|---|
+| CORAL head | DNABERT-2 | [`frozen_dnabert2_coral-epoch-3.pt`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/frozen_dnabert2_coral-epoch-3.pt) | `checkpoints/frozen_dnabert2_coral/componentwise_splits_60_80/fold_256/epoch-3.pt` |
+| CORAL head | RNA-FM | [`coral_rna_fm-epoch-4.pt`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/coral_rna_fm-epoch-4.pt) | `checkpoints/coral_rna_fm/componentwise_splits_60_80/fold_256/epoch-4.pt` |
+| CORAL head | RiNALMo-mega | [`frozen_rinalmo_mega_coral-epoch-4.pt`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/frozen_rinalmo_mega_coral-epoch-4.pt) | `checkpoints/frozen_rinalmo_mega_coral/componentwise_splits_60_80/fold_256/epoch-4.pt` |
+| CORAL head | HydraRNA | [`coral_hydra_rna-epoch-3.pt`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/coral_hydra_rna-epoch-3.pt) | `checkpoints/coral_hydra_rna/componentwise_splits_60_80/fold_256/epoch-3.pt` |
+| MuSIC | gpool-5k (RiNALMo-giga) | [`music_gpool_5k-epoch-9.pth`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/music_gpool_5k-epoch-9.pth) | `checkpoints/music/gpool_5k/model_best.pth` |
+| MuSIC | centre-5k (RiNALMo-giga) | [`music_centre_5k-epoch-11.pth`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/music_centre_5k-epoch-11.pth) | `checkpoints/music/centre_5k/model_best.pth` |
+| MuSIC | centre-20k (RiNALMo-giga) | [`music_centre_20k-epoch-14.pth`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/music_centre_20k-epoch-14.pth) | `checkpoints/music/centre_20k/model_best.pth` |
+
+Checksums: [`SHA256SUMS`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/SHA256SUMS)
+(CORAL) and [`SHA256SUMS-music`](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/SHA256SUMS-music)
+(MuSIC).
+
+### Downloading manually
+
+Download the assets from the [release page](https://github.com/MishkaNastia/rna-rbp-benchmark/releases/tag/weights-v1)
+(or `gh release download weights-v1 -R MishkaNastia/rna-rbp-benchmark`) into one folder. Then,
+from that folder, verify them and copy them into place:
+
+```bash
+sha256sum -c SHA256SUMS SHA256SUMS-music     # macOS: shasum -a 256 -c
+put() { mkdir -p "$(dirname "$2")" && cp "$1" "$2"; }
+R="${RNA_BENCHMARK_ROOT:?}/checkpoints"; F=componentwise_splits_60_80/fold_256
+put frozen_dnabert2_coral-epoch-3.pt     "$R/frozen_dnabert2_coral/$F/epoch-3.pt"
+put coral_rna_fm-epoch-4.pt              "$R/coral_rna_fm/$F/epoch-4.pt"
+put frozen_rinalmo_mega_coral-epoch-4.pt "$R/frozen_rinalmo_mega_coral/$F/epoch-4.pt"
+put coral_hydra_rna-epoch-3.pt           "$R/coral_hydra_rna/$F/epoch-3.pt"
+put music_gpool_5k-epoch-9.pth           "$R/music/gpool_5k/model_best.pth"
+put music_centre_5k-epoch-11.pth         "$R/music/centre_5k/model_best.pth"
+put music_centre_20k-epoch-14.pth        "$R/music/centre_20k/model_best.pth"
+```
+
+### Which checkpoints each experiment needs
+
+| Experiment | Our checkpoints | External models |
+|---|---|---|
+| CORAL pair-level validation (`--experiment coral`) | all four CORAL heads | CORAL code and folds, the released CORAL, DNABERT-2, RNA-FM, RiNALMo-mega, HydraRNA, ESM-2 |
+| eCLIP transfer (`--experiment eclip`) | CORAL heads on DNABERT-2, RNA-FM, RiNALMo-mega | the released CORAL, DNABERT-2, RNA-FM, RiNALMo-mega, ESM-2 |
+| Sequence context (`--experiment context`) | CORAL heads on RNA-FM, HydraRNA | CORAL code, RNA-FM, HydraRNA |
+| Linear probing (`--experiment probing`) | none (the probes were not saved; refitting is deterministic) | DNABERT-2, RNA-FM, RiNALMo-mega, HydraRNA |
+| MuSIC (`--experiment music`) | the three MuSIC models | RiNALMo-giga, ProtT5-XL (needed only to rebuild the input caches, not to score) |

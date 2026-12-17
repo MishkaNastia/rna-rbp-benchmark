@@ -6,7 +6,7 @@ root: ${oc.env:RNA_BENCHMARK_ROOT,${oc.env:HOME}/rna_benchmark}
 # Reference data this repository reads but does not produce and does not distribute (genome,
 # annotation and eCLIP GFFs). They sit outside paths.root because the
 # lab shares one copy. The defaults are that copy; point RNA_BENCHMARK_EXTERNAL at your own, or
-# override any single path below with its own variable. README.md names the source of each.
+# override any single path below with its own variable. docs/DATA.md names the source of each.
 external: ${oc.env:RNA_BENCHMARK_EXTERNAL,${oc.env:HOME}/rna_reference}
 
 # ==============================
@@ -28,7 +28,7 @@ hf_cache_dir: ${paths.protein_embedding_dir}/huggingface_cache
 # ProtT5 residue embeddings, the protein input of MuSIC (embeddings/<RBP>.npz)
 protein_prott5_dir: ${paths.root}/protein_embedding_prott5/prot_t5_xl_uniref50
 
-# Protein inputs of the 111 ESM-2-eligible RBPs (see README.md)
+# Protein inputs of the 111 ESM-2-eligible RBPs (see docs/DATA.md)
 esm2_embedding_dir: ${paths.root}/protein_embedding_esm2raw
 rbp_fasta: ${paths.esm2_embedding_dir}/data/rbp_proteins_esm2_input.fasta
 
@@ -44,7 +44,7 @@ coral_protein_states: ${paths.coral_dir}/protein_embedding/coral_finetuned_esm2_
 
 # The original CORAL clone, never edited. src/coral_pipeline adds its src/ folder to the
 # import path (no `pip install -e`) and subclasses its model so that scoring from
-# coral_protein_states works (protein_hidden_states; see README.md).
+# coral_protein_states works (protein_hidden_states; see docs/CORAL.md).
 models:
   coral:
     repo: ${paths.root}/Models/Coral
@@ -53,7 +53,7 @@ models:
     datasets: ${paths.models.coral.repo}/data/datasets   # CORAL's own folds (train.csv, val.csv)
   # HydraRNA (github.com/GuipengLi/HydraRNA, commit 2a3f5a2), the full-length RNA encoder of
   # the coral_hydra_rna task. An external clone, never edited; its stack cannot share an
-  # environment with ours (see README.md), so only scripts/hydrarna/ reads it.
+  # environment with ours (see docs/REPRODUCTION.md), so only scripts/hydrarna/ reads it.
   hydra_rna:
     repo: ${paths.root}/Models/HydraRNA
     # Feature-extraction checkpoint from the authors' Drive folder (weights/download_url.txt).
@@ -110,7 +110,7 @@ scratch_dir: ${oc.env:RNA_BENCHMARK_SCRATCH,${oc.env:HOME}/rna_scratch}
 coral_hydra_rna_context_work_dir: ${paths.scratch_dir}/coral_hydra_rna_context/eclip_${data.split}
 coral_hydra_rna_context_dir: ${paths.prediction_dir}/coral_hydra_rna/eclip_context_${data.split}
 coral_hydra_rna_context_results_dir: ${paths.results_dir}/coral_hydra_rna/eclip_context_${data.split}
-# GRCh38.p14, the reference rbpkit cut the gene sequences from (README.md); .fai beside it.
+# GRCh38.p14, the reference rbpkit cut the gene sequences from (docs/DATA.md); .fai beside it.
 genome_fasta: ${oc.env:RNA_BENCHMARK_GENOME,${paths.external}/annotation/hg38/GENCODE/GRCh38.p14.genome.fa}
 # GENCODE v44 annotation, the release of rbpkit's gene ids: gene names and types.
 gencode_gtf: ${oc.env:RNA_BENCHMARK_GENCODE,${paths.external}/annotation/hg38/GENCODE/gencode.v44.annotation.gtf.gz}

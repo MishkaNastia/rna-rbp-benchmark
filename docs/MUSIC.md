@@ -111,8 +111,32 @@ checks, because it is the single number that moves if anything in the scoring pa
 - **Saved outputs** (lab store): `results/music/<model>/heldout_scores[_control].json` and
   `predictions/music/<model>/heldout_predictions.npz` (label, RBP index, real and permuted score
   per window).
-- **Exported results** (this repository): `figures/05_music_{per_rbp,headline,calibration,training}.csv`.
-  `analysis/tables.py` then writes `figures/05_music_permutation.csv`.
+- **Exported results** (this repository): `figures/05_music_{per_rbp,headline,calibration,training,regions}.csv`.
+  `analysis/tables.py` then writes `figures/05_music_permutation.csv` and
+  `figures/05_music_regions_summary.csv`.
+- **Which window each prediction is.** The `npz` stores scores by position, without window IDs.
+  [`scripts/music/align_predictions.py`](../scripts/music/align_predictions.py) recovers them
+  without a GPU or the model. Scoring reads the cache in a fixed order: block shuffle with seed 0,
+  one block per buffer, 16 workers, batch 256. `ScoringOrder` in `src/music/data.py` replays that
+  order through the same DataLoader. The script stops unless three checks pass, and all three
+  passed on 17 December 2026:
+  1. The label and RBP match at all 515,398 positions of all three models.
+  2. All 748 position pairs scored on identical inputs carry bit-identical scores, compared with
+     3–5% within 1e-3 when another row of the same block is swapped in. These pairs are a
+     sequence repeated within an RBP, or one shared by two RBPs linked through the control's
+     protein permutation. This check settles the row order inside a block, which labels alone
+     cannot.
+  3. The cache's own `rna_names` resolve every position to exactly one HepG2 test site.
+
+  It writes `predictions/music/heldout_windows.parquet` (lab store): position, RBP, label,
+  `site_id`, gene, coordinates and transcript region. `export_results.py` turns it into the
+  per-region AUROC of `05_music_regions.csv`, and `analysis/figures.py` draws
+  `05_music_regions_auroc`. Negatives are region-matched, and an RBP enters a region with at
+  least 20 positives there (`MIN_PER_CLASS` in `analysis/tables.py`).
+- **Why 515,398 and not 872,088.** The 63 RBPs' `test.parquet` files hold 872,088 test sites:
+  515,398 HepG2 and 356,690 K562. `to_fasta.py --cell-line HepG2` keeps the HepG2 sites, all of
+  them (the held-out split is never subsampled). Nothing else is filtered: FASTA, annotation,
+  cache rows and the site table agree row for row in all 126 files.
 - **Determinism.** Re-scoring the centre models reproduces every printed digit; two independent
   rescorings of `centre_20k` both gave an average-over-RBPs AUROC of 0.7671346743. For gpool, the
   first scoring pass and the `--identity-control` pass differ by up to 1e-4 per metric; the
@@ -155,7 +179,8 @@ python scripts/music/compare_rescored.py --reference results   # full precision,
 That compares 514 values per model (both variants, the headline block and all 63 per-RBP
 metrics), and with `--reference results` the per-window scores as well; it exits non-zero on any
 difference beyond the tolerance. `scripts/music/export_results.py` regenerates the CSVs
-themselves from the reported `results/music` tree.
+themselves from the reported `results/music` tree, after `scripts/music/align_predictions.py`
+has written the window index the regional CSV needs (CPU only, about a minute as a Slurm job).
 
 Level 3 (from `clip_processed`): run `to_fasta.py`, then `fold_rna`, `embed_rna` and `rechunk_h5` per RBP
 (array jobs over `conf/music/rbps.txt`), then `train.sbatch` (output in
@@ -163,7 +188,24 @@ Level 3 (from `clip_processed`): run `to_fasta.py`, then `fold_rna`, `embed_rna`
 and `centre_20k`, then score as above. `gpool_5k` is phase 2 and reads phase 1's
 `model_best.pth`, so `gpool_5k_pretrain` has to finish first; the other two are independent.
 Retrained checkpoints will not reproduce the reported numbers digit for digit, since the
-published runs were preempted and resumed.
+published runs were preempted and resumed. In full:
+
+```bash
+sbatch scripts/slurm/embed_prott5.sbatch                      # protein embeddings
+pixi run python scripts/music/to_fasta.py \
+  --sequences-dir "$SEQUENCES_DIR" --out-dir "$MUSIC_DATA/within_species" \
+  --rbp-list conf/music/rbps.txt --n-per-class 5000 --val-per-class 1250 \
+  --splits train val test                                 # rbpkit splits -> MuSIC FASTA (repo env)
+g++ -O2 -o external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2 \
+       external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2.cpp
+sbatch --array=0-62 scripts/slurm/music/fold_rna.sbatch       # RNAfold
+sbatch --array=0-62 scripts/slurm/music/embed_rna.sbatch      # RiNALMo-giga window caches
+sbatch --array=0-62 scripts/slurm/music/rechunk_h5.sbatch     # one chunk per window
+for v in gpool_5k_pretrain gpool_5k centre_5k centre_20k; do
+  sbatch --wait --export=ALL,VARIANT=$v scripts/slurm/music/train.sbatch
+done
+for m in gpool_5k centre_5k centre_20k; do sbatch --export=ALL,MODEL=$m scripts/slurm/music/score.sbatch; done
+```
 
 **Cluster settings.** The jobs carry the resources the reported runs used, including the GPU type
 (`rtx4090` for scoring and embedding, `h100` for training, as in the original jobs and the

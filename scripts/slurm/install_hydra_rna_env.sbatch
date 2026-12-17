@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the coral-hydra-rna conda environment (HydraRNA's pinned stack; see README.md).
+# Build the coral-hydra-rna conda environment (HydraRNA's pinned stack; see docs/REPRODUCTION.md).
 # Usage (from the repo root):  sbatch scripts/slurm/install_hydra_rna_env.sbatch [HydraRNA clone]
 #   default clone: paths.models.hydra_rna.repo, resolved from conf/ below.
 #   CPU only: nothing here needs a GPU, only nvcc to compile fused_dense_lib.

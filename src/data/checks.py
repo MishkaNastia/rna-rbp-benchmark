@@ -69,7 +69,7 @@ def _per_file(summary: pd.DataFrame, column: str) -> dict[tuple[str, str, int, s
 
 
 def check_input_rows(rows: pd.DataFrame) -> dict[str, bool]:
-    """Step 1: a loaded split file has the rbpkit layout (README.md).
+    """Step 1: a loaded split file has the rbpkit layout (docs/DATA.md).
 
     Parameters
     ----------

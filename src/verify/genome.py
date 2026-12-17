@@ -254,7 +254,7 @@ def check_gene_sequences(
     """Check rbpkit's gene rows against the reference: is ``pos_col`` an index into ``seq_col``?
 
     The windows of this repository are cut from ``seq_col`` at ``pos_col``, so everything
-    downstream rests on two claims (README.md): ``pos_col`` is a 0-based index into
+    downstream rests on two claims (docs/DATA.md): ``pos_col`` is a 0-based index into
     ``seq_col``, and ``seq_col`` is already written along the gene's own strand. Both are
     checked here against the genome, with the rules written out again rather than taken from
     ``src.data``:

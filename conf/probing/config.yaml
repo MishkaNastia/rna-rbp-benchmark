@@ -1,4 +1,4 @@
-# Linear probing of frozen RNA/DNA encoders on HepG2 eCLIP (README.md).
+# Linear probing of frozen RNA/DNA encoders on HepG2 eCLIP (docs/PROBING.md).
 #
 # Read by src/probing/config.py with PyYAML, not Hydra: the HydraRNA environment has an
 # OmegaConf that cannot read this repository's configs. Path values may use {root}, {scratch}
@@ -21,7 +21,7 @@ paths:
   val_windows: "{window_sets}/L201"
   val_report: "{window_sets}/reports/L201/val"
   # Hugging Face cache the encoders are read from; scripts/download_weights.py
-  # fills it (README.md).
+  # fills it (docs/CHECKPOINTS.md).
   hf_cache: "{root}/protein_embedding/huggingface_cache/hub"
   # Outputs. The site table and results are kept; the embeddings are large and cheap to remake.
   output_dir: "{root}/linear_probing"

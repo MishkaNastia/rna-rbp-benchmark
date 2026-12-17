@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-#: Columns of an rbpkit split file, in file order (see README.md).
+#: Columns of an rbpkit split file, in file order (see docs/DATA.md).
 RBPKIT_COLUMNS: tuple[str, ...] = (
     "gene_id",
     "seq_col",

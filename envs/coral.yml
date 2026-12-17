@@ -1,5 +1,5 @@
 # Environment of the released CORAL model: inference with the published checkpoint, and the
-# ESM-2 protein-state cache (README.md). Separate from the pixi environment because CORAL
+# ESM-2 protein-state cache (docs/REPRODUCTION.md). Separate from the pixi environment because CORAL
 # pins an older PyTorch and needs peft for its LoRA adapters.
 #
 # The versions are those of the environment the reported runs used (read from the installed
