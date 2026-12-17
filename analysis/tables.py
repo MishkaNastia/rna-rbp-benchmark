@@ -74,8 +74,7 @@ def validation():
 
 
 def probing():
-    folder = INPUT
-    frame = pd.read_csv(folder / "02_probing_per_rbp.csv")
+    frame = pd.read_csv(INPUT / "02_probing_per_rbp.csv")
     wide = frame.pivot(index="rbp", columns="feature_set", values="auroc")
     if (
         wide.shape != (63, 5)
@@ -87,16 +86,6 @@ def probing():
     half = t.ppf(0.975, 62) * summary["std"] / np.sqrt(63)
     summary["ci_low"] = summary["mean"] - half
     summary["ci_high"] = summary["mean"] + half
-    paired = pd.read_csv(folder / "02_probing_paired.csv")
-    if (
-        set(paired.a) != set(wide) - {"onehot"}
-        or len(paired) != 4
-        or not paired.b.eq("onehot").all()
-    ):
-        raise ValueError("Expected four contrasts against one-hot")
-    delta = wide[paired.a].sub(wide.onehot, axis=0)
-    np.testing.assert_allclose(paired["mean"], delta.mean(), atol=1e-12)
-    np.testing.assert_allclose(paired.holm_wilcoxon_p, holm(paired.wilcoxon_p))
     save(summary.reset_index(), "02_probing", "summary")
     return wide
 

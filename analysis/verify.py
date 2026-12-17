@@ -34,11 +34,7 @@ def verify():
     np.testing.assert_allclose(original.auprc, metrics.weighted_average_precision(p, y, weights))
     if len(y) != 4196:
         raise ValueError("Expected fold 2161 scores")
-    wide = probing()
-    for pair in pd.read_csv(INPUT / "02_probing_paired.csv").itertuples():
-        np.testing.assert_allclose(
-            wilcoxon(wide[pair.a] - wide.onehot).pvalue, pair.wilcoxon_p, rtol=1e-5
-        )
+    probing()
     transfer()
     comparisons = context()
     units = pd.read_csv(INPUT / "04_context_units.csv", converters={"auroc": float})

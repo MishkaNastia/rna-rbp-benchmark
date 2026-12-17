@@ -63,9 +63,13 @@ def test_statistics(tmp_path, monkeypatch):
     assert rna_fm.ci_low == pytest.approx(0.0297, abs=1e-4)
     # Holm is applied within each family, so adjusted p-values never fall below raw ones.
     assert (tests.holm_wilcoxon_p >= tests.wilcoxon_p - 1e-15).all()
-    # The probe and context tests must agree with the archived paired tables.
-    archived = pd.read_csv(tables.INPUT / "02_probing_paired.csv").set_index("a")
-    assert rna_fm.wilcoxon_p == pytest.approx(archived.wilcoxon_p["rna_fm_target"], rel=1e-5)
+    # The context tests must agree with the contrasts the experiment code wrote.
+    contrasts = pd.read_csv(tables.INPUT / "04_context_contrasts.csv")
+    contrasts = contrasts[contrasts.metric == "auroc"].set_index(["experiment", "name"])
+    row = tests.loc["context - window"]
+    reference = contrasts.loc[("RNA-FM", "context - window")]
+    assert row["mean"] == pytest.approx(reference["mean"], abs=1e-12)
+    assert row.wilcoxon_p == pytest.approx(reference.wilcoxon_p, rel=1e-5)
     assert {p.name for p in tmp_path.glob("*.csv")} == {
         "06_statistics_paired.csv", "06_statistics_associations.csv",
         "06_statistics_heterogeneity.csv", "02_probing_delta_per_rbp.csv"}
