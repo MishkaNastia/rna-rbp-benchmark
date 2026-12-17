@@ -19,7 +19,7 @@ W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 MODEL="${1:?MODEL: dnabert2, rna_fm, rinalmo_mega or hydra_rna}"
 shift
-case "$MODEL" in  # each encoder needs its own conda environment (docs/REPRODUCTION.md)
+case "$MODEL" in  # each encoder needs its own conda environment (README.md, "Installation and setup")
   dnabert2) ENV=coral ;;
   rna_fm | rinalmo_mega) ENV=coral-rna-fm ;;
   hydra_rna) ENV=coral-hydra-rna ;;

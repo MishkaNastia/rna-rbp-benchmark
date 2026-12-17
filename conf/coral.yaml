@@ -1,6 +1,6 @@
 # CORAL inference (src/coral_pipeline): the model and its saved protein states
 # (python scripts/cache_coral_protein_states.py). The reported eCLIP runs use the CORAL overlay
-# (docs/CORAL.md).
+# (README.md, "CORAL").
 defaults:
   - paths: default
   - data: default

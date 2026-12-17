@@ -1,4 +1,4 @@
-# RNA-FM context experiment (src/coral_pipeline/rna_fm_context.py, docs/CORAL.md):
+# RNA-FM context experiment (src/coral_pipeline/rna_fm_context.py; README.md, "Sequence context experiments"):
 # does RNA-FM's encoding of the whole 1001-nt window help the trained RNA-FM CORAL variant
 # score the 201 nt around an eCLIP site? Each test site is scored three ways, with the same
 # cross-attention, pooling and classifier (the collaborator's epoch 4) and the saved protein states:

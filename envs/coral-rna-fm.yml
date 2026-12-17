@@ -1,5 +1,5 @@
 # Environment of the frozen-encoder CORAL variants: RNA-FM and the HydraRNA head
-# (docs/REPRODUCTION.md). Kept apart from envs/coral.yml because MultiMolecule's
+# (README.md, "Installation and setup"). Kept apart from envs/coral.yml because MultiMolecule's
 # maintained RNA-FM conversion needs a newer PyTorch than the released CORAL stack, and CORAL
 # itself is installed with --no-deps so its pins cannot change this environment.
 #

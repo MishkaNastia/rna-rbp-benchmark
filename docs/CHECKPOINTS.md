@@ -1,6 +1,7 @@
 # Checkpoint inventory
 
-The single machine-readable manifest is [`conf/checkpoints.json`](../conf/checkpoints.json).
+This page is the detailed reference behind the README's "Model checkpoints" section. The single
+machine-readable manifest is [`conf/checkpoints.json`](../conf/checkpoints.json).
 [`scripts/download_weights.py`](../scripts/download_weights.py) reads it. This page explains
 each entry. Every SHA-256 below was computed on the file in the lab store, and every trained
 file was matched to its run by the training record stored alongside it (`arguments.txt`,
@@ -81,20 +82,8 @@ The full revisions and checksums are in the manifest.
 
 ## Downloading
 
-```bash
-export RNA_BENCHMARK_ROOT="$HOME/rna_benchmark"
-python scripts/download_weights.py --list                 # what exists, per experiment
-python scripts/download_weights.py --trained-only         # our heads only
-python scripts/download_weights.py --experiment probing   # one experiment's assets
-python scripts/download_weights.py --model rinalmo_giga   # one asset
-python scripts/download_weights.py                        # everything
-```
-
-Files already present with the right checksum are skipped. A mismatch or an unreachable source
-is reported by name at the end, and the script exits non-zero.
-Zenodo has refused automated downloads (HTTP 403). If that happens, save the two archives by
-hand and pass `--archives /path/to/folder`. Hugging Face and Drive sources need
-`pip install huggingface_hub gdown`.
+`scripts/download_weights.py` is described in the README under "Model checkpoints"; this section
+covers where each file ends up and how to fetch the release by hand.
 
 ### Release assets and local paths
 

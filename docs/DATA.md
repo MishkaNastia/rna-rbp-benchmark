@@ -1,7 +1,8 @@
 # Data availability and preprocessing
 
-This page covers where the inputs come from, how the per-RBP site sets were built, and which
-parts a reader without lab access can reproduce.
+This page is the detailed reference behind the README's "Data acquisition and preprocessing"
+section: where the inputs come from, which `rbpkit` build produced the per-RBP site sets, the
+window panel of each experiment, and what a reader without lab access can still reproduce.
 
 ## What is public and what is not
 
@@ -113,21 +114,9 @@ re-derives every window independently.
 The probe and MuSIC test panels come from the same 63 HepG2 test splits, but the counts differ
 by 28 windows. The cause has not been traced; each pipeline applies its own small exclusions.
 
-## Commands in this repository
+## Provenance of the prepared windows
 
-```bash
-export RNA_BENCHMARK_ROOT=/path/to/rna_benchmark          # holds clip_processed/
-export RNA_BENCHMARK_EXTERNAL=/path/to/reference          # genome, annotation, GFFs
-for length in 101 201 401 801 1001; do
-  pixi run python scripts/prepare_sequences.py data.split=test data.length="$length"
-  pixi run python scripts/verify_sequences.py data.split=test data.length="$length"
-done
-for split in train val; do
-  pixi run python scripts/prepare_sequences.py data.split="$split" data.length=201
-done
-pixi run python scripts/prepare_proteins.py 'proteins.steps=[validate]' proteins.registry_dir=metadata/rbp_registry
-```
-
-The team prepared the windows with revision `a4f5082` of the writer. The writer in this
+The reported windows were written by revision `a4f5082` of the window writer; the writer in this
 repository is the later `5de6ea7`. For exact input identity, request the lab's prepared
-`sequences/` folder and its reports rather than rewriting them.
+`sequences/` folder and its reports rather than rewriting them. The preparation commands are in
+the README under "Data acquisition and preprocessing".

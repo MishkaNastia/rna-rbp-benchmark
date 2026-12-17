@@ -1,4 +1,4 @@
-# HydraRNA context experiments (src/coral_pipeline/hydra_rna_context*.py, docs/CORAL.md
+# HydraRNA context experiments (src/coral_pipeline/hydra_rna_context*.py, README.md, "Sequence context experiments"
 # section 3): does HydraRNA's encoding of more RNA around an eCLIP site help the trained
 # HydraRNA CORAL variant score the site? Every condition encodes another input and keeps the
 # states of the same nucleotides, the site's prepared slice_length window, which then go

@@ -22,7 +22,7 @@ dependencies = [
 
 # The pixi environment (pixi.toml) provides all of these; the extras are for installs without
 # pixi. The model steps do not install from here at all: they use the conda environments in
-# envs/, whose pins differ per encoder (see docs/REPRODUCTION.md).
+# envs/, whose pins differ per encoder (see README.md, "Installation and setup").
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
 

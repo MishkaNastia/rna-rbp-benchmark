@@ -16,7 +16,7 @@
 #   hypotheses                 -> T12, MASTER_TABLE_hypotheses.csv
 #   confounding_prespecified   -> T8b, T8c
 #   figures                    -> F1-F8
-# embedding_distance needs torch and therefore the CORAL conda environment (docs/CORAL.md);
+# embedding_distance needs torch and therefore the CORAL conda environment (README.md, "Installation and setup");
 # every other stage runs in the pixi environment.
 #
 # The values below are the ones the saved tables and figures under paths.heterogeneity_dir

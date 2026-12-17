@@ -1,4 +1,4 @@
-# Linear probing of frozen RNA/DNA encoders on HepG2 eCLIP (docs/PROBING.md).
+# Linear probing of frozen RNA/DNA encoders on HepG2 eCLIP (README.md, "Linear probing").
 #
 # Read by src/probing/config.py with PyYAML, not Hydra: the HydraRNA environment has an
 # OmegaConf that cannot read this repository's configs. Path values may use {root}, {scratch}

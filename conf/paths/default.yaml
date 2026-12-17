@@ -44,7 +44,7 @@ coral_protein_states: ${paths.coral_dir}/protein_embedding/coral_finetuned_esm2_
 
 # The original CORAL clone, never edited. src/coral_pipeline adds its src/ folder to the
 # import path (no `pip install -e`) and subclasses its model so that scoring from
-# coral_protein_states works (protein_hidden_states; see docs/CORAL.md).
+# coral_protein_states works (protein_hidden_states; see README.md, "Inference on eCLIP data").
 models:
   coral:
     repo: ${paths.root}/Models/Coral
@@ -53,7 +53,7 @@ models:
     datasets: ${paths.models.coral.repo}/data/datasets   # CORAL's own folds (train.csv, val.csv)
   # HydraRNA (github.com/GuipengLi/HydraRNA, commit 2a3f5a2), the full-length RNA encoder of
   # the coral_hydra_rna task. An external clone, never edited; its stack cannot share an
-  # environment with ours (see docs/REPRODUCTION.md), so only scripts/hydrarna/ reads it.
+  # environment with ours (see README.md, "Installation and setup"), so only scripts/hydrarna/ reads it.
   hydra_rna:
     repo: ${paths.root}/Models/HydraRNA
     # Feature-extraction checkpoint from the authors' Drive folder (weights/download_url.txt).

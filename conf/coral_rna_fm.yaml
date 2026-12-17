@@ -1,7 +1,7 @@
 # Frozen RNA-FM CORAL variant (src/coral_pipeline/rna_fm.py, train_rna_fm.py) on one fold of
 # CORAL's own dataset; the RNA-FM context experiment inherits it (coral_rna_fm_context.yaml).
-# The reported head was trained with the CORAL overlay (docs/CORAL.md).
-# Defaults are those of the collaborator's run (external/coral_overlay/rna_fm_overlay, docs/CORAL.md).
+# The reported head was trained with the CORAL overlay (README.md, "CORAL").
+# Defaults are those of the collaborator's run (external/coral_overlay/rna_fm_overlay; README.md, "CORAL").
 defaults:
   - paths: default
   - data: default   # not used by this task; paths/default.yaml refers to it

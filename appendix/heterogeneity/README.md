@@ -75,7 +75,7 @@ Each stage is one function in `src/heterogeneity/`; the script holds no analysis
 | - | `statlib.py` | the resampling helpers; all resampling is over RBPs | - |
 
 `embedding_distance` needs `torch` and therefore the CORAL conda environment
-(`docs/CORAL.md`); every other stage runs in the pixi environment. No model was retrained and
+(README.md, "Installation and setup"); every other stage runs in the pixi environment. No model was retrained and
 no GPU job was launched for this analysis.
 
 Two stages cache an expensive intermediate and reuse it when it exists:
