@@ -2,14 +2,16 @@
 
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
 import tables
-from verify import verify
 from rescore import point
+
+from verify import verify
 
 
 def test_archive(monkeypatch, tmp_path):
@@ -17,7 +19,8 @@ def test_archive(monkeypatch, tmp_path):
     verify()
     assert tables.validation().selected_epoch.iloc[:4].tolist() == [3, 4, 4, 3]
     assert len(tables.context()) == 6
-    assert len(list(tmp_path.glob("*.csv"))) == 7
+    assert {p.name for p in tmp_path.glob("*.csv")} >= {"03_transfer_paired.csv", "05_music_permutation.csv"}
+    assert len(list(tmp_path.glob("*.csv"))) == 9
 
 
 def test_reject_misaligned_panel():
@@ -40,33 +43,66 @@ def test_scoring():
 def test_figures(tmp_path, monkeypatch):
     import figures
 
-    monkeypatch.setattr(tables, "OUT", tmp_path)
     monkeypatch.setattr(figures, "OUT", tmp_path)
-    for plot in (figures.fig1, figures.fig2, figures.fig3, figures.fig4):
+    for plot in figures.ALL:
         plot()
-    expected = {"01_validation.png", "02_probing.png", "03_transfer.png", "04_context.png"}
-    assert {p.name for p in tmp_path.glob("*.png")} == expected
-    for name in expected:
-        assert (tmp_path / name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    pngs = {p.name for p in tmp_path.glob("*.png")}
+    assert {"01_validation_mcc.png", "02_probing_auroc.png", "03_transfer_auroc.png",
+            "04_context_auroc.png", "05_music_auroc.png"} <= pngs
+    assert all((tmp_path / n).read_bytes().startswith(b"\x89PNG") for n in pngs)
+    assert {f"{n}.png" for n in figures.REPORT_FIGURES} <= pngs
+
+
+def test_statistics(tmp_path, monkeypatch):
+    import statistical_tests
+
+    monkeypatch.setattr(statistical_tests, "OUT", tmp_path)
+    tests = statistical_tests.main().set_index("comparison")
+    rna_fm = tests.loc["RNA-FM - one-hot"]
+    assert (rna_fm.n, rna_fm.n_positive) == (63, 62)
+    assert rna_fm["mean"] == pytest.approx(0.035102, abs=1e-6)
+    assert rna_fm.ci_low == pytest.approx(0.0297, abs=1e-4)
+    # Holm is applied within each family, so adjusted p-values never fall below raw ones.
+    assert (tests.holm_wilcoxon_p >= tests.wilcoxon_p - 1e-15).all()
+    # The probe and context tests must agree with the archived paired tables.
+    archived = pd.read_csv(tables.INPUT / "02_probing_paired.csv").set_index("a")
+    assert rna_fm.wilcoxon_p == pytest.approx(archived.wilcoxon_p["rna_fm_target"], rel=1e-5)
+    assert {p.name for p in tmp_path.glob("*.csv")} == {
+        "06_statistics_paired.csv", "06_statistics_associations.csv",
+        "06_statistics_heterogeneity.csv", "02_probing_delta_per_rbp.csv"}
 
 
 def test_checkpoint_install(tmp_path, monkeypatch):
     import hashlib
+
     from scripts import download_weights as weights
 
     calls = []
 
-    def fetch(url, path):
+    def curl(url, path):
         calls.append(url)
         path.write_bytes(b"checkpoint")
 
-    monkeypatch.setattr(weights, "fetch", fetch)
+    monkeypatch.setattr(weights, "curl", curl)
     digest = hashlib.sha256(b"checkpoint").hexdigest()
-    target = tmp_path / "head.pt"
+    entry = {"name": "head", "dest": "head.pt", "source": {"type": "url", "url": "u"}}
     with pytest.raises(ValueError, match="SHA-256"):
-        weights.install("bad", target, "0" * 64)
-    assert not target.exists()
+        weights.install(entry | {"sha256": "0" * 64}, tmp_path, None)
+    assert not (tmp_path / "head.pt").exists()
     for _ in range(2):
-        weights.install("valid", target, digest)
-    assert calls == ["bad", "valid"]
-    assert len(weights.manifest("checkpoints")) == 4
+        weights.install(entry | {"sha256": digest}, tmp_path, None)
+    assert len(calls) == 2  # the bad attempt and one valid download; the rerun is skipped
+
+
+def test_manifest_is_complete():
+    from scripts import download_weights as weights
+
+    entries = weights.load()
+    trained = [e for e in entries.values() if e["trained"]]
+    assert len(trained) == 7
+    for e in entries.values():
+        assert e["source"]["type"] in {"url", "drive", "git", "hf_file", "hf_snapshot", "zenodo"}
+        if e["source"]["type"] in {"url", "drive", "hf_file"}:
+            assert len(e["sha256"]) == 64
+        if "revision" in e["source"] and e["source"]["revision"] != "PENDING":
+            assert len(e["source"]["revision"]) == 40

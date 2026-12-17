@@ -1,10 +1,11 @@
-"""Prepare the four examiner tables from the published summaries, without model runs."""
+"""Prepare the summary tables of all five experiments from the tracked scores, without model runs."""
 
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import t
+from scipy.stats import spearmanr, t, wilcoxon
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUT = ROOT / "figures"
@@ -16,6 +17,20 @@ MODELS = {
     "hydra_rna": "HydraRNA",
 }
 LENGTHS = (101, 201, 401, 801, 1001)
+# Run keys and display order shared by tables.py, figures.py and latex_tables.py.
+FROZEN = {
+    "frozen_dnabert2_l1001": "DNABERT-2",
+    "frozen_rna_fm_l1001": "RNA-FM",
+    "frozen_rinalmo_l1001": "RiNALMo-mega",
+}
+PROBES = {
+    "rna_fm_target": "RNA-FM",
+    "rinalmo_mega_target": "RiNALMo-mega",
+    "hydra_rna_target": "HydraRNA",
+    "onehot": "One-hot",
+    "dnabert2_target": "DNABERT-2",
+}
+MUSIC = ("gpool 5k", "centre 5k", "centre 20k")
 
 
 def save(table, folder, name):
@@ -109,6 +124,7 @@ def transfer():
     frame = pd.read_csv(folder / "03_transfer_units.csv")
     per, scores = matched(frame)
     save(per, "03_transfer", "matched_per_rbp")
+    paired_auroc(per)
     save(scores.assign(n_sites=1170006, n_rbps=98), "03_transfer", "matched")
     full = pd.read_csv(INPUT / "03_transfer_supplement.csv")
     macro = full[full.scope == "macro_rbp"]
@@ -121,21 +137,80 @@ def transfer():
     return scores.set_index("run")
 
 
+def mean_ci(values):
+    """Mean and half-width of the 95% t interval across RBPs (missing values dropped)."""
+    values = np.asarray(values, dtype=float)
+    values = values[~np.isnan(values)]
+    return values.mean(), t.ppf(0.975, len(values) - 1) * values.std(ddof=1) / np.sqrt(len(values))
+
+
+def paired(delta):
+    """Mean, 95% t interval across RBPs and two-sided Wilcoxon p of per-RBP differences."""
+    delta = np.asarray(delta, dtype=float)
+    mean, half = mean_ci(delta)
+    return {
+        "n_rbps": len(delta),
+        "mean": mean,
+        "ci_low": mean - half,
+        "ci_high": mean + half,
+        "wilcoxon_p": wilcoxon(delta).pvalue,
+    }
+
+
+def paired_auroc(per):
+    """Paired AUROC differences between the three frozen encoders at 1,001 nt (98 RBPs)."""
+    per = per.pivot(index="rbp", columns="run", values="auroc")
+    pairs = list(combinations(FROZEN, 2))
+    table = pd.DataFrame([{"a": a, "b": b} | paired(per[a] - per[b]) for a, b in pairs])
+    table["holm_p"] = holm(table.wilcoxon_p)
+    save(table, "03_transfer", "paired")
+    return table
+
+
 def context():
     absolute = pd.read_csv(INPUT / "04_context_absolute.csv")
-    paired = pd.read_csv(INPUT / "04_context_contrasts.csv")
+    contrasts = pd.read_csv(INPUT / "04_context_contrasts.csv")
     # Check each published difference against both archived arms of its own cohort.
     means = absolute.set_index(["experiment", "metric", "name"])["mean"]
-    for row in paired.itertuples():
+    for row in contrasts.itertuples():
         a, b = row.name.split(" - ")
         key = (row.experiment, row.metric)
         np.testing.assert_allclose(row.mean, means[key + (a,)] - means[key + (b,)], atol=1e-10)
-    paired["holm_p"] = paired.groupby(["experiment", "metric"]).wilcoxon_p.transform(holm)
-    save(paired, "04_context", "paired")
-    return paired[paired.metric.eq("auroc")]
+    contrasts["holm_p"] = contrasts.groupby(["experiment", "metric"]).wilcoxon_p.transform(holm)
+    save(contrasts, "04_context", "paired")
+    return contrasts[contrasts.metric.eq("auroc")]
+
+
+def music():
+    """Joint MuSIC: protein-permutation contrasts and the correlation with the RNA-FM probe."""
+    per = pd.read_csv(INPUT / "05_music_per_rbp.csv")
+    head = pd.read_csv(INPUT / "05_music_headline.csv").set_index(["model", "variant"])
+    if set(per.model) != set(MUSIC) or not per.groupby(["model", "variant"]).size().eq(63).all():
+        raise ValueError("Expected 63 RBPs per MuSIC model and variant")
+    means = per.groupby(["model", "variant"])[["auroc", "auprc", "balanced_accuracy", "f1_macro"]]
+    np.testing.assert_allclose(means.mean().loc[head.index], head[means.mean().columns], atol=1e-6)
+    probe = pd.read_csv(INPUT / "02_probing_per_rbp.csv").query("feature_set == 'rna_fm_target'")
+    probe = probe.set_index("rbp").auroc
+    rows = []
+    for model in MUSIC:
+        wide = per[per.model == model].pivot(index="rbp", columns="variant", values="auroc")
+        rows.append(
+            {"model": model}
+            | {f"{v}_auroc": wide[v].mean() for v in ("real", "permuted")}
+            | {f"{v}_min_auroc": wide[v].min() for v in ("real", "permuted")}
+            | {"real_max_auroc": wide.real.max()}
+            | paired(wide.real - wide.permuted)
+            | {
+                f"spearman_rna_fm_probe_{v}": spearmanr(wide[v], probe[wide.index]).statistic
+                for v in ("real", "permuted")
+            }
+        )
+    table = pd.DataFrame(rows)
+    save(table, "05_music", "permutation")
+    return table
 
 
 if __name__ == "__main__":
-    for build in (validation, probing, transfer, context):
+    for build in (validation, probing, transfer, context, music):
         build()
         print(f"Verified {build.__name__}")

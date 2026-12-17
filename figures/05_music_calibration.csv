@@ -1,0 +1,7 @@
+model,variant,balanced_accuracy_at_0.5,shared_threshold,balanced_accuracy_at_shared,balanced_accuracy_at_per_rbp_optimum
+gpool 5k,real,0.630390,0.480000,0.633308,0.639481
+gpool 5k,permuted,0.613718,0.480000,0.615797,0.632069
+centre 5k,real,0.683938,0.540000,0.688563,0.696453
+centre 5k,permuted,0.681075,0.540000,0.687615,0.696910
+centre 20k,real,0.697459,0.480000,0.697723,0.700609
+centre 20k,permuted,0.696367,0.490000,0.696633,0.700456

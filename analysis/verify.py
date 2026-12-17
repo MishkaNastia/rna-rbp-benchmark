@@ -1,12 +1,12 @@
 """Cross-check archived figures against scores, cohorts and source checksums."""
 
 import hashlib
+
+import metrics
 import numpy as np
 import pandas as pd
 from scipy.stats import t, wilcoxon
-
-import metrics
-from tables import INPUT, validation, probing, transfer, context
+from tables import INPUT, context, music, probing, transfer, validation
 
 
 def verify():
@@ -62,7 +62,12 @@ def verify():
         print(
             f"{row.experiment:22} {a:15} {counts[a].sum():9,d} sites  delta={row.mean:+.5f}  Holm p={row.holm_p:.5g}"
         )
-    print("Verified archived inputs and all four experiments.")
+    for row in music().itertuples():
+        print(
+            f"MuSIC {row.model:12} AUROC {row.real_auroc:.4f}  permuted {row.permuted_auroc:.4f}  "
+            f"delta={row.mean:+.5f} [{row.ci_low:+.5f}, {row.ci_high:+.5f}]"
+        )
+    print("Verified archived inputs and all five experiments.")
 
 
 if __name__ == "__main__":

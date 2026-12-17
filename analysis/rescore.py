@@ -3,10 +3,9 @@
 import argparse
 from pathlib import Path
 
+import metrics as m
 import numpy as np
 import pandas as pd
-
-import metrics as m
 from tables import LENGTHS, matched
 
 FROZEN = {
