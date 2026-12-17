@@ -49,3 +49,6 @@ figures/tables/
 
 # Locally compiled upstream helper (build from the .cpp, see external/music/MODIFIED_FROM_UPSTREAM.md)
 external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2
+
+# Left behind by `conda env create -f envs/*.yml`
+condaenv.*.requirements.txt
