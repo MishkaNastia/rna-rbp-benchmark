@@ -20,6 +20,9 @@ OUT = INPUT  # figures are written next to the tables they are drawn from
 # Figures used by the (untracked, local) manuscript. reproduce.py copies them to report/figures/
 # when that folder exists, so the manuscript never holds an independently maintained copy.
 REPORT_FIGURES = {
+    "fig1_coral_context",
+    "fig2_representations",
+    "fig3_music",
     "01_validation_mcc",
     "02_probing_auroc",
     "02_probing_scatter_rna_fm",
@@ -125,20 +128,47 @@ def violins(ax, groups, colors, ylabel, ref=None):
         chance(ax, ref)
 
 
-def validation_figures():
+def validation_ax(ax, metric, legend=True):
+    """Per-epoch validation curve of the four frozen-encoder CORAL heads (fold 256)."""
     epochs = pd.read_csv(INPUT / "01_validation_epochs.csv").query("phase == 'validation'")
+    for model in MODELS.values():
+        run = epochs[epochs.model == model].sort_values("epoch")
+        ax.plot(run.epoch, run[metric], color=COLORS[model], label=model, marker="o", ms=2.5)
+        best = run[run.selected]
+        ax.scatter(best.epoch, best[metric], s=36, facecolor="white",
+                   edgecolor=COLORS[model], lw=1.2, zorder=4)
+    ax.set_xticks(range(1, 11))
+    ax.set_xlabel("Epoch")
+    ax.set_ylabel(LABELS[metric])
+    if legend:
+        ax.legend(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=1.2,
+                  columnspacing=0.8)
+
+
+def selected_ax(ax):
+    """Validation MCC and F1 of each frozen-encoder head at its selected epoch (fold 256)."""
+    sel = pd.read_csv(INPUT / "01_validation_selected.csv")
+    sel = sel[sel.fold == 256].set_index("model").loc[list(MODELS.values())]
+    x = np.arange(len(sel))
+    ax.grid(axis="y", visible=True)
+    for i, (metric, hatch, alpha) in enumerate((("mcc", None, 0.95), ("f1", "///", 0.45))):
+        ax.bar(x + (i - 0.5) * 0.38, sel[metric], width=0.36,
+               color=[COLORS[m] for m in sel.index], alpha=alpha, hatch=hatch,
+               edgecolor="white", linewidth=0.4, label={"mcc": "MCC", "f1": "F1"}[metric])
+    ax.set_xticks(x, list(sel.index), rotation=30, ha="right", rotation_mode="anchor")
+    ax.tick_params(axis="x", length=0)
+    ax.set_ylabel("MCC / F1")
+    ax.set_ylim(0, 0.95)
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor="#8A8A8A", alpha=0.95),
+               plt.Rectangle((0, 0), 1, 1, facecolor="#8A8A8A", alpha=0.45, hatch="///")]
+    ax.legend(handles, ["MCC", "F1"], ncol=2, loc="upper center", fontsize=6.5,
+              handlelength=1.1, columnspacing=0.8, handleheight=0.9)
+
+
+def validation_figures():
     for metric in ("mcc", "accuracy", "f1"):
         fig, ax = plt.subplots(figsize=(WIDTH, 2.1))
-        for model in MODELS.values():
-            run = epochs[epochs.model == model].sort_values("epoch")
-            ax.plot(run.epoch, run[metric], color=COLORS[model], label=model, marker="o", ms=2.5)
-            best = run[run.selected]
-            ax.scatter(best.epoch, best[metric], s=36, facecolor="white",
-                       edgecolor=COLORS[model], lw=1.2, zorder=4)
-        ax.set_xticks(range(1, 11))
-        ax.set_xlabel("Epoch")
-        ax.set_ylabel(LABELS[metric])
-        ax.legend(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=1.2, columnspacing=0.8)
+        validation_ax(ax, metric)
         save(fig, f"01_validation_{metric}")
 
 
@@ -156,53 +186,67 @@ def probing_figures():
     save(fig, "02_probing_delta_auroc")
 
 
-def transfer_figures():
+def transfer_ax(ax, metric, legend=True):
+    """Zero-shot site-level performance by scored window length, with the frozen heads."""
     per = pd.read_csv(INPUT / "03_transfer_matched_per_rbp.csv")
     positions = np.arange(len(LENGTHS))
+    stats = [mean_ci(per.loc[per.run == f"pretrained_dnabert2_l{n}", metric]) for n in LENGTHS]
+    m, h = map(np.array, zip(*stats, strict=True))
+    ax.fill_between(positions, m - h, m + h, color=COLORS["Released CORAL"], alpha=0.15, lw=0)
+    ax.plot(positions, m, color=COLORS["Released CORAL"], marker="o", ms=3,
+            label="Released CORAL")
+    for i, (run, label) in enumerate(FROZEN.items()):
+        mm, hh = mean_ci(per.loc[per.run == run, metric])
+        ax.errorbar(positions[-1] + 0.18 * (i + 1), mm, yerr=hh, fmt="s", ms=3.5, capsize=2,
+                    elinewidth=1, color=COLORS[label], label=f"{label} (frozen)")
+    chance(ax)
+    ax.set_xticks(positions, [f"{n:,}" for n in LENGTHS])
+    ax.set_xlim(-0.3, positions[-1] + 0.85)
+    ax.set_xlabel("Scored window (nt)")
+    ax.set_ylabel(LABELS[metric])
+    if legend:
+        ax.legend(ncol=2, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=1.2,
+                  columnspacing=0.8)
+
+
+def transfer_figures():
     for metric in ("auroc", "auprc", "balanced_accuracy", "macro_f1"):
         fig, ax = plt.subplots(figsize=(WIDTH, 2.2))
-        stats = [mean_ci(per.loc[per.run == f"pretrained_dnabert2_l{n}", metric]) for n in LENGTHS]
-        m, h = map(np.array, zip(*stats, strict=True))
-        ax.fill_between(positions, m - h, m + h, color=COLORS["Released CORAL"], alpha=0.15, lw=0)
-        ax.plot(positions, m, color=COLORS["Released CORAL"], marker="o", ms=3,
-                label="Released CORAL")
-        for i, (run, label) in enumerate(FROZEN.items()):
-            mm, hh = mean_ci(per.loc[per.run == run, metric])
-            ax.errorbar(positions[-1] + 0.18 * (i + 1), mm, yerr=hh, fmt="s", ms=3.5, capsize=2,
-                        elinewidth=1, color=COLORS[label], label=f"{label} (frozen)")
-        chance(ax)
-        ax.set_xticks(positions, [f"{n:,}" for n in LENGTHS])
-        ax.set_xlim(-0.3, positions[-1] + 0.85)
-        ax.set_xlabel("Scored window (nt)")
-        ax.set_ylabel(LABELS[metric])
-        ax.legend(ncol=2, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=1.2, columnspacing=0.8)
+        transfer_ax(ax, metric)
         save(fig, f"03_transfer_{metric}")
 
 
-def context_figures():
+CONTEXT_ROWS = [
+    ("RNA-FM", "context - window", "RNA-FM", "RNA-FM, 1,001 nt"),
+    ("HydraRNA (full gene)", "context_1001 - window_201", "HydraRNA", "HydraRNA short genes, 1,001 nt"),
+    ("HydraRNA (full gene)", "full_context - window_201", "HydraRNA", "HydraRNA short genes, full gene"),
+    ("HydraRNA (to 10 kb)", "context_1001 - window_201", "HydraRNA", "HydraRNA long genes, 1,001 nt"),
+    ("HydraRNA (to 10 kb)", "context_4095 - window_201", "HydraRNA", "HydraRNA long genes, 4,095 nt"),
+    ("HydraRNA (to 10 kb)", "context_10239 - window_201", "HydraRNA", "HydraRNA long genes, 10,239 nt"),
+]
+
+
+def context_ax(ax, metric, labels=None):
+    """Paired change from extending encoder context at a fixed 201-nt readout."""
     paired = pd.read_csv(INPUT / "04_context_paired.csv")
-    rows = [
-        ("RNA-FM", "context - window", "RNA-FM", "RNA-FM, 1,001 nt"),
-        ("HydraRNA (full gene)", "context_1001 - window_201", "HydraRNA", "HydraRNA short genes, 1,001 nt"),
-        ("HydraRNA (full gene)", "full_context - window_201", "HydraRNA", "HydraRNA short genes, full gene"),
-        ("HydraRNA (to 10 kb)", "context_1001 - window_201", "HydraRNA", "HydraRNA long genes, 1,001 nt"),
-        ("HydraRNA (to 10 kb)", "context_4095 - window_201", "HydraRNA", "HydraRNA long genes, 4,095 nt"),
-        ("HydraRNA (to 10 kb)", "context_10239 - window_201", "HydraRNA", "HydraRNA long genes, 10,239 nt"),
-    ]
+    d = paired[paired.metric == metric].set_index(["experiment", "name"])
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", visible=True)
+    ax.axvline(0, color="#9A9A9A", lw=0.7, ls=(0, (3, 3)))
+    for y, (exp, name, enc, _) in enumerate(CONTEXT_ROWS):
+        r = d.loc[(exp, name)]
+        ax.errorbar(r["mean"], y, xerr=[[r["mean"] - r.ci_low], [r.ci_high - r["mean"]]],
+                    fmt="o", ms=4, capsize=2, elinewidth=1, color=COLORS[enc])
+    ax.set_yticks(range(len(CONTEXT_ROWS)), labels or [r[-1] for r in CONTEXT_ROWS])
+    ax.set_ylim(len(CONTEXT_ROWS) - 0.5, -0.5)
+    ax.tick_params(axis="y", length=0)
+    ax.set_xlabel(f"Δ{LABELS[metric]} vs. direct 201-nt encoding")
+
+
+def context_figures():
     for metric in ("auroc", "within_gene_auroc"):
-        d = paired[paired.metric == metric].set_index(["experiment", "name"])
         fig, ax = plt.subplots(figsize=(WIDTH, 2.2))
-        ax.grid(axis="y", visible=False)
-        ax.grid(axis="x", visible=True)
-        ax.axvline(0, color="#9A9A9A", lw=0.7, ls=(0, (3, 3)))
-        for y, (exp, name, enc, _) in enumerate(rows):
-            r = d.loc[(exp, name)]
-            ax.errorbar(r["mean"], y, xerr=[[r["mean"] - r.ci_low], [r.ci_high - r["mean"]]],
-                        fmt="o", ms=4, capsize=2, elinewidth=1, color=COLORS[enc])
-        ax.set_yticks(range(len(rows)), [r[-1] for r in rows])
-        ax.set_ylim(len(rows) - 0.5, -0.5)
-        ax.tick_params(axis="y", length=0)
-        ax.set_xlabel(f"Δ{LABELS[metric]} vs. direct 201-nt encoding")
+        context_ax(ax, metric)
         save(fig, f"04_context_{metric}")
 
 
@@ -272,8 +316,149 @@ def music_vs_probe():
     save(fig, "05_music_vs_probe")
 
 
+
+# ---------------------------------------------------------------------------------------------
+# Composite figures of the manuscript. They draw from the same tracked CSVs as the single-metric
+# figures above, through the shared *_ax helpers, so no result is maintained in two places.
+
+def panel_label(ax, letter, x=-0.22, y=1.04):
+    ax.text(x, y, letter, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom",
+            ha="left")
+
+
+def stars(p):
+    """Marker for an adjusted p-value. n.s. means inconclusive, not equivalent."""
+    return "***" if p < 1e-3 else "**" if p < 1e-2 else "*" if p < 0.05 else "n.s."
+
+
+def bracket(ax, i, j, y, text, tick=0.012):
+    ax.plot([i, i, j, j], [y, y + tick, y + tick, y], color=INK, lw=0.6, clip_on=False)
+    ax.text((i + j) / 2, y + tick * 1.05, text, ha="center", va="bottom", fontsize=6.5)
+
+
+def forest_ax(ax, rows, stats, xlabel, annotate=True):
+    """Mean paired difference with its 95% t-interval, one row per comparison."""
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x", visible=True)
+    ax.axvline(0, color="#9A9A9A", lw=0.7, ls=(0, (3, 3)))
+    for y, (key, label, colour) in enumerate(rows):
+        r = stats.loc[key]
+        ax.errorbar(r["mean"], y, xerr=[[r["mean"] - r.ci_low], [r.ci_high - r["mean"]]],
+                    fmt="o", ms=4, capsize=2, elinewidth=1, color=colour)
+        if annotate:
+            ax.text(1.02, y, stars(r.holm_wilcoxon_p), transform=ax.get_yaxis_transform(),
+                    va="center", ha="left", fontsize=6.5)
+    ax.set_yticks(range(len(rows)), [r[1] for r in rows])
+    ax.set_ylim(len(rows) - 0.5, -0.5)
+    ax.tick_params(axis="y", length=0)
+    ax.set_xlabel(xlabel)
+
+
+def main_figure_1():
+    """Figure 1: CORAL retraining (A) and the two sequence-context strategies (B, C)."""
+    fig = plt.figure(figsize=(7.0, 2.45))
+    gs = fig.add_gridspec(1, 3, width_ratios=(0.9, 1.05, 0.95), wspace=0.85)
+    ax_a, ax_b, ax_c = (fig.add_subplot(gs[0, i]) for i in range(3))
+
+    selected_ax(ax_a)
+    panel_label(ax_a, "A", x=-0.3, y=1.22)
+
+    transfer_ax(ax_b, "auroc", legend=False)
+    handles, labels = ax_b.get_legend_handles_labels()
+    ax_b.legend(handles, [l.replace(" (frozen)", "") for l in labels], ncol=2, loc="lower center",
+                bbox_to_anchor=(0.5, 1.0), handlelength=1.1, columnspacing=0.8, labelspacing=0.2,
+                fontsize=6.5)
+    ax_b.set_ylabel("Site-level AUROC")
+    for tick in ax_b.get_xticklabels():
+        tick.set_rotation(45)
+        tick.set_ha("right")
+    panel_label(ax_b, "B", x=-0.26, y=1.22)
+
+    context_ax(ax_c, "auroc", labels=["RNA-FM\n1,001 nt", "HydraRNA short\n1,001 nt",
+                                      "HydraRNA short\nfull gene", "HydraRNA long\n1,001 nt",
+                                      "HydraRNA long\n4,095 nt", "HydraRNA long\n10,239 nt"])
+    ax_c.tick_params(axis="y", labelsize=6.5)
+    ax_c.set_xlabel("ΔAUROC vs. 201-nt encoding")
+    panel_label(ax_c, "C", x=-0.5, y=1.22)
+    save(fig, "fig1_coral_context")
+
+
+def main_figure_2():
+    """Figure 2: probe AUROC by representation (A) and the paired gain over one-hot (B)."""
+    wide = pd.read_csv(INPUT / "02_probing_per_rbp.csv").pivot(index="rbp", columns="feature_set",
+                                                               values="auroc")
+    stats = pd.read_csv(INPUT / "06_statistics_paired.csv").set_index("comparison")
+    order = ["onehot", "dnabert2_target", "rna_fm_target", "rinalmo_mega_target",
+             "hydra_rna_target"]
+
+    fig = plt.figure(figsize=(WIDTH, 3.0))
+    gs = fig.add_gridspec(2, 1, height_ratios=(1.2, 1.0), hspace=0.8)
+    ax_a, ax_b = fig.add_subplot(gs[0]), fig.add_subplot(gs[1])
+
+    groups = {PROBES[k]: wide[k] for k in order}
+    violins(ax_a, groups, COLORS, "Held-out AUROC", ref=0.5)
+    rng = np.random.default_rng(1)
+    for i, values in enumerate(groups.values()):
+        ax_a.scatter(i + rng.normal(0, 0.05, len(values)), values, s=3, color=INK, alpha=0.3,
+                     lw=0, zorder=2)
+    ax_a.set_ylim(0.48, 0.95)
+    panel_label(ax_a, "A", x=-0.17, y=1.0)
+
+    rows = [(f"{PROBES[k]} - one-hot", PROBES[k], COLORS[PROBES[k]])
+            for k in order if k != "onehot"]
+    forest_ax(ax_b, rows, stats, "ΔAUROC vs. one-hot")
+    panel_label(ax_b, "B", x=-0.17, y=1.04)
+    save(fig, "fig2_representations")
+
+
+def main_figure_3():
+    """Figure 3: MuSIC against the probes (A) and its protein-permutation effect (B)."""
+    probe = pd.read_csv(INPUT / "02_probing_per_rbp.csv").pivot(index="rbp",
+                                                                columns="feature_set",
+                                                                values="auroc")
+    per = pd.read_csv(INPUT / "05_music_per_rbp.csv")
+    music = per.query("variant == 'real'").pivot(index="rbp", columns="model", values="auroc")
+    paired = per.pivot_table(index=["model", "rbp"], columns="variant", values="auroc")
+    stats = pd.read_csv(INPUT / "06_statistics_paired.csv").set_index("comparison")
+
+    fig = plt.figure(figsize=(WIDTH, 3.1))
+    gs = fig.add_gridspec(2, 1, height_ratios=(1.3, 1.0), hspace=0.85)
+    ax_a, ax_b = fig.add_subplot(gs[0]), fig.add_subplot(gs[1])
+
+    names = ["One-hot\nprobe", "RNA-FM\nprobe", "MuSIC\ngpool-5k", "MuSIC\ncentre-5k",
+             "MuSIC\ncentre-20k"]
+    groups = dict(zip(names, (probe.onehot, probe.rna_fm_target, music["gpool 5k"],
+                              music["centre 5k"], music["centre 20k"]), strict=True))
+    colors = dict(zip(names, (COLORS["One-hot"], COLORS["RNA-FM"], MUSIC_COLORS["gpool 5k"],
+                              MUSIC_COLORS["centre 5k"], MUSIC_COLORS["centre 20k"]), strict=True))
+    violins(ax_a, groups, colors, "Held-out AUROC", ref=0.5)
+    ax_a.set_xticks(range(5), names, rotation=0, ha="center")
+    ax_a.tick_params(axis="x", labelsize=6.3)
+    rng = np.random.default_rng(1)
+    for i, values in enumerate(groups.values()):
+        ax_a.scatter(i + rng.normal(0, 0.05, len(values)), values, s=3, color=INK, alpha=0.3,
+                     lw=0, zorder=2)
+    ax_a.set_ylim(0.48, 1.04)
+    for i, j, key, y in ((2, 3, "MuSIC centre 5k - gpool 5k", 0.90),
+                         (3, 4, "MuSIC centre 20k - centre 5k", 0.90),
+                         (1, 4, "MuSIC centre 20k - RNA-FM probe", 0.955)):
+        bracket(ax_a, i, j, y, stars(stats.loc[key].holm_wilcoxon_p))
+    panel_label(ax_a, "A", x=-0.17, y=1.0)
+
+    deltas = {m.replace(" ", "-"): (paired.loc[m].real - paired.loc[m].permuted) for m in MUSIC}
+    violins(ax_b, deltas, {m.replace(" ", "-"): MUSIC_COLORS[m] for m in MUSIC},
+            "ΔAUROC (correct −\npermuted)", ref=0)
+    ax_b.set_xticks(range(3), list(deltas), rotation=0, ha="center")
+    for i, m in enumerate(MUSIC):
+        ax_b.text(i, ax_b.get_ylim()[1], stars(stats.loc[f"MuSIC {m}: correct - permuted protein"]
+                                               .holm_wilcoxon_p), ha="center", va="bottom",
+                  fontsize=6.5)
+    panel_label(ax_b, "B", x=-0.26, y=1.04)
+    save(fig, "fig3_music")
+
+
 ALL = (validation_figures, probing_figures, probing_scatter, transfer_figures, context_figures,
-       music_figures, music_vs_probe)
+       music_figures, music_vs_probe, main_figure_1, main_figure_2, main_figure_3)
 
 if __name__ == "__main__":
     for plot in ALL:
