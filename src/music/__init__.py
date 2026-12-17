@@ -1,9 +1,7 @@
-"""Joint MuSIC training over many RBPs (dataset, loader, training loop, checkpoints).
+"""Joint MuSIC training over many RBPs.
 
-The model itself is upstream MuSIC (github.com/GALE1228/MuSIC_pretrain, commit 69eaf9a,
-MIT), vendored with two documented patches under ``external/music``. Importing this package
-puts that folder on ``sys.path`` so that upstream's own absolute imports
-(``model_code.model``, ``train_code.metrics_utils``) resolve unchanged.
+The model is upstream MuSIC (github.com/GALE1228/MuSIC_pretrain, commit 69eaf9a, MIT),
+vendored under ``external/music``, which importing this package puts on ``sys.path``.
 """
 
 import sys

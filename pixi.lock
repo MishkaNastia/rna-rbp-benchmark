@@ -6105,10 +6105,9 @@ packages:
   - pandas>=2.1
   - pyarrow
   - scikit-learn
+  - scipy
   - matplotlib
-  - seaborn
-  - torch>=2.5 ; extra == 'models'
+  - pyyaml
   - pytest ; extra == 'dev'
   - ruff ; extra == 'dev'
-  - ipykernel ; extra == 'dev'
   requires_python: '>=3.10'

@@ -1,8 +1,4 @@
-"""Smoke tests of the integrated MuSIC model (needs torch; run in the MuSIC environment).
-
-Set RNA_BENCHMARK_ROOT to also load the three published checkpoints from
-$RNA_BENCHMARK_ROOT/checkpoints/music/<model>/model_best.pth.
-"""
+"""Smoke tests of the MuSIC model; set RNA_BENCHMARK_ROOT to also load the checkpoints."""
 
 import os
 from pathlib import Path

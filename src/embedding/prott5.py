@@ -1,20 +1,4 @@
-"""Per-residue ProtT5-XL-UniRef50 embeddings of the RBP proteins, in MuSIC's format.
-
-Run from the repository root (GPU; ``conf/embedding/prott5.yaml`` is not in the defaults
-list, hence the leading ``+``)::
-
-    python -m src.embedding.prott5 +embedding=prott5
-    python -m src.embedding.prott5 +embedding=prott5 device=cpu --cfg job
-
-Reproduces ``RBP_embedding.py`` of MuSIC (github.com/GALE1228/MuSIC_pretrain): each RBP
-becomes an ``(L_P, 1024)`` float32 matrix, one row per residue, written as one ``.npz`` per
-protein next to the ``p_id``/``protein`` table MuSIC reads. The protein list comes from
-``paths.protein_data_dir`` and is used as is: the run stops if the FASTA and the metadata
-disagree, so the set stays the one the ESM-2 and CORAL embeddings were built on.
-
-``torch`` and ``transformers`` are imported inside :func:`embed_proteins`, so this module
-stays importable (and testable) on a machine without them.
-"""
+"""Per-residue ProtT5-XL-UniRef50 embeddings of the RBP proteins, in MuSIC's format."""
 
 from __future__ import annotations
 
