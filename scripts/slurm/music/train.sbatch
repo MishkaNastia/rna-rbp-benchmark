@@ -12,7 +12,9 @@
 #SBATCH --job-name=rrb-music-train
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --gres=gpu:1
+# A GPU type is required here: some schedulers refuse a bare gpu:1. This is the GPU the reported runs trained on (NVIDIA H100 NVL);
+# override it with `sbatch --gres=gpu:<type>:1`.
+#SBATCH --gres=gpu:h100:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=90G
 #SBATCH --tmp=1450G
@@ -31,7 +33,7 @@ case "${VARIANT:?set VARIANT}" in
                   --init-weights "$OUT_ROOT/gpool_5k_pretrain/model_best.pth") ;;
   centre_5k) ARGS=(--readout centre --scheduler cosine --num-epochs 50) ;;
   centre_20k) ARGS=(--readout centre --scheduler cosine --num-epochs 15)
-              MUSIC_DATA="${MUSIC_DATA_20K:-$SCRATCH/music_data_20k/within_species}" ;;
+              MUSIC_DATA="${MUSIC_DATA_20K:-$ROOT/music_cache/music_data_20k/within_species}" ;;
   *) echo "unknown VARIANT=$VARIANT" >&2; exit 1 ;;
 esac
 LOCAL="${TMPDIR:?node-local staging needs TMPDIR}/music_data/within_species"

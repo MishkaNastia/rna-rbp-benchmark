@@ -145,10 +145,17 @@ done
 
 Each job takes about 9 minutes on one GPU and writes
 `$RNA_BENCHMARK_ROOT/rescored/music/<model>/heldout_scores.json`, leaving the
-reported `results/music` alone. It fails on its own if the pooled AUROC has moved. Compare its
-`headline` and `per_rbp` blocks with
-`figures/05_music_headline.csv` and `figures/05_music_per_rbp.csv`.
-`scripts/music/export_results.py` regenerates those CSVs from the reported `results/music` tree.
+reported `results/music` alone. It fails on its own if the pooled AUROC has moved. Then:
+
+```bash
+python scripts/music/compare_rescored.py            # against the CSVs tracked here
+python scripts/music/compare_rescored.py --reference results   # full precision, lab store only
+```
+
+That compares 514 values per model (both variants, the headline block and all 63 per-RBP
+metrics), and with `--reference results` the per-window scores as well; it exits non-zero on any
+difference beyond the tolerance. `scripts/music/export_results.py` regenerates the CSVs
+themselves from the reported `results/music` tree.
 
 Level 3 (from `clip_processed`): run `to_fasta.py`, then `fold_rna`, `embed_rna` and `rechunk_h5` per RBP
 (array jobs over `conf/music/rbps.txt`), then `train.sbatch` (output in
@@ -158,36 +165,71 @@ and `centre_20k`, then score as above. `gpool_5k` is phase 2 and reads phase 1's
 Retrained checkpoints will not reproduce the reported numbers digit for digit, since the
 published runs were preempted and resumed.
 
+**Cluster settings.** The jobs carry the resources the reported runs used, including the GPU type
+(`rtx4090` for scoring and embedding, `h100` for training, as in the original jobs and the
+training logs). Some schedulers refuse a GPU request that names no type, so override with
+`sbatch --gres=gpu:<type>:1` rather than removing it. `sbatch --test-only` accepts every job here
+except `train.sbatch`, which asks for 16 CPUs for 23.5 h and so exceeds a free-tier
+`MaxCpuRunMinsPerUser` allowance; that is an account limit, not a defect in the script.
+
 ### What the inputs are, and which of them still exist
 
 Scoring and training read the RNA caches, not the FASTA files; only `fold_rna` and `embed_rna`
-need the RiNALMo weights. The caches are large (627 GB at 5k, 1.29 TB at 20k) and the originals
-sit on scratch storage under a 30-day purge, so treat them as expendable.
+need the RiNALMo weights. The caches are large (627 GB at 5k, 1.29 TB at 20k) and were produced
+on scratch storage under a 30-day purge, so what survives is what was copied off it.
 
 | Input | What depends on it | State as of 17 December 2026 |
 |---|---|---|
 | Checkpoints, held-out scores, predictions, histories, logs, diagnostics | the reported numbers | on the lab store, permanent |
 | Per-RBP `train.fa`, `test.fa`, `heldout.fa` and their `*_annotation.tsv` | re-embedding, both window caps | present, so RNAfold need not run again |
 | Protein embeddings (111 × `(L_p, 1024)`) | training, scoring | on the lab store, permanent |
-| Held-out RNA cache (126 files, 248 GiB) | scoring | **copied to the lab store** (`$LAB/music_cache/`); the original is on scratch, purge expected about 10 January 2027 |
-| Validation RNA cache (126 files, 81 GB) | training's early stopping | on scratch only, purge expected about 9 January 2027; left there because it is regenerable from `test.fa` and is needed only for retraining, which also needs the deleted training cache |
+| Held-out RNA cache (126 files, 249 GB) | scoring | **copied to the lab store**; the original is on scratch, purge expected about 10 January 2027 |
+| Validation RNA cache (126 files, 78 GB) | training's early stopping | **copied to the lab store**, under the 20k tree; same purge on scratch |
 | Training RNA caches (5k and 20k) | training | **deleted**, regenerable |
 
-The held-out cache and every FASTA and annotation file were copied to
-`/storage/research/dbmr_luisierlab/projects/rna_benchmark/music_cache/` (`music_data/`, about
-250 GB, and `music_data_20k/`, 2 GB) before the scratch purge; the originals were left untouched.
-Point `MUSIC_DATA` there to rescore without scratch.
+Before the scratch purge, the caches that still existed were copied to
+`$RNA_BENCHMARK_ROOT/music_cache/`, leaving the originals untouched. Verified contents:
 
-To regenerate a cache, run `embed_rna.sbatch` as a 63-task array over `conf/music/rbps.txt` with
-`SPLITS` naming the splits you need, and `rechunk_h5.sbatch` after it; `fold_rna.sbatch` is only
-needed if an `*_annotation.tsv` is missing too. The 20k set is a separate tree, so pass
-`MUSIC_DATA=$MUSIC_DATA_20K`. Regenerating the training cache took about 7 h as such an array
-job. Protein embeddings come from `src/embedding/prott5.py`
-(`conf/embedding/prott5.yaml`, `scripts/slurm/embed_prott5.sbatch`).
+| `music_cache/` subtree | Holds | Size |
+|---|---|---|
+| `music_data/within_species/` | the 126 `heldout_RiNALMo_rnaembedding.h5` files, plus every `*.fa` and `*_annotation.tsv` of the 5k tree | 249 GB |
+| `music_data_20k/within_species/` | the 126 validation caches (`test_RiNALMo_rnaembedding.h5`), plus `train.fa` and `train_annotation.tsv` of the 20k tree | 78 GB |
 
-Recovering the whole scoring path from nothing but the checkpoints therefore means
-`download_weights.py --model rinalmo_giga`, then `embed_rna` + `rechunk_h5` with `SPLITS=test`,
-then `score.sbatch`.
+`SHA256SUMS.fasta_and_annotations` in that directory covers the 1,260 text inputs. Point
+`MUSIC_DATA` at `music_cache/music_data/within_species` to rescore without touching scratch.
+
+Because the preserved tree is where the jobs now look by default (`MUSIC_DATA` in
+[`env.sh`](../scripts/slurm/music/env.sh)), **scoring needs no regeneration at all**. Only
+retraining does, since no training cache survives.
+
+To regenerate one, run `embed_rna.sbatch` as a 63-task array over `conf/music/rbps.txt` with
+`SPLITS` naming the splits you need, then `rechunk_h5.sbatch`; `fold_rna.sbatch` is only needed
+where an `*_annotation.tsv` is missing, which is nowhere in the preserved tree. Write a
+regenerated tree somewhere with room (scratch) and pass it as `MUSIC_DATA`, or `MUSIC_DATA_20K`
+for the 20k runs. Regenerating the training cache took about 7 h as such an array job; it needs
+the RiNALMo-giga weights, which scoring does not. Protein embeddings come from
+`src/embedding/prott5.py` (`conf/embedding/prott5.yaml`, `scripts/slurm/embed_prott5.sbatch`).
+
+## What has been verified, and what has not
+
+Checked on 17 December 2026, after the pipeline was reorganised into this repository's layout.
+The reported numbers come from the original runs of 14–16 December 2026; **the models were not
+rerun during the reorganisation**, so nothing below claims a fresh end-to-end reproduction.
+
+| Claim | How it was checked | Result |
+|---|---|---|
+| The three checkpoints are the ones the results came from | SHA-256 against `conf/checkpoints.json` | all three match |
+| Both readouts build and load those checkpoints strictly | reading `external/music/model_code/model.py`: `readout` adds no parameters | consistent by construction; `tests/music/test_model.py` asserts it, but was **not run** during the reorganisation (the MuSIC environment it needs has no `pytest`) |
+| Every input scoring needs is present and readable | all 126 held-out cache files and all 63 protein embeddings opened | complete |
+| The preserved cache is independent of scratch | not symlinks; size and first/last MB match the originals | confirmed |
+| The exported CSVs match the saved JSON | `compare_rescored.py --reference figures` run on the reported outputs of all three models, 514 values each | agree; largest difference 5.0e-7, which is the CSVs' six-decimal rounding |
+| `envs/music.yml` pins what actually ran | every version compared with the environment that produced the results | all match; the spec adds `pyarrow` and RNAfold, which that environment lacked |
+| The jobs are submittable as written | `sbatch --test-only` on all five | all accepted except `train.sbatch`, refused on a free-tier CPU-minutes limit |
+| **Held-out scoring reproduces the reported metrics** | — | **not rerun here.** The reported values come from the original scoring jobs; a rerun is one `score.sbatch` per model, about 9 GPU-minutes each |
+| **Training reproduces the reported checkpoints** | — | **not rerun here**, and it cannot be without regenerating a training cache |
+
+The determinism statements under Evaluation are the original runs' own repeat scorings, not
+checks made during the reorganisation.
 
 ## Tests
 

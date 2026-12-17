@@ -26,6 +26,26 @@ Notes:
   stride 500, and the log-mean-exp pair margin. The training arguments are archived in
   [`conf/coral_runs/`](../conf/coral_runs). Their per-epoch
   metrics are in [`figures/01_validation_epochs.csv`](../figures/01_validation_epochs.csv).
+- **Publishing the MuSIC heads.** The four CORAL heads are served from the GitHub release
+  `weights-v1` of this repository; the three MuSIC heads are the only assets not yet there, and
+  `scripts/download_weights.py --experiment music` fails for them with a message saying so and
+  quoting the expected SHA-256. Two routes are open and neither has been taken yet: add the three
+  files to the `weights-v1` release, which needs no new account and makes every checkpoint come
+  from one place; or publish them in a Hugging Face model repository, which gives the weights a
+  citable home of their own. Either way the `source` entries in
+  [`conf/checkpoints.json`](../conf/checkpoints.json) replace the placeholder, and the digests
+  must not change: they are what the downloader verifies, and they are the ones in the table
+  above. Redistribution has still to be authorised by the lab, because the heads were trained on
+  unpublished eCLIP-derived data.
+
+  | Release asset | Source file on the lab store |
+  |---|---|
+  | `music_gpool_5k-epoch-9.pth` | `checkpoints/music/gpool_5k/model_best.pth` |
+  | `music_centre_5k-epoch-11.pth` | `checkpoints/music/centre_5k/model_best.pth` |
+  | `music_centre_20k-epoch-14.pth` | `checkpoints/music/centre_20k/model_best.pth` |
+
+  Until then the heads are available from the authors on request, and everything else MuSIC needs
+  (RiNALMo-giga, ProtT5-XL) is public and downloads already.
 - **MuSIC files** are plain `state_dict`s. `gpool` and `centre` have identical parameter names
   and shapes, so a checkpoint loads strictly into either readout. **Always pass `--readout`.**
   [`tests/music/test_model.py`](../tests/music/test_model.py) loads all three strictly.

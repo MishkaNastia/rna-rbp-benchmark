@@ -4,7 +4,9 @@
 #SBATCH --job-name=rrb-music-embed
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --gres=gpu:1
+# A GPU type is required here: some schedulers refuse a bare gpu:1. This is the GPU the reported caches were built on;
+# override it with `sbatch --gres=gpu:<type>:1`.
+#SBATCH --gres=gpu:rtx4090:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=01:00:00

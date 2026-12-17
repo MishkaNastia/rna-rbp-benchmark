@@ -8,13 +8,16 @@
 #   MUSIC_DATA_20K   the same with up to 20,000 windows/class (centre_20k only, see train.sbatch)
 REPO="${SLURM_SUBMIT_DIR:-$(git rev-parse --show-toplevel)}"
 ROOT="${RNA_BENCHMARK_ROOT:-$HOME/rna_benchmark}"
-SCRATCH="${RNA_BENCHMARK_SCRATCH:-$HOME/rna_scratch}"
+SCRATCH="${RNA_BENCHMARK_SCRATCH:-$HOME/rna_scratch}"   # for regenerated caches: pass it as MUSIC_DATA
 MUSIC_ENV="${MUSIC_ENV:-$ROOT/envs/music}"                  # conda env of envs/music.yml
 VIENNARNA_BIN="${VIENNARNA_BIN:-$MUSIC_ENV/bin}"              # directory holding RNAfold 2.7.2
 RINALMO_WEIGHTS="${RINALMO_WEIGHTS:-$ROOT/Models/RiNALMo/rinalmo_giga_pretrained.pt}"
 PROTEINS="${PROTEINS:-$ROOT/protein_embedding_prott5/prot_t5_xl_uniref50/embeddings}"
 RBP_LIST="${RBP_LIST:-$REPO/conf/music/rbps.txt}"
-MUSIC_DATA="${MUSIC_DATA:-$SCRATCH/music_data/within_species}"   # 5,000 windows per class
+# The preserved cache: FASTA, annotations and the held-out RNA embeddings (see docs/MUSIC.md).
+# Scoring needs nothing else. Training additionally needs the train/val caches, which are not
+# preserved at 5k; point MUSIC_DATA at a regenerated tree (on scratch, say) for that.
+MUSIC_DATA="${MUSIC_DATA:-$ROOT/music_cache/music_data/within_species}"
 mkdir -p "$REPO/logs"
 module purge
 module load Anaconda3/2024.02-1 CUDA/11.8.0 cuDNN/8.7.0.84-CUDA-11.8.0 2>/dev/null || true

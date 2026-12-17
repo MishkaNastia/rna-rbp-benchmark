@@ -9,7 +9,9 @@
 #SBATCH --job-name=rrb-music-score
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --gres=gpu:1
+# A GPU type is required here: some schedulers refuse a bare gpu:1. This is the GPU the reported scoring ran on;
+# override it with `sbatch --gres=gpu:<type>:1`.
+#SBATCH --gres=gpu:rtx4090:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=90G
 #SBATCH --time=02:00:00
