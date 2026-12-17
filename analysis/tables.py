@@ -17,7 +17,7 @@ MODELS = {
     "hydra_rna": "HydraRNA",
 }
 LENGTHS = (101, 201, 401, 801, 1001)
-# Run keys and display order shared by tables.py, figures.py and latex_tables.py.
+# Run keys and display order shared by tables.py and figures.py (and the private report scripts).
 FROZEN = {
     "frozen_dnabert2_l1001": "DNABERT-2",
     "frozen_rna_fm_l1001": "RNA-FM",

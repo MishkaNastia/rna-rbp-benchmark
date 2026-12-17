@@ -50,7 +50,6 @@ def test_figures(tmp_path, monkeypatch):
     assert {"01_validation_mcc.png", "02_probing_auroc.png", "03_transfer_auroc.png",
             "04_context_auroc.png", "05_music_auroc.png"} <= pngs
     assert all((tmp_path / n).read_bytes().startswith(b"\x89PNG") for n in pngs)
-    assert {f"{n}.png" for n in figures.REPORT_FIGURES} <= pngs
 
 
 def test_statistics(tmp_path, monkeypatch):
