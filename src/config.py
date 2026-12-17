@@ -24,9 +24,9 @@ def load_config(
     overrides : list of str, optional
         Hydra overrides, e.g. ``["data.rbp=AUH", "data.replicate=2"]``.
     config_dir : str or Path, optional
-        Folder of the task config when it is not ``conf/``, e.g. an appendix's own ``conf/``
-        (``appendix.failure_analysis.CONF_DIR``). ``conf/`` is then added to the search path, so
-        the shared groups (``paths``, ``data``) still come from it.
+        Folder of the task config when it is not ``conf/``, for a task that keeps its own
+        config tree. ``conf/`` is then added to the search path, so the shared groups
+        (``paths``, ``data``) still come from it.
 
     Returns
     -------

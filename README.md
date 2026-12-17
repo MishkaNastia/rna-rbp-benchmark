@@ -53,7 +53,6 @@ rna-rbp-benchmark/
 ├── external/            CORAL overlay and vendored MuSIC code, with upstream licences
 ├── envs/                conda environments for the GPU model stacks
 ├── metadata/            resolved RBP protein identifiers
-├── appendix/            supplementary analyses, independent of the main pipelines
 ├── docs/                dataset provenance, checkpoint inventory, MuSIC notes
 └── tests/               pytest suite
 ```
@@ -360,7 +359,7 @@ Outputs go to `$RNA_BENCHMARK_ROOT/linear_probing/results/<RBP>/<features>/` as 
 
 **Refitting.** `run_probe` keeps the classifier and the fitted scaler in memory and writes only
 those three files, so **no probe or scaler was serialised** and there is nothing to download;
-there is also no fitted decision threshold to restore, since the report thresholds the logit at 0
+there is also no fitted decision threshold to restore, since `report.py` thresholds the logit at 0
 and AUROC needs none. Refitting is deterministic (lbfgs, scikit-learn 1.9.1 and numpy 2.5.5 as
 pinned in `pixi.toml`) but needs the site tables under `linear_probing/sites/` and
 `linear_probing/extension/sites/group_{0..3}/` together with the frozen `target.npy` embeddings
@@ -447,6 +446,13 @@ means against the saved headline values); recomputes the statistics (paired diff
 t- and bootstrap intervals, effect sizes, Wilcoxon and sign tests with Holm correction, Spearman
 associations); and redraws every figure. It never trains, scores or embeds.
 
+The checksums cover the input CSVs, which are the saved experimental results. The derived CSVs
+and figures are rewritten in place on every run, and their last digits depend on the versions of
+numpy, scipy and pandas in use: between the two environments above, every derived value agrees to
+about 1e-13, apart from one Wilcoxon *p*-value that moves by 1e-6 relative. A `git diff` after
+regenerating is therefore expected to be empty or to show differences at that scale, and nothing
+larger.
+
 Three things can be reproduced, each needing more than the last:
 
 **1. Summaries, statistics and figures from the saved results** — the command above. Public: it
@@ -484,10 +490,6 @@ pixi run python -m pytest -q
 OPENBLAS_NUM_THREADS=1 python -m pytest tests/music -q    # in the MuSIC environment
 ```
 
-[`appendix/`](appendix/README.md) holds supplementary analyses (CORAL failure analysis, probe
-heterogeneity, 4-mer motif enrichment) that read the main pipelines' outputs. Nothing in `src/`,
-`scripts/`, `analysis/` or `tests/` imports from it.
-
 ## References and acknowledgements
 
 **Models and code**
@@ -510,5 +512,4 @@ heterogeneity, 4-mer motif enrichment) that read the main pipelines' outputs. No
 - **`rbpkit`:** Luisier Lab, University of Bern (private).
 
 This work was carried out with the Luisier Lab, University of Bern, which provided the processed
-eCLIP data, the `rbpkit` dataset builder and the compute environment. The repository has no
-licence yet; code under `external/` keeps its upstream licence.
+eCLIP data, the `rbpkit` dataset builder and the compute environment.

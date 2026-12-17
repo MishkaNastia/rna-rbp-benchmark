@@ -40,10 +40,12 @@ generated/
 slurm-*.out
 slurm-*.err
 
-# Kept locally, not distributed: the manuscript (LaTeX, PDF, its build scripts and results audit)
-# and internal archive material. Ignoring them does not remove anything from earlier history.
+# Kept locally, not distributed: the manuscript (LaTeX, PDF, its build scripts and results audit),
+# the supplementary analyses, and internal archive material. Ignoring them does not remove
+# anything from earlier history.
 /report/
 /archive/
+/appendix/
 
 # Locally compiled upstream helper (build from the .cpp, see external/music/MODIFIED_FROM_UPSTREAM.md)
 external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2
