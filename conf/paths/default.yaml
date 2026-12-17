@@ -75,7 +75,7 @@ checkpoint_dir: ${paths.root}/checkpoints
 # into theirs: every RBP has complete.json and would be skipped.
 coral_results_dir: ${paths.coral_dir}/results
 coral_attention_dir: ${paths.coral_results_dir}/eclip_l${data.length}_${data.split}_attention_profiles
-# Our own CORAL runs (scripts/predict_coral.py), same layout as coral_attention_dir.
+# Runs of src.coral_pipeline.predict.predict_windows, same layout as coral_attention_dir.
 coral_runs_dir: ${paths.prediction_dir}/coral/eclip_l${data.length}_${data.split}_attention_profiles
 
 # Frozen RNA-FM CORAL variant (conf/coral_rna_fm.yaml). Inputs, read only: the protein states

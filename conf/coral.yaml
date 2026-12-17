@@ -1,5 +1,6 @@
-# CORAL inference (src/coral_pipeline): the model, and scoring the prepared windows of one RBP
-# with the saved protein states (python scripts/predict_coral.py predict.rbp=QKI).
+# CORAL inference (src/coral_pipeline): the model and its saved protein states
+# (python scripts/cache_coral_protein_states.py). The reported eCLIP runs use the CORAL overlay
+# (docs/CORAL.md).
 defaults:
   - paths: default
   - data: default
