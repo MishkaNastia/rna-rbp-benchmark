@@ -412,10 +412,11 @@ Training writes to `$RNA_BENCHMARK_ROOT/retrained/music/` and scoring to
 scoring job derives the readout from the model name and fails unless the pooled AUROC still
 matches the reported one; a wrong readout loads without error and would otherwise pass unnoticed.
 
-The input caches are large (several hundred GB for the 5k configuration) and live on scratch
-storage. The held-out and validation caches still exist, so scoring can be rerun directly; the
-training caches have been deleted and retraining requires regenerating them with `embed_rna` and
-`rechunk_h5` (the FASTA files and RNAfold annotations are kept, so folding need not be repeated).
+The input caches are large (several hundred GB for the 5k configuration). The held-out and
+validation caches, and every FASTA and annotation file, were copied off scratch to
+`$RNA_BENCHMARK_ROOT/music_cache/`, which is where the jobs look by default, so scoring can be
+rerun as it stands. No training cache survives: retraining requires regenerating one with
+`embed_rna` and `rechunk_h5` (folding need not be repeated).
 Pipeline details, cache layout and state, and the comparison with CORAL and the probes are in
 [`docs/MUSIC.md`](docs/MUSIC.md).
 
