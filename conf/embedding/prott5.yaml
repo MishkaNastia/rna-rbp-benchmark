@@ -19,14 +19,12 @@ model: prot_t5_xl_uniref50
 fasta: ${paths.protein_data_dir}/rbp_proteins_esm2_input.fasta
 metadata: ${paths.protein_data_dir}/rbp_proteins_esm2_input_metadata.csv
 
-# Model checkpoint (11.3 GB), from huggingface.co/Rostlab/prot_t5_xl_uniref50.
-# Not under paths.root: it is a model, not a result, and it is re-downloadable.
-model_dir: ${oc.env:PROTT5_MODEL_DIR,/storage/research/dbmr_luisierlab/temp/vhohenesche/models/prot_t5_xl_uniref50}
+# Model checkpoint (11.3 GB), Rostlab/prot_t5_xl_uniref50 at the revision pinned in
+# conf/checkpoints.json; `python scripts/download_weights.py --model prott5` puts it here.
+model_dir: ${oc.env:PROTT5_MODEL_DIR,${paths.hf_cache_dir}/hub/models--Rostlab--prot_t5_xl_uniref50/snapshots/973be27c52ee6474de9c945952a8008aeb2a1a73}
 
-# Output: one .npz per protein, the MuSIC input table and a run record. Defaults to a
-# personal work folder; set PROTT5_OUTPUT_DIR=${paths.protein_prott5_dir} (or override
-# embedding.output_dir) to write the shared copy once the run is final.
-output_dir: ${oc.env:PROTT5_OUTPUT_DIR,/storage/research/dbmr_luisierlab/temp/vhohenesche/results/prott5_music}
+# Output: one .npz per protein, the MuSIC input table and a run record.
+output_dir: ${oc.env:PROTT5_OUTPUT_DIR,${paths.protein_prott5_dir}}
 
 device: ${device}
 dim: 1024                # ProtT5-XL hidden size; a protein whose matrix disagrees stops the run

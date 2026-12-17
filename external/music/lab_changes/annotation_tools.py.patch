@@ -1,0 +1,22 @@
+--- upstream/data_gerenate/annotation_tools.py
++++ lab/data_gerenate/annotation_tools.py
+@@ -196,7 +196,18 @@
+             structure_file.flush()  # Ensure the file is written
+ 
+             # Call C program to annotate the temporary file
+-            c_program = "./data_gerenate/fold_str_annotion/parse_secondary_structure_v2"  # Path to C program
++            # Resolved against this module, not the current working directory. Upstream
++            # hard-codes "./data_gerenate/fold_str_annotion/parse_secondary_structure_v2",
++            # which only resolves when the process is run from the repo root. Any other cwd
++            # makes the subprocess raise FileNotFoundError, the except clause below swallows
++            # it into `return None`, and the caller then dies on "object of type 'NoneType'
++            # has no len()" -- after RNAfold has already spent its time folding. Job array
++            # 24749344 lost all 63 tasks that way.
++            c_program = os.path.join(
++                os.path.dirname(os.path.abspath(__file__)),
++                "fold_str_annotion",
++                "parse_secondary_structure_v2",
++            )
+             subprocess.run(
+                 [c_program, structure_file.name, annotation_file.name],
+                 check=True)
