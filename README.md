@@ -383,7 +383,9 @@ other 48 are in `extension.yaml`. Outputs go to
   - Adam, batch size 64, cosine schedule.
   - gpool-5k first ran with upstream's warm-up schedule, then was fine-tuned from its best epoch.
   - The checkpoint with the highest validation AUROC is kept.
-- **Evaluation:** macro-averaged held-out AUROC, AUPRC, balanced accuracy and macro-F1. In the
+- **Evaluation:** held-out AUROC, AUPRC, balanced accuracy and macro-F1, computed per RBP and
+  averaged over the 63 (the headline numbers), alongside a pooled AUROC over all 515,398 windows
+  at once. The two differ, so [`docs/MUSIC.md`](docs/MUSIC.md) names both in every table. In the
   same pass, scores are recomputed with protein embeddings permuted across RBPs, to test whether
   the model uses the protein.
 

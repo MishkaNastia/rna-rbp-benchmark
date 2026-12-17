@@ -96,8 +96,17 @@ no `run.json` (the crash below preceded the run's final write), so its arguments
 [`scripts/music/score.py`](../scripts/music/score.py) is the only code that reads `heldout.fa`.
 It does one gradient-free pass at batch size 256 with bf16 autocast. With `--identity-control`
 it also scores the same windows with protein embeddings permuted across RBPs (seed 0); with
-`--calibrate` it reports balanced accuracy at a shared and a per-RBP threshold. Metrics are
-computed per RBP and macro-averaged.
+`--calibrate` it reports balanced accuracy at a shared and a per-RBP threshold.
+
+**Two AUROCs, and they are not interchangeable.** Every table reports both:
+
+| Name in the JSON | Name in the CSV | What it is |
+|---|---|---|
+| `avg_auroc_over_rbps` | `auroc` | AUROC computed per RBP, then averaged over the 63 (equal weight per RBP). This is the headline number in the manuscript. |
+| `auroc_pooled_all_windows` | `auroc_pooled` | one AUROC over all 515,398 windows at once (equal weight per window, so it also reflects how scores are calibrated between RBPs). |
+
+The pooled value is the lower of the two for all three models, and it is what `--expect-auroc`
+checks, because it is the single number that moves if anything in the scoring path changes.
 
 - **Saved outputs** (lab store): `results/music/<model>/heldout_scores[_control].json` and
   `predictions/music/<model>/heldout_predictions.npz` (label, RBP index, real and permuted score
@@ -105,7 +114,7 @@ computed per RBP and macro-averaged.
 - **Exported results** (this repository): `figures/05_music_{per_rbp,headline,calibration,training}.csv`.
   `analysis/tables.py` then writes `figures/05_music_permutation.csv`.
 - **Determinism.** Re-scoring the centre models reproduces every printed digit; two independent
-  rescorings of `centre_20k` both gave a pooled AUROC of 0.7671346743. For gpool, the
+  rescorings of `centre_20k` both gave an average-over-RBPs AUROC of 0.7671346743. For gpool, the
   first scoring pass and the `--identity-control` pass differ by up to 1e-4 per metric; the
   reported numbers come from the control pass, which is the one the saved predictions belong to.
 - **Pass the right readout.** `readout` adds no parameters, so a `gpool` checkpoint loads
@@ -113,7 +122,7 @@ computed per RBP and macro-averaged.
   wrong AUROC. `score.sbatch` derives the readout from the model name and, for the three
   published models, fails unless the pooled AUROC matches the value below within 1e-3:
 
-| Model | Readout | Pooled AUROC (`--expect-auroc`) | Average AUROC over the 63 RBPs |
+| Model | Readout | Pooled AUROC (`--expect-auroc`) | Average AUROC over the 63 RBPs (headline) |
 |---|---|---|---|
 | `gpool_5k` | `gpool` | 0.680591 | 0.6809 |
 | `centre_5k` | `centre` | 0.750436 | 0.7631 |
