@@ -25,8 +25,7 @@ def load_probe_config(cfg: Mapping[str, Any], path: str | Path = PROBE_CONFIG_FI
     """Read steps 4-5's settings and fill in the paths of the shared config."""
     with open(path, encoding="utf-8") as handle:
         settings = yaml.safe_load(handle)
-    for key in ("results_dir", "summary_dir"):
-        settings[key] = settings[key].format(**cfg["paths"])
+    settings["results_dir"] = settings["results_dir"].format(**cfg["paths"])
     return settings
 
 

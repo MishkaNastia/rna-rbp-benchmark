@@ -24,7 +24,3 @@ probe:
   tol: 1.0e-4
 
 results_dir: "{output_dir}/results"   # <RBP>/<feature set>/: sweep.csv, metrics.json, predictions.parquet
-# Where step 5's evaluation writes its tables, figures and report.md (the folder is called
-# appendix/ on storage, from when that step lived there). The probe step does not write here; it
-# is kept with the other paths so one file names them all.
-summary_dir: "{output_dir}/appendix/summary"
