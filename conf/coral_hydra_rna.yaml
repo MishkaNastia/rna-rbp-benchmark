@@ -47,10 +47,6 @@ train:
 evaluate:
   checkpoint: ${oc.env:BENCHMARK_WEIGHTS,${paths.checkpoint_dir}}/coral_hydra_rna/${fold.split}/fold_${fold.number}/epoch-3.pt
 
-# Forward and backward on the worst pair of the fold, to size the training job.
-probe:
-  pairs: 3   # the longest RNAs, each with the fold's longest protein
-
 hydra:
   run:
     dir: outputs/${hydra.job.name}/${now:%Y-%m-%d}/${now:%H-%M-%S}

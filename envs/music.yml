@@ -1,0 +1,32 @@
+# Environment of the joint MuSIC runs (docs/MUSIC.md). Versions are those installed in the
+# environment that trained and scored the reported models (read on 2026-12-17).
+# RiNALMo is installed from its repository; flash-attn uses the prebuilt CUDA 11.8 wheel that
+# upstream MuSIC names. RNAfold (ViennaRNA 2.7.2) comes from bioconda.
+#
+#   conda env create -f envs/music.yml -p "$RNA_BENCHMARK_ROOT/envs/music"
+#   conda activate "$RNA_BENCHMARK_ROOT/envs/music"
+#   pip install https://github.com/Dao-AILab/flash-attention/releases/download/v2.3.2/flash_attn-2.3.2+cu118torch2.1cxx11abiFALSE-cp311-cp311-linux_x86_64.whl
+#   pip install --no-deps git+https://github.com/lbcb-sci/RiNALMo@2c2c5c14a5ae609d8c560a5d9ca32e51e0288955   # rinalmo 1.0.0, the commit used
+name: music
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.11
+  - viennarna=2.7.2
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu118
+      - torch==2.1.0+cu118
+      - numpy==1.26.4
+      - pandas==2.3.3
+      - pyarrow
+      - h5py==3.16.0
+      - scikit-learn==1.9.1
+      - scipy==1.14.1
+      - einops==0.8.2
+      - ml_collections==1.1.0
+      - biopython==1.88
+      - six==1.17.0
+      - tqdm==4.70.1
+      - pytest

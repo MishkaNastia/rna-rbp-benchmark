@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Train, evaluate or memory-probe the full-length HydraRNA CORAL variant on one CORAL fold.
+# Train or evaluate the full-length HydraRNA CORAL variant on one CORAL fold.
 # Usage (from the repo root):  sbatch scripts/slurm/train_coral_hydra_rna.sbatch [TASK] [hydra overrides...]
 #   defaults: TASK=train (10 epochs, fold 256, an h100 because a full-length pair needs the memory).
-#   memory probe (no cache needed):  sbatch --time=00:20:00 --qos=job_debug scripts/slurm/train_coral_hydra_rna.sbatch probe
 #   validation only:                 sbatch --time=01:00:00 scripts/slurm/train_coral_hydra_rna.sbatch evaluate
 #   A run that hits the wall clock is continued by submitting this script again: it picks up
 #   resume.pt in cfg.paths.coral_hydra_rna_checkpoint_dir and starts after the last whole epoch.

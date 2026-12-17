@@ -1,0 +1,210 @@
+{
+  "_about": "Single manifest of every model asset the benchmark needs. scripts/download_weights.py reads it; docs/CHECKPOINTS.md explains each entry. 'dest' is relative to $RNA_BENCHMARK_ROOT. Source types: url, drive, git, hf_file, hf_snapshot, zenodo (archive whose listed members are checked). Experiments: coral (pair-level validation), eclip (CORAL inference on eCLIP windows), context, probing, music.",
+  "trained": [
+    {
+      "name": "coral_dnabert2",
+      "description": "CORAL head (RNA projection, 2 cross-attention layers, pooler, classifier) on frozen DNABERT-2; selected epoch 3 of 10 by max validation MCC (0.582) on componentwise fold 256",
+      "experiments": ["coral", "eclip"],
+      "dest": "checkpoints/frozen_dnabert2_coral/componentwise_splits_60_80/fold_256/epoch-3.pt",
+      "source": {"type": "url", "url": "https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/frozen_dnabert2_coral-epoch-3.pt"},
+      "sha256": "888584479b7afe476058cfeb97dfc69d389ac6291a284e59419f61bfae135f99",
+      "bytes": 160339146,
+      "license": "ours (no licence chosen yet); trainable parameters only, no encoder weights",
+      "redistribute": true
+    },
+    {
+      "name": "coral_rna_fm",
+      "description": "CORAL head on frozen RNA-FM; selected epoch 4 (validation MCC 0.617), fold 256",
+      "experiments": ["coral", "eclip", "context"],
+      "dest": "checkpoints/coral_rna_fm/componentwise_splits_60_80/fold_256/epoch-4.pt",
+      "source": {"type": "url", "url": "https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/coral_rna_fm-epoch-4.pt"},
+      "sha256": "b0c65ca6767781bf6be0ada7b78c5167985bfc1d205b5e4cabeac151e5111d97",
+      "bytes": 159946199,
+      "license": "ours; trainable parameters only",
+      "redistribute": true
+    },
+    {
+      "name": "coral_rinalmo_mega",
+      "description": "CORAL head on frozen RiNALMo-mega; selected epoch 4 (validation MCC 0.536), fold 256",
+      "experiments": ["coral", "eclip"],
+      "dest": "checkpoints/frozen_rinalmo_mega_coral/componentwise_splits_60_80/fold_256/epoch-4.pt",
+      "source": {"type": "url", "url": "https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/frozen_rinalmo_mega_coral-epoch-4.pt"},
+      "sha256": "ad0e5538533f4463ce815ad5d29355b13b625cc99d98900147e9820225921d69",
+      "bytes": 159946391,
+      "license": "ours; trainable parameters only",
+      "redistribute": true
+    },
+    {
+      "name": "coral_hydra_rna",
+      "description": "CORAL head on frozen full-length HydraRNA; selected epoch 3 (validation MCC 0.518), fold 256",
+      "experiments": ["coral", "context"],
+      "dest": "checkpoints/coral_hydra_rna/componentwise_splits_60_80/fold_256/epoch-3.pt",
+      "source": {"type": "url", "url": "https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1/coral_hydra_rna-epoch-3.pt"},
+      "sha256": "d68663a392361add51a3862d0bbde4b530f64666a3a9c7149f701df3585d3ca2",
+      "bytes": 161126551,
+      "license": "ours; trainable parameters only",
+      "redistribute": true
+    },
+    {
+      "name": "music_gpool_5k",
+      "description": "Joint MuSIC, upstream global-pooling readout, 5,000 windows/class/RBP; phase-2 epoch 9 (validation AUROC 0.6858). Load with readout='gpool'",
+      "experiments": ["music"],
+      "dest": "checkpoints/music/gpool_5k/model_best.pth",
+      "source": {"type": "hf_file", "repo": "PENDING/rna-rbp-benchmark", "revision": "PENDING", "path": "music/gpool_5k/model_best.pth"},
+      "sha256": "c918859ff966218bbe8ba240b739cf826a508d6934aafa37a57d6063d9440b52",
+      "bytes": 54057954,
+      "license": "ours; model code MIT (MuSIC_pretrain)",
+      "redistribute": true
+    },
+    {
+      "name": "music_centre_5k",
+      "description": "Joint MuSIC, centre readout, 5,000 windows/class/RBP; epoch 11 (validation AUROC 0.7570). Load with readout='centre'",
+      "experiments": ["music"],
+      "dest": "checkpoints/music/centre_5k/model_best.pth",
+      "source": {"type": "hf_file", "repo": "PENDING/rna-rbp-benchmark", "revision": "PENDING", "path": "music/centre_5k/model_best.pth"},
+      "sha256": "c16f8ed8c457d5df2732845449550c56d72b79ac8218c9541b75457978b917b8",
+      "bytes": 54057954,
+      "license": "ours; model code MIT (MuSIC_pretrain)",
+      "redistribute": true
+    },
+    {
+      "name": "music_centre_20k",
+      "description": "Joint MuSIC, centre readout, 20,000 windows/class/RBP; epoch 14 (validation AUROC 0.7707). Load with readout='centre'",
+      "experiments": ["music"],
+      "dest": "checkpoints/music/centre_20k/model_best.pth",
+      "source": {"type": "hf_file", "repo": "PENDING/rna-rbp-benchmark", "revision": "PENDING", "path": "music/centre_20k/model_best.pth"},
+      "sha256": "eded356dc9a28b6c6a63a573f57a428959c6bfa887ff5c0158cd30736f10900a",
+      "bytes": 54057954,
+      "license": "ours; model code MIT (MuSIC_pretrain)",
+      "redistribute": true
+    }
+  ],
+  "pretrained": [
+    {
+      "name": "coral_repo",
+      "description": "CORAL code (MarioCatalano99/Coral), pinned commit",
+      "experiments": ["coral", "eclip", "context"],
+      "dest": "Models/Coral",
+      "source": {"type": "git", "repo": "MarioCatalano99/Coral", "revision": "2ad656c8b4cb85697920d9241c2baa43a7a39357"},
+      "license": "Apache-2.0",
+      "redistribute": true
+    },
+    {
+      "name": "coral_released",
+      "description": "Released CORAL checkpoint: LoRA adapters on DNABERT-2 and ESM-2 150M plus head (coral-epoch-9)",
+      "experiments": ["coral", "eclip"],
+      "dest": "Models/Coral/checkpoints/coral-epoch-9/adapter_model.safetensors",
+      "source": {"type": "zenodo", "record": "24465806", "file": "coral-epoch-9.tar.gz", "folder": "Models/Coral/checkpoints"},
+      "sha256": "95ca515bd2ea1081a3cd004329d1a3fe7b059520cf6cc435e9a20ed8a68082db",
+      "bytes": 211341996,
+      "license": "Apache-2.0 (CORAL)",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "coral_splits",
+      "description": "CORAL pair-level benchmark folds (componentwise fold 256 and 2161, redundant fold 1596)",
+      "experiments": ["coral"],
+      "dest": "Models/Coral/data/datasets",
+      "source": {"type": "zenodo", "record": "24466337", "file": "coral-benchmarks.tar.gz", "folder": "Models/Coral/data",
+                 "members": {
+                   "datasets/componentwise_splits_60_80/fold_256/train.csv": "8c9a40fe8769a33163038e8201eea67d69d639ccc71eeb888e29e19579a565a4",
+                   "datasets/componentwise_splits_60_80/fold_256/val.csv": "9df0d7315e2acc30ffada770b3195fe6fc28643682c5a065dadf9d2e0218a8f8",
+                   "datasets/componentwise_splits_60_80/fold_2161/val.csv": "3d9ed908a5b73369fe7bafed3248b1f6443705e26a6459acff2093dad8e5a40f",
+                   "datasets/redundant_split/fold_1596/train.csv": "cc4f9df5abdfb3addc010b52aa35621d9e2e1115adc249afee5be200e1670ddf",
+                   "datasets/redundant_split/fold_1596/val.csv": "66c38b99629eb571a3421bdaffb1b8ce921877996b72dc81f26f6fd75466e41e"
+                 }},
+      "license": "CORAL benchmark (Zenodo record terms)",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "dnabert2",
+      "description": "DNABERT-2-117M encoder weights (frozen in all CORAL variants; LoRA base of the released model; probing)",
+      "experiments": ["coral", "eclip", "probing"],
+      "dest": "Models/Coral/DNABERT-2-117M/pytorch_model.bin",
+      "source": {"type": "url", "url": "https://huggingface.co/zhihan1996/DNABERT-2-117M/resolve/7bce263b15377fc15361f52cfab88f8b586abda0/pytorch_model.bin"},
+      "sha256": "7ff39ec77a484dd01070a41bfd6e95cdd7247bec80fe357ab43a4be33687aeba",
+      "bytes": 468354983,
+      "license": "Apache-2.0",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "rna_fm",
+      "description": "RNA-FM (multimolecule port), frozen encoder for CORAL and probing",
+      "experiments": ["coral", "eclip", "context", "probing"],
+      "dest": "protein_embedding/huggingface_cache/hub",
+      "source": {"type": "hf_snapshot", "repo": "multimolecule/rnafm", "revision": "7d6e73ad3b48e042b378f9a788a56ccb4d573a27"},
+      "license": "AGPL-3.0 (multimolecule port)",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "rinalmo_mega",
+      "description": "RiNALMo-mega (multimolecule port, 640-d), frozen encoder for CORAL and probing",
+      "experiments": ["coral", "eclip", "probing"],
+      "dest": "protein_embedding/huggingface_cache/hub",
+      "source": {"type": "hf_snapshot", "repo": "multimolecule/rinalmo-mega", "revision": "5e3a682eb856148fe81f12a25301962c9ffaf0ed"},
+      "license": "AGPL-3.0 (multimolecule port)",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "esm2",
+      "description": "ESM-2 150M (base of CORAL's protein tower; now redirects to biohub/esm2_t30_150M_UR50D, same revision)",
+      "experiments": ["coral", "eclip"],
+      "dest": "protein_embedding/huggingface_cache/hub",
+      "source": {"type": "hf_snapshot", "repo": "facebook/esm2_t30_150M_UR50D", "revision": "a695f6045e2e32885fa60af20c13cb35398ce30c"},
+      "license": "MIT",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "hydra_rna_repo",
+      "description": "HydraRNA code (GuipengLi/HydraRNA), pinned commit",
+      "experiments": ["coral", "context", "probing"],
+      "dest": "Models/HydraRNA",
+      "source": {"type": "git", "repo": "GuipengLi/HydraRNA", "revision": "2a3f5a26ec8963df6d34190abae4441d2bde4fa3"},
+      "license": "MIT",
+      "redistribute": true
+    },
+    {
+      "name": "hydra_rna",
+      "description": "HydraRNA feature-extraction weights (authors' Google Drive)",
+      "experiments": ["coral", "context", "probing"],
+      "dest": "Models/HydraRNA/weights/HydraRNA_model.pt",
+      "source": {"type": "drive", "id": "1NPMhRF5IFDyAkk_X8oA3DhSToh6HTIRM"},
+      "sha256": "2e04d134840df546a0eb5396b6a0ff8fd52b3d4b7daf8713f1ac641e0dbf87ff",
+      "bytes": 336791962,
+      "license": "MIT (code); weights distributed by the authors",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "rinalmo_giga",
+      "description": "RiNALMo-giga v1 (1,280-d), the frozen RNA encoder of MuSIC; loaded by rinalmo 1.0.0 (lbcb-sci/RiNALMo@2c2c5c1)",
+      "experiments": ["music"],
+      "dest": "Models/RiNALMo/rinalmo_giga_pretrained.pt",
+      "source": {"type": "drive", "id": "1-E2Ziu2VFDAgwCmQvVeAviGtsQQ94L3L"},
+      "sha256": "cd93c3f21eb3e767373c9491192686b5846247bd1110693e453c1dd0f321c0db",
+      "bytes": 2603787622,
+      "license": "Apache-2.0 (RiNALMo)",
+      "redistribute": "public upstream; not re-hosted"
+    },
+    {
+      "name": "prott5",
+      "description": "ProtT5-XL-UniRef50 encoder, per-residue protein embeddings for MuSIC",
+      "experiments": ["music"],
+      "dest": "protein_embedding/huggingface_cache/hub",
+      "source": {"type": "hf_snapshot", "repo": "Rostlab/prot_t5_xl_uniref50", "revision": "973be27c52ee6474de9c945952a8008aeb2a1a73",
+                 "allow": ["config.json", "pytorch_model.bin", "spiece.model", "special_tokens_map.json", "tokenizer_config.json"]},
+      "sha256_pytorch_model.bin": "c06141d42e93c12b5f6d95c701952156bd4079661f5f2d981d0d2036ba96dae9",
+      "license": "AFL-3.0 (ProtTrans; see model card)",
+      "redistribute": "public upstream; not re-hosted"
+    }
+  ],
+  "not_saved": [
+    {
+      "name": "linear_probes",
+      "description": "The 315 L2 logistic-regression probes (63 RBPs x 5 representations) were not serialized. Their test predictions and metrics are kept (lab store linear_probing/results/<RBP>/<features>/{predictions.parquet,metrics.json,sweep.csv}); refitting needs the frozen embeddings (scripts/probing/probe.py, deterministic lbfgs)."
+    },
+    {
+      "name": "music_gpool_5k_pretrain",
+      "description": "Phase-1 gpool checkpoint (sha256 12bb6d51...f6b3) only initialises the gpool_5k fine-tune; not needed to reproduce any reported number. Kept in collaborator B's work area (COLLAB_B/results/music_gpool_5k/joint63/model_best.pth)."
+    }
+  ]
+}

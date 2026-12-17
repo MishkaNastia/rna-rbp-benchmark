@@ -1,38 +1,34 @@
-"""Install selected benchmark assets outside the checkout. Requires Python 3.13, curl and Git."""
+"""Download and verify the model assets listed in conf/checkpoints.json.
+
+    python scripts/download_weights.py --list
+    python scripts/download_weights.py --experiment music          # what one experiment needs
+    python scripts/download_weights.py --model coral_rna_fm        # single assets (repeatable)
+    python scripts/download_weights.py --trained-only              # only our trained heads
+    python scripts/download_weights.py                             # everything
+
+Files go to $RNA_BENCHMARK_ROOT (default ~/rna_benchmark) at the manifest's 'dest'. A file whose
+SHA-256 already matches is not fetched again; a mismatching file is reported, never overwritten.
+Needs Python >= 3.11 and curl; Hugging Face entries need `huggingface_hub`, Google Drive entries
+`gdown`, Git entries `git`.
+"""
 
 import argparse
 import hashlib
+import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tarfile
 import tempfile
+from pathlib import Path
 
-CONF = Path(__file__).resolve().parents[1] / "conf"
-RELEASE = "https://github.com/MishkaNastia/rna-rbp-benchmark/releases/download/weights-v1"
-HEADS = {
-    "coral_rna_fm": "rna_fm",
-    "frozen_dnabert2_coral": "dnabert2",
-    "frozen_rinalmo_mega_coral": "rinalmo_mega",
-    "coral_hydra_rna": "hydra_rna",
-}
-HF = {
-    "rna_fm": ("multimolecule/rnafm", "7d6e73ad3b48e042b378f9a788a56ccb4d573a27"),
-    "rinalmo_mega": ("multimolecule/rinalmo-mega", "5e3a682eb856148fe81f12a25301962c9ffaf0ed"),
-    "esm2": ("facebook/esm2_t30_150M_UR50D", "a695f6045e2e32885fa60af20c13cb35398ce30c"),
-}
-ARCHIVES = {
-    "coral": ("24465806", "coral-epoch-9.tar.gz", "checkpoints"),
-    "splits": ("24466337", "coral-benchmarks.tar.gz", "data"),
-}
+MANIFEST = Path(__file__).resolve().parents[1] / "conf" / "checkpoints.json"
 
 
-def manifest(name):
-    return {
-        Path(p): h
-        for h, p in (row.split() for row in (CONF / f"{name}.sha256").read_text().splitlines())
-    }
+def load():
+    manifest = json.loads(MANIFEST.read_text())
+    return {e["name"]: e | {"trained": kind == "trained"}
+            for kind in ("trained", "pretrained") for e in manifest[kind]}
 
 
 def verified(path, digest):
@@ -40,138 +36,139 @@ def verified(path, digest):
         return False
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != digest:
-            raise ValueError(
-                f"SHA-256 mismatch for {path}. Move the damaged file aside before retrying."
-            )
+            raise ValueError(f"SHA-256 mismatch for {path}. Move the damaged file aside and rerun.")
     return True
 
 
-def fetch(url, path):
-    subprocess.run(
-        [
-            "curl",
-            "-fsSL",
-            "--retry",
-            "3",
-            "--connect-timeout",
-            "30",
-            "--speed-time",
-            "90",
-            "--speed-limit",
-            "100",
-            "-o",
-            str(path),
-            url,
-        ],
-        check=True,
-    )
+def curl(url, path):
+    subprocess.run(["curl", "-fsSL", "--retry", "3", "--connect-timeout", "30", "-o", str(path), url],
+                   check=True)
 
 
-def install(url, path, digest):
-    if verified(path, digest):
-        return
-    print("Fetching", path, flush=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
-        part = Path(tmp) / path.name
-        if url.startswith("drive:"):
+def fetch_file(entry, dest):
+    """Fetch a single file to a temporary name, check it, then move it into place."""
+    source = entry["source"]
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        part = Path(tmp) / dest.name
+        if source["type"] == "url":
+            curl(source["url"], part)
+        elif source["type"] == "drive":
             import gdown
 
-            gdown.download(id=url.split(":")[1], output=str(part))
-        else:
-            fetch(url, part)
-        if not verified(part, digest):
-            raise FileNotFoundError(path)
-        part.replace(path)
+            gdown.download(id=source["id"], output=str(part))
+        elif source["type"] == "hf_file":
+            if "PENDING" in (source["repo"], source["revision"]):
+                raise FileNotFoundError(
+                    f"{entry['name']} is not published yet (see docs/CHECKPOINTS.md). Authorized lab members "
+                    f"can copy it from the lab store; expected SHA-256 {entry['sha256']}."
+                )
+            from huggingface_hub import hf_hub_download
+
+            shutil.copy(hf_hub_download(source["repo"], source["path"], revision=source["revision"]), part)
+        if not verified(part, entry["sha256"]):
+            raise FileNotFoundError(f"Download of {entry['name']} produced no file")
+        part.replace(dest)
 
 
-def clone(path, repo, revision):
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(
-            ["git", "clone", "--no-checkout", f"https://github.com/{repo}.git", str(path)],
-            check=True,
-        )
-        subprocess.run(["git", "-C", str(path), "checkout", "--detach", revision], check=True)
-    if (
-        subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
-        != revision
-    ):
-        raise ValueError(f"Expected {revision} in {path}. Use a fresh --root.")
+def clone(source, dest):
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        url = f"https://github.com/{source['repo']}.git"
+        subprocess.run(["git", "clone", "--no-checkout", url, str(dest)], check=True)
+        subprocess.run(["git", "-C", str(dest), "checkout", "--detach", source["revision"]], check=True)
+    head = subprocess.check_output(["git", "-C", str(dest), "rev-parse", "HEAD"], text=True).strip()
+    if head != source["revision"]:
+        raise ValueError(f"{dest} is at {head}, expected {source['revision']}. Use a fresh --root.")
 
 
-def unpack(base, model, local):
-    record, name, folder = ARCHIVES[model]
-    hashes = {p: h for p, h in manifest("upstream").items() if p.parts[0] == folder}
-    if all(verified(base / p, h) for p, h in hashes.items()):
+def unpack(entry, root, archives):
+    """Extract a Zenodo archive and check the listed members (or the entry's own file)."""
+    source = entry["source"]
+    folder = root / source["folder"]
+    members = source.get("members") or {
+        str(Path(entry["dest"]).relative_to(source["folder"])): entry["sha256"]
+    }
+    if all(verified(folder / m, h) for m, h in members.items()):
         return
-    with tempfile.TemporaryDirectory(dir=base) as tmp:
-        stage = Path(tmp)
-        archive = local / name if local else stage / name
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        archive = archives / source["file"] if archives else Path(tmp) / source["file"]
         if not archive.exists():
-            fetch(f"https://zenodo.org/records/{record}/files/{name}", stage / name)
-            archive = stage / name
+            try:
+                curl(f"https://zenodo.org/records/{source['record']}/files/{source['file']}", archive)
+            except subprocess.CalledProcessError as error:
+                raise FileNotFoundError(
+                    f"Zenodo refused {source['file']} (it sometimes answers HTTP 403 to scripts). "
+                    f"Download it in a browser from https://zenodo.org/records/{source['record']} "
+                    "and rerun with --archives <folder containing it>."
+                ) from error
+        stage = Path(tmp) / "x"
         with tarfile.open(archive) as tar:
-            tar.extractall(stage / folder, filter="data")
-        for p, h in hashes.items():
-            if not verified(stage / p, h):
-                raise FileNotFoundError(p)
-        for src in (stage / folder).iterdir():
-            dest = base / folder / src.name
-            if dest.exists():
-                raise FileExistsError(f"Move incomplete {dest} aside before retrying.")
-        (base / folder).mkdir(exist_ok=True)
-        for src in (stage / folder).iterdir():
-            shutil.move(src, base / folder / src.name)
+            tar.extractall(stage, filter="data")
+        for m, h in members.items():
+            if not verified(stage / m, h):
+                raise FileNotFoundError(f"{m} missing from {source['file']}")
+        folder.mkdir(parents=True, exist_ok=True)
+        for item in stage.iterdir():
+            if (folder / item.name).exists():
+                shutil.copytree(item, folder / item.name, dirs_exist_ok=True)
+            else:
+                shutil.move(item, folder / item.name)
+
+
+def install(entry, root, archives):
+    source, dest = entry["source"], root / entry["dest"]
+    kind = source["type"]
+    if kind == "git":
+        clone(source, dest)
+    elif kind == "zenodo":
+        unpack(entry, root, archives)
+    elif kind == "hf_snapshot":
+        from huggingface_hub import snapshot_download
+
+        snapshot_download(source["repo"], revision=source["revision"], cache_dir=dest,
+                          allow_patterns=source.get("allow"))
+    elif not verified(dest, entry["sha256"]):
+        print("Fetching", entry["name"], "->", dest, flush=True)
+        fetch_file(entry, dest)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--root", type=Path, default=os.getenv("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark")
-    )
-    parser.add_argument("--archives", type=Path, help="Directory containing local Zenodo tarballs")
-    parser.add_argument("--trained-only", action="store_true")
-    choices = sorted({*HEADS.values(), *HF, *ARCHIVES})
-    parser.add_argument("--model", action="append", choices=choices)
+    entries = load()
+    experiments = sorted({x for e in entries.values() for x in e["experiments"]})
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=Path,
+                        default=os.getenv("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark"))
+    parser.add_argument("--experiment", action="append", choices=experiments)
+    parser.add_argument("--model", action="append", choices=sorted(entries))
+    parser.add_argument("--trained-only", action="store_true", help="only our trained checkpoints")
+    parser.add_argument("--archives", type=Path, help="folder with manually downloaded Zenodo archives")
+    parser.add_argument("--list", action="store_true", help="print the manifest and exit")
     args = parser.parse_args()
-    root = args.root.expanduser().resolve()
-    models = set(args.model or choices)
-    if args.trained_only and not models.intersection(HEADS.values()):
-        parser.error("No trained head for this selection")
-    for p, h in manifest("checkpoints").items():
-        if HEADS[p.parts[1]] in models:
-            install(f"{RELEASE}/{p.parts[1]}-{p.name}", root / p, h)
-    if args.trained_only:
-        return
-    if models.intersection({"dnabert2", *ARCHIVES}):
-        base = root / "Models/Coral"
-        clone(base, "MarioCatalano99/Coral", "2ad656c8b4cb85697920d9241c2baa43a7a39357")
-        if "dnabert2" in models:
-            p = Path("DNABERT-2-117M/pytorch_model.bin")
-            install(
-                "https://huggingface.co/zhihan1996/DNABERT-2-117M/resolve/main/pytorch_model.bin",
-                base / p,
-                manifest("upstream")[p],
-            )
-        for model in sorted(models.intersection(ARCHIVES)):
-            unpack(base, model, args.archives)
-    if "hydra_rna" in models:
-        base = root / "Models/HydraRNA"
-        clone(base, "GuipengLi/HydraRNA", "2a3f5a26ec8963df6d34190abae4441d2bde4fa3")
-        install(
-            "drive:1NPMhRF5IFDyAkk_X8oA3DhSToh6HTIRM",
-            base / "weights/HydraRNA_model.pt",
-            "2e04d134840df546a0eb5396b6a0ff8fd52b3d4b7daf8713f1ac641e0dbf87ff",
-        )
-    for model in sorted(models.intersection(HF)):
-        from huggingface_hub import snapshot_download
 
-        repo, rev = HF[model]
-        snapshot_download(
-            repo, revision=rev, cache_dir=root / "protein_embedding/huggingface_cache/hub"
-        )
-    print("Verified benchmark files in", root)
+    if args.list:
+        for name, e in entries.items():
+            print(f"{name:20} {'trained' if e['trained'] else 'upstream':8} "
+                  f"{','.join(e['experiments']):26} {e['source']['type']}")
+        return
+    chosen = [e for name, e in entries.items()
+              if (not args.model or name in args.model)
+              and (not args.experiment or set(args.experiment) & set(e["experiments"]))
+              and (not args.trained_only or e["trained"])]
+    if args.model and args.experiment:
+        parser.error("use --model or --experiment, not both")
+    root = args.root.expanduser().resolve()
+    # Repositories first: some files are placed inside a clone.
+    failed = []
+    for entry in sorted(chosen, key=lambda e: e["source"]["type"] != "git"):
+        try:
+            install(entry, root, args.archives)
+        except (FileNotFoundError, subprocess.CalledProcessError, ImportError) as error:
+            failed.append(entry["name"])
+            print(f"Could not install {entry['name']}: {error}", flush=True)
+    print(f"Verified {len(chosen) - len(failed)} of {len(chosen)} assets in {root}")
+    if failed:
+        raise SystemExit(f"Missing: {', '.join(failed)}")
 
 
 if __name__ == "__main__":
