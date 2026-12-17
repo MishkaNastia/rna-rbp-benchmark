@@ -1,4 +1,11 @@
-"""Optional matched eCLIP analysis from eight saved prediction trees. No inference."""
+"""Matched-site eCLIP metrics from the eight saved CORAL prediction trees. No inference.
+
+    python analysis/rescore.py <sequences_dir> <coral_results_dir> <output_dir>
+
+Keeps the sites every run scored validly (1,170,006) and writes ``units.csv`` (one row per run,
+RBP and cell line; tracked as ``figures/03_transfer_units.csv``), ``per_rbp.csv`` and
+``matched.csv``. Needs the lab's prepared test sites and the prediction trees (~160 GB).
+"""
 
 import argparse
 from pathlib import Path
@@ -93,7 +100,8 @@ def rescore(sequences, root):
                 )
     if total != 1170006:
         raise ValueError(f"Expected 1,170,006 common sites, found {total:,}")
-    return matched(pd.DataFrame(rows))
+    units = pd.DataFrame(rows)
+    return units, *matched(units)
 
 
 if __name__ == "__main__":
@@ -102,7 +110,8 @@ if __name__ == "__main__":
     parser.add_argument("results", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    per, summary = rescore(args.sequences, args.results)
+    units, per, summary = rescore(args.sequences, args.results)
     args.output.mkdir(parents=True, exist_ok=True)
+    units.to_csv(args.output / "units.csv", index=False)  # tracked as figures/03_transfer_units.csv
     per.to_csv(args.output / "per_rbp.csv", index=False)
     summary.to_csv(args.output / "matched.csv", index=False)
