@@ -91,6 +91,7 @@ checkpoints are downloaded with `--experiment coral`, so the heads can be used w
 
 ```bash
 # Using the published heads: eCLIP inference at 1,001 nt
+export CHECKPOINT_ROOT="$RNA_BENCHMARK_ROOT/checkpoints"   # where download_weights.py puts them
 cd "$CORAL_REPO"
 for model in dnabert2 rna_fm rinalmo_mega; do sbatch --wait jobs/predict_frozen.sbatch "$model"; done
 cd "$BENCH"
