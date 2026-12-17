@@ -7,6 +7,8 @@
 # proteins) is within 1e-3 of the reported value in figures/05_music_headline.csv.
 # Usage: sbatch --export=ALL,MODEL=centre_5k scripts/slurm/music/score.sbatch
 #SBATCH --job-name=rrb-music-score
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=90G

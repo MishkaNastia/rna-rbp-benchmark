@@ -10,6 +10,8 @@
 # (OUT_ROOT), never to the published checkpoints/music. Needs the train and val RNA caches
 # (embed_rna.sbatch, rechunk_h5.sbatch); centre_20k reads MUSIC_DATA_20K instead of MUSIC_DATA.
 #SBATCH --job-name=rrb-music-train
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=90G

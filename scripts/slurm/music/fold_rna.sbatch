@@ -2,6 +2,8 @@
 # MuSIC step 2: RNAfold structure annotation of the 201-nt windows, one RBP per task (CPU).
 # Usage: sbatch --array=0-62 scripts/slurm/music/fold_rna.sbatch     [SPLITS="train val test"]
 #SBATCH --job-name=rrb-music-fold
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 #SBATCH --time=02:00:00

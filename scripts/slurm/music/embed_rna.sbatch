@@ -2,6 +2,8 @@
 # MuSIC step 3: frozen RiNALMo-giga embeddings + RNAfold channels -> h5 cache, one RBP per task (GPU).
 # Usage: sbatch --array=0-62 scripts/slurm/music/embed_rna.sbatch    [SPLITS="train val test"]
 #SBATCH --job-name=rrb-music-embed
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
