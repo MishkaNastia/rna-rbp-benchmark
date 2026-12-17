@@ -6,7 +6,16 @@ import metrics
 import numpy as np
 import pandas as pd
 from scipy.stats import t, wilcoxon
-from tables import INPUT, context, music, music_regions, probing, transfer, validation
+from tables import (
+    INPUT,
+    context,
+    music,
+    music_panel,
+    music_regions,
+    probing,
+    transfer,
+    validation,
+)
 
 
 def verify():
@@ -66,6 +75,11 @@ def verify():
     for row in music_regions().itertuples():
         print(f"MuSIC {row.model:12} {row.region:16} {row.n_rbps:2d} RBPs  AUROC {row.auroc:.4f} "
               f"[{row.ci_low:.4f}, {row.ci_high:.4f}]")
+    for row in music_panel().itertuples():
+        print(
+            f"MuSIC {row.model:12} {row.variant:8} accuracy {row.accuracy_mean:.4f}  "
+            f"MCC {row.mcc_mean:.4f}  at threshold {row.threshold}"
+        )
     print("Verified archived inputs and all five experiments.")
 
 

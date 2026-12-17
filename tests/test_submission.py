@@ -21,13 +21,15 @@ def test_archive(monkeypatch, tmp_path):
     assert len(tables.context()) == 6
     assert {p.name for p in tmp_path.glob("*.csv")} >= {
         "03_transfer_paired.csv", "05_music_permutation.csv", "05_music_regions_summary.csv"}
-    assert len(list(tmp_path.glob("*.csv"))) == 10
+    assert "05_music_metrics_summary.csv" in {p.name for p in tmp_path.glob("*.csv")}
+    assert len(list(tmp_path.glob("*.csv"))) == 11
 
 
-def test_music_metric_panel():
+def test_music_metric_panel(monkeypatch, tmp_path):
     """The saved MuSIC panel agrees with the headline AUROC and with its own summary."""
     import music_metrics
 
+    assert music_metrics.THRESHOLD == tables.MUSIC_THRESHOLD
     per = pd.read_csv(tables.INPUT / "05_music_metrics_per_rbp.csv")
     assert len(per) == 3 * 2 * 63
     # Every RBP's held-out panel is exactly 1:1, so accuracy is balanced accuracy.
@@ -37,7 +39,8 @@ def test_music_metric_panel():
     head = pd.read_csv(tables.INPUT / "05_music_headline.csv").set_index(["model", "variant"])
     mine = per.groupby(["model", "variant"]).auroc.mean()
     np.testing.assert_allclose(mine, head.auroc[mine.index], atol=1e-6)
-    summary = music_metrics.summarise(per).set_index(["model", "variant"])
+    monkeypatch.setattr(tables, "OUT", tmp_path)
+    summary = tables.music_panel().set_index(["model", "variant"])
     saved = pd.read_csv(tables.INPUT / "05_music_metrics_summary.csv").set_index(
         ["model", "variant"]
     )

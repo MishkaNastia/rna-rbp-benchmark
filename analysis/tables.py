@@ -31,6 +31,10 @@ PROBES = {
     "dnabert2_target": "DNABERT-2",
 }
 MUSIC = ("gpool 5k", "centre 5k", "centre 20k")
+MUSIC_VARIANTS = ("real", "permuted")
+# The MuSIC metric panel, in reporting order, and the fixed threshold it is computed at.
+MUSIC_PANEL = ("auroc", "auprc", "accuracy", "macro_f1", "mcc")
+MUSIC_THRESHOLD = 0.5
 
 
 def save(table, folder, name):
@@ -239,7 +243,36 @@ def music_regions():
     return table
 
 
+def music_panel():
+    """Joint MuSIC metric panel at the fixed threshold: mean, SD and RBP count per model and variant.
+
+    Reads ``05_music_metrics_per_rbp.csv`` (written by ``music_metrics.py`` from the saved scores)
+    and checks it against the headline AUROC before summarising.
+    """
+    per = pd.read_csv(INPUT / "05_music_metrics_per_rbp.csv")
+    sizes = per.groupby(["model", "variant"]).size()
+    if (
+        set(sizes.index) != {(m, v) for m in MUSIC for v in MUSIC_VARIANTS}
+        or not sizes.eq(63).all()
+    ):
+        raise ValueError("Expected 63 RBPs per MuSIC model and variant")
+    if not (per.n_windows == 2 * per.n_positives).all():
+        raise ValueError("Expected a 1:1 held-out panel for every RBP")
+    if not (per.threshold == MUSIC_THRESHOLD).all():
+        raise ValueError(f"Expected every MuSIC metric at threshold {MUSIC_THRESHOLD}")
+    headline = pd.read_csv(INPUT / "05_music_headline.csv").set_index(["model", "variant"])
+    mean_auroc = per.groupby(["model", "variant"]).auroc.mean()
+    np.testing.assert_allclose(mean_auroc, headline.auroc[mean_auroc.index], atol=1e-6)
+    grouped = per.groupby(["model", "variant"], sort=False)[list(MUSIC_PANEL)]
+    table = grouped.mean().add_suffix("_mean").join(grouped.std(ddof=1).add_suffix("_sd"))
+    table["n_rbps"] = grouped.size()
+    table["threshold"] = MUSIC_THRESHOLD
+    table = table.loc[[(m, v) for m in MUSIC for v in MUSIC_VARIANTS]].reset_index()
+    save(table, "05_music", "metrics_summary")
+    return table
+
+
 if __name__ == "__main__":
-    for build in (validation, probing, transfer, context, music, music_regions):
+    for build in (validation, probing, transfer, context, music, music_regions, music_panel):
         build()
         print(f"Verified {build.__name__}")

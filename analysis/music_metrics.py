@@ -14,10 +14,11 @@ carry the same metric panel as CORAL and the linear probes. The threshold is the
 were trained and reported at -- the sigmoid's natural cut, fixed in advance, never tuned here;
 ``scripts/music/score.py`` sweeps thresholds separately and records that sweep as a ceiling.
 
-Writes ``figures/05_music_metrics_per_rbp.csv`` (one row per model, variant and RBP) and
-``figures/05_music_metrics_summary.csv`` (mean, standard deviation and the RBP count behind
-them). The recomputed AUROC, AUPRC, balanced accuracy and macro F1 are checked against the
-recorded per-RBP values before anything is written.
+Writes ``figures/05_music_metrics_per_rbp.csv`` (one row per model, variant and RBP). The
+recomputed AUROC, AUPRC, balanced accuracy and macro F1 are checked against the recorded per-RBP
+values before anything is written. The summary (mean, standard deviation and RBP count,
+``figures/05_music_metrics_summary.csv``) is built from that CSV by ``tables.music_panel``, so
+``analysis/reproduce.py`` regenerates it without the saved scores.
 """
 
 import os
@@ -27,7 +28,7 @@ from pathlib import Path
 import metrics as m
 import numpy as np
 import pandas as pd
-from tables import INPUT, MUSIC, save
+from tables import INPUT, MUSIC_PANEL, MUSIC_THRESHOLD, save
 
 #: Directory name on disk -> model label in the tracked CSVs.
 MODELS = {"gpool_5k": "gpool 5k", "centre_5k": "centre 5k", "centre_20k": "centre 20k"}
@@ -37,7 +38,7 @@ VARIANTS = {"real": "real", "identity_control": "permuted"}
 
 #: The decision threshold the models were trained and reported at. Not fitted on the held-out
 #: split, and not swept here.
-THRESHOLD = 0.5
+THRESHOLD = MUSIC_THRESHOLD
 
 #: Recomputed column -> recorded column in figures/05_music_per_rbp.csv.
 RECORDED = {
@@ -47,11 +48,8 @@ RECORDED = {
     "macro_f1": "f1_macro",
 }
 
-#: Reported in this order.
-PANEL = ("auroc", "auprc", "accuracy", "macro_f1", "mcc")
-
 #: Also written out: balanced accuracy is what ``score.py`` recorded, and the check needs it.
-KEPT = (*PANEL, "balanced_accuracy")
+KEPT = (*MUSIC_PANEL, "balanced_accuracy")
 
 
 def per_rbp(root: Path) -> pd.DataFrame:
@@ -106,27 +104,16 @@ def check(table: pd.DataFrame) -> None:
         )
 
 
-def summarise(table: pd.DataFrame) -> pd.DataFrame:
-    """Mean, standard deviation and RBP count per model and variant, for each panel metric."""
-    grouped = table.groupby(["model", "variant"], sort=False)[list(PANEL)]
-    out = grouped.mean().add_suffix("_mean").join(grouped.std(ddof=1).add_suffix("_sd"))
-    out["n_rbps"] = grouped.size()
-    out["threshold"] = THRESHOLD
-    order = [(model, variant) for model in MUSIC for variant in VARIANTS.values()]
-    return out.loc[order].reset_index()
-
-
 def main(root: Path, out: Path | None = None) -> None:
     table = per_rbp(root)
     check(table)
     if out is None:
         save(table, "05_music", "metrics_per_rbp")
-        save(summarise(table), "05_music", "metrics_summary")
     else:
         out.mkdir(parents=True, exist_ok=True)
         table.to_csv(out / "05_music_metrics_per_rbp.csv", index=False)
-        summarise(table).to_csv(out / "05_music_metrics_summary.csv", index=False)
-    print(summarise(table).to_string(index=False))
+    means = table.groupby(["model", "variant"], sort=False)[list(MUSIC_PANEL)].mean()
+    print(means.to_string())
 
 
 if __name__ == "__main__":
