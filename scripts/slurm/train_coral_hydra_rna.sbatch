@@ -6,7 +6,7 @@
 #   A run that hits the wall clock is continued by submitting this script again: it picks up
 #   resume.pt in cfg.paths.coral_hydra_rna_checkpoint_dir and starts after the last whole epoch.
 #SBATCH --job-name=rrb-coral-hydra-rna
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:h100:1   # the cluster requires a GPU type; override with sbatch --gres=
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G

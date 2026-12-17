@@ -10,7 +10,7 @@
 #   Measured (2026-12-12, rtx4090, float32, batch 32): 4-7 min per file with start-up, at most 10 GiB
 #   of GPU memory (longest protein) and 2.4 GB of RAM. rtx3090 waited for hours behind other jobs.
 #SBATCH --job-name=rrb-coral-rna-fm-context
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:rtx4090:1   # the cluster requires a GPU type; override with sbatch --gres=
 #SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --nodes=1

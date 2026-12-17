@@ -4,7 +4,7 @@
 #   defaults: TASK=train (10 epochs, fold 256, about 33 min per epoch on an rtx4090; no resume).
 #   validation only:  sbatch --time=00:30:00 scripts/slurm/train_coral_rna_fm.sbatch evaluate
 #SBATCH --job-name=rrb-coral-rna-fm
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:rtx4090:1   # the cluster requires a GPU type; override with sbatch --gres=
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G

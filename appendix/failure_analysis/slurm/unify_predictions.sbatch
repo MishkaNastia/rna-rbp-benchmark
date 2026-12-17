@@ -23,7 +23,7 @@ W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 
 # The project environment is the pixi env (pixi.toml, pixi.lock), as in scripts/slurm/verify_sequences.sbatch;
-# there is no conda env rna-rbp-benchmark yet (see docs/HANDOFF.md, Open questions).
+# The project environment is the pixi env (pixi.toml, pixi.lock).
 set +u
 eval "$("${PIXI:-$HOME/.pixi/bin/pixi}" shell-hook --frozen --manifest-path "$W/pixi.toml")"
 set -u

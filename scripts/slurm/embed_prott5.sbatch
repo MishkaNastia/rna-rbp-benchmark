@@ -24,8 +24,7 @@ set -euo pipefail
 W="${SLURM_SUBMIT_DIR}"
 cd "$W"
 
-# The project environment is the pixi env (pixi.toml, pixi.lock); there is no conda env
-# rna-rbp-benchmark yet (see docs/HANDOFF.md, Open questions). The gpu environment adds
+# The project environment is the pixi env (pixi.toml, pixi.lock); the gpu environment adds
 # PyTorch, transformers and sentencepiece. Activation scripts read unset variables, so
 # nounset is off while activating.
 set +u

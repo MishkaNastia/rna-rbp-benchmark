@@ -12,7 +12,7 @@
 #     sbatch --qos=job_debug --time=00:20:00 scripts/slurm/hydra_rna_context.sbatch full_length \
 #       encode.limit_inputs=64 context.states_dir=<scratch folder>
 #SBATCH --job-name=rrb-hydra-rna-context
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:h100:1   # the cluster requires a GPU type; override with sbatch --gres=
 #SBATCH --requeue
 #SBATCH --open-mode=append
 #SBATCH --nodes=1

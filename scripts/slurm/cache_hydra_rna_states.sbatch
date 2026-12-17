@@ -4,7 +4,7 @@
 #   defaults: fold 256, full length, --resume (an already finished cache is left alone), rtx4090.
 #   Run verify_hydra_rna.sbatch first; the cache is ~13 GB of float16.
 #SBATCH --job-name=rrb-hydra-rna-cache
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:rtx4090:1   # the cluster requires a GPU type; override with sbatch --gres=
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G

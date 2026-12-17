@@ -6,7 +6,7 @@
 #   Check run (first 2,000 sites, written to <embedding_dir>/debug-2000/MODEL):
 #     sbatch --qos=job_debug --time=00:20:00 scripts/slurm/probing/embed.sbatch rna_fm --limit 2000
 #SBATCH --job-name=rrb-lp-embed
-#SBATCH --gres=gpu:1
+#SBATCH --gres=gpu:rtx4090:1   # the cluster requires a GPU type; override with sbatch --gres=
 #SBATCH --nodes=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
