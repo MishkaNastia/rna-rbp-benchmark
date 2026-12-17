@@ -1,4 +1,9 @@
-"""Score all 63 archived probe prediction sets with a paired gene bootstrap."""
+"""Score all 63 x 5 saved probe prediction sets: AUROC with a gene-bootstrap interval, and the
+threshold metrics at probability 0.5. No refitting. Writes the table tracked as
+``figures/02_probing_per_rbp.csv``::
+
+    python scripts/probing/report.py --root "$RNA_BENCHMARK_ROOT/linear_probing" --out figures/02_probing_per_rbp.csv
+"""
 
 from pathlib import Path
 import argparse
@@ -67,6 +72,22 @@ def interval(values: np.ndarray, prefix: str, level: float = 0.95) -> dict[str, 
     return {f"{prefix}_low": float(low), f"{prefix}_high": float(high)}
 
 
+def threshold_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float = 0.0) -> dict:
+    """Confusion counts and rates at a decision threshold on the probe's logit score.
+
+    The probes' scores are logistic-regression decision values, so 0 is probability 0.5.
+    """
+    y, p = labels == 1, scores > threshold
+    tp, tn = int((p & y).sum()), int((~p & ~y).sum())
+    fp, fn = int((p & ~y).sum()), int((~p & y).sum())
+    tpr, tnr = tp / (tp + fn), tn / (tn + fp)
+    f1_pos, f1_neg = 2 * tp / (2 * tp + fp + fn), 2 * tn / (2 * tn + fn + fp)
+    mcc = (tp * tn - fp * fn) / np.sqrt(float(tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
+    return dict(threshold=threshold, positives=int(y.sum()), accuracy=(tp + tn) / len(y),
+                balanced_accuracy=(tpr + tnr) / 2, macro_f1=(f1_pos + f1_neg) / 2, f1_pos=f1_pos,
+                f1_neg=f1_neg, mcc=mcc, tpr=tpr, tnr=tnr, tp=tp, tn=tn, fp=fp, fn=fn)
+
+
 def evaluate(root):
     features = [
         "dnabert2_target",
@@ -104,9 +125,10 @@ def evaluate(root):
                         **interval(draws, "ci"),
                         test_windows=len(p),
                         test_genes=len(genes),
+                        **threshold_metrics(labels, scores),
                     )
                 )
-    frame = pd.DataFrame(rows)
+    frame = pd.DataFrame(rows).sort_values(["rbp", "feature_set"], ignore_index=True)
     if (
         len(frame) != 315
         or frame.rbp.nunique() != 63
@@ -119,6 +141,8 @@ def evaluate(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="linear_probing directory")
+    parser.add_argument("--out", type=Path, help="CSV to write (default <root>/per_rbp.csv); "
+                        "the tracked copy is figures/02_probing_per_rbp.csv")
     args = parser.parse_args()
     root = args.root or Path(os.environ["RNA_BENCHMARK_ROOT"]) / "linear_probing"
-    evaluate(root).to_csv(root / "per_rbp.csv", index=False)
+    evaluate(root).to_csv(args.out or root / "per_rbp.csv", index=False)
