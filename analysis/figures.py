@@ -355,13 +355,14 @@ def forest_ax(ax, rows, stats, xlabel, annotate=True):
 
 
 def main_figure_1():
-    """Figure 1: CORAL retraining (A) and the two sequence-context strategies (B, C)."""
-    fig = plt.figure(figsize=(7.0, 2.45))
-    gs = fig.add_gridspec(1, 3, width_ratios=(0.9, 1.05, 0.95), wspace=0.85)
-    ax_a, ax_b, ax_c = (fig.add_subplot(gs[0, i]) for i in range(3))
+    """Figure 1: the two sequence-context strategies (A, B).
 
-    selected_ax(ax_a)
-    panel_label(ax_a, "A", x=-0.3, y=1.22)
+    Pair-level validation is a table in the manuscript, not a panel: selected_ax() draws the same
+    numbers for anyone who wants them as a figure.
+    """
+    fig = plt.figure(figsize=(5.1, 2.3))
+    gs = fig.add_gridspec(1, 2, width_ratios=(1.05, 0.95), wspace=0.8)
+    ax_b, ax_c = fig.add_subplot(gs[0, 0]), fig.add_subplot(gs[0, 1])
 
     transfer_ax(ax_b, "auroc", legend=False)
     handles, labels = ax_b.get_legend_handles_labels()
@@ -372,14 +373,14 @@ def main_figure_1():
     for tick in ax_b.get_xticklabels():
         tick.set_rotation(45)
         tick.set_ha("right")
-    panel_label(ax_b, "B", x=-0.26, y=1.22)
+    panel_label(ax_b, "A", x=-0.26, y=1.22)
 
     context_ax(ax_c, "auroc", labels=["RNA-FM\n1,001 nt", "HydraRNA short\n1,001 nt",
                                       "HydraRNA short\nfull gene", "HydraRNA long\n1,001 nt",
                                       "HydraRNA long\n4,095 nt", "HydraRNA long\n10,239 nt"])
     ax_c.tick_params(axis="y", labelsize=6.5)
     ax_c.set_xlabel("ΔAUROC vs. 201-nt encoding")
-    panel_label(ax_c, "C", x=-0.5, y=1.22)
+    panel_label(ax_c, "B", x=-0.5, y=1.22)
     save(fig, "fig1_coral_context")
 
 
