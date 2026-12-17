@@ -24,7 +24,7 @@ Writes, next to the tables they are derived from:
 * figures/06_statistics_paired.csv        one row per paired or one-sample comparison
 * figures/06_statistics_associations.csv  Spearman associations across RBPs
 * figures/06_statistics_heterogeneity.csv between-RBP spread versus within-RBP uncertainty
-* figures/02_probing_delta_per_rbp.csv    per-RBP probe AUROC, gains over one-hot, GC shift
+* figures/02_probing_delta_per_rbp.csv    per-RBP probe AUROC and gains over one-hot
 """
 
 import numpy as np
@@ -143,16 +143,12 @@ def context_tests(rng):
 def probe_tables():
     per = pd.read_csv(INPUT / "02_probing_per_rbp.csv")
     wide = per.pivot(index="rbp", columns="feature_set", values="auroc")
-    gc = pd.read_csv(INPUT / "02_probing_gc_shift.csv").set_index("rbp")
-    if set(gc.index) != set(wide.index):
-        raise ValueError("GC shift table must cover the 63 probe RBPs")
     table = wide.rename(columns=lambda c: f"auroc_{c}")
     for key in PROBE_LMS:
         table[f"delta_{key}"] = wide[key] - wide.onehot
-    table["gc_shift"] = gc.gc_shift
     table["test_windows"] = per.groupby("rbp").test_windows.first()
     table.reset_index().to_csv(OUT / "02_probing_delta_per_rbp.csv", index=False)
-    return per, wide, gc.gc_shift
+    return per, wide
 
 
 def probe_tests(wide, rng):
@@ -195,16 +191,12 @@ def spearman(name, x, y, population):
             "p": p}
 
 
-def associations(wide, gc, music):
+def associations(wide, music):
     pop = "63 HepG2 RBPs"
     rows = []
     for k, label in PROBE_LMS.items():
         delta = wide[k] - wide.onehot
         rows.append(spearman(f"{label} gain over one-hot vs. one-hot AUROC", delta, wide.onehot, pop))
-        rows.append(spearman(f"{label} gain over one-hot vs. GC shift", delta, gc[wide.index], pop))
-    for k in ["onehot", *PROBE_LMS]:
-        label = PROBE_LMS.get(k, "One-hot")
-        rows.append(spearman(f"{label} probe AUROC vs. GC shift", wide[k], gc[wide.index], pop))
     cols = ["onehot", *PROBE_LMS]
     rho = wide[cols].corr(method="spearman").to_numpy()[np.triu_indices(len(cols), 1)]
     rows.append({"association": "Per-RBP AUROC between the five probe representations (min)",
@@ -258,12 +250,12 @@ def heterogeneity(per, wide):
 
 def main():
     rng = np.random.default_rng(SEED)
-    per, wide, gc = probe_tables()
+    per, wide = probe_tables()
     music_table, music = music_tests(wide, rng)
     tests = pd.concat([transfer_tests(rng), context_tests(rng), probe_tests(wide, rng), music_table],
                       ignore_index=True)
     tests.to_csv(OUT / "06_statistics_paired.csv", index=False)
-    associations(wide, gc, music).to_csv(OUT / "06_statistics_associations.csv", index=False)
+    associations(wide, music).to_csv(OUT / "06_statistics_associations.csv", index=False)
     heterogeneity(per, wide).to_csv(OUT / "06_statistics_heterogeneity.csv", index=False)
     return tests
 

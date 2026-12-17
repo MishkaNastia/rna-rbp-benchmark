@@ -272,15 +272,15 @@ def statistics_tables():
     rows = []
     for name, rbps in (("Largest RNA-FM gains", order.index[::-1][:6]),
                        ("Smallest RNA-FM gains", order.index[:6])):
-        rows.append([rf"\multicolumn{{6}}{{l}}{{\emph{{{name}}}}}"])
+        rows.append([rf"\multicolumn{{5}}{{l}}{{\emph{{{name}}}}}"])
         rows += [[rbp, f(delta.auroc_onehot[rbp]), f(delta.auroc_rna_fm_target[rbp]),
-                  f(delta.delta_rna_fm_target[rbp], sign=True), f(delta.gc_shift[rbp], sign=True),
+                  f(delta.delta_rna_fm_target[rbp], sign=True),
                   f(gap[rbp], sign=True)] for rbp in rbps]
-    rows.append([r"\multicolumn{6}{l}{\emph{Largest MuSIC centre-20k deficits relative to the RNA-FM probe}}"])
+    rows.append([r"\multicolumn{5}{l}{\emph{Largest MuSIC centre-20k deficits relative to the RNA-FM probe}}"])
     rows += [[rbp, f(delta.auroc_onehot[rbp]), f(delta.auroc_rna_fm_target[rbp]),
-              f(delta.delta_rna_fm_target[rbp], sign=True), f(delta.gc_shift[rbp], sign=True),
+              f(delta.delta_rna_fm_target[rbp], sign=True),
               f(gap[rbp], sign=True)] for rbp in gap.index[:6]]
-    write("probe_extremes", ["RBP", "One-hot", "RNA-FM", r"$\Delta$ RNA-FM", "GC shift",
+    write("probe_extremes", ["RBP", "One-hot", "RNA-FM", r"$\Delta$ RNA-FM",
                              r"MuSIC $-$ RNA-FM"], rows)
 
 
