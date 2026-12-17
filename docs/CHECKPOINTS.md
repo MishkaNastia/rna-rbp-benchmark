@@ -23,8 +23,12 @@ Notes:
 
 - **CORAL heads** are dictionaries `{'trainable_state_dict', 'arguments'}`. The encoder weights
   are not included, and loading them needs the base encoders listed. All four were trained with
-  AdamW at lr 1e-5, linear decay with 5% warm-up, 10 epochs, seed 42, 1,001-nt windows with
-  stride 500, and the log-mean-exp pair margin. The training arguments are archived in
+  AdamW at lr 1e-5, linear decay with 5% warm-up, 10 epochs, one pair per step and bf16
+  autocast. DNABERT-2, RNA-FM and RiNALMo-mega read 1,001-nt windows with stride 500 pooled by
+  the log-mean-exp pair margin; HydraRNA reads every RNA whole. The configured seed is 42; the
+  effective PyTorch seed of the RNA-FM and RiNALMo-mega runs is 1016, because `multimolecule`
+  reseeds on import. Trainable parameters, from the training logs: 40,075,010 (DNABERT-2),
+  39,976,706 (RNA-FM, RiNALMo-mega), 40,271,618 (HydraRNA). The training arguments are archived in
   [`conf/coral_runs/`](../conf/coral_runs). Their per-epoch
   metrics are in [`figures/01_validation_epochs.csv`](../figures/01_validation_epochs.csv).
 - **Release assets.** All seven heads are served from the GitHub release

@@ -20,7 +20,10 @@ def test_archive(monkeypatch, tmp_path):
     assert tables.validation().selected_epoch.iloc[:4].tolist() == [3, 4, 4, 3]
     assert len(tables.context()) == 6
     assert {p.name for p in tmp_path.glob("*.csv")} >= {
-        "03_transfer_paired.csv", "05_music_permutation.csv", "05_music_regions_summary.csv"}
+        "03_transfer_paired.csv",
+        "05_music_permutation.csv",
+        "05_music_regions_summary.csv",
+    }
     assert "05_music_metrics_summary.csv" in {p.name for p in tmp_path.glob("*.csv")}
     assert len(list(tmp_path.glob("*.csv"))) == 11
 
@@ -57,7 +60,7 @@ def test_scoring():
     p = np.array([0.2, 0.1, 0.6, 0.4, 0.7, 0.9])
     y = np.array([0, 0, 0, 1, 1, 1])
     frame = pd.DataFrame(
-        dict(probability=p, margin=np.log(p / (1 - p)), prediction=(p >= 0.5).astype(int))
+        {"probability": p, "margin": np.log(p / (1 - p)), "prediction": (p >= 0.5).astype(int)}
     )
     values = point(y, frame)
     assert values["auroc"] == pytest.approx(8 / 9)
@@ -71,8 +74,13 @@ def test_figures(tmp_path, monkeypatch):
     for plot in figures.ALL:
         plot()
     pngs = {p.name for p in tmp_path.glob("*.png")}
-    assert {"01_validation_mcc.png", "02_probing_auroc.png", "03_transfer_auroc.png",
-            "04_context_auroc.png", "05_music_auroc.png"} <= pngs
+    assert {
+        "01_validation_mcc.png",
+        "02_probing_auroc.png",
+        "03_transfer_auroc.png",
+        "04_context_auroc.png",
+        "05_music_auroc.png",
+    } <= pngs
     assert all((tmp_path / n).read_bytes().startswith(b"\x89PNG") for n in pngs)
 
 
@@ -95,8 +103,11 @@ def test_statistics(tmp_path, monkeypatch):
     assert row["mean"] == pytest.approx(reference["mean"], abs=1e-12)
     assert row.wilcoxon_p == pytest.approx(reference.wilcoxon_p, rel=1e-5)
     assert {p.name for p in tmp_path.glob("*.csv")} == {
-        "06_statistics_paired.csv", "06_statistics_associations.csv",
-        "06_statistics_heterogeneity.csv", "02_probing_delta_per_rbp.csv"}
+        "06_statistics_paired.csv",
+        "06_statistics_associations.csv",
+        "06_statistics_heterogeneity.csv",
+        "02_probing_delta_per_rbp.csv",
+    }
 
 
 def test_checkpoint_install(tmp_path, monkeypatch):

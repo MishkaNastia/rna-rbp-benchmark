@@ -357,10 +357,11 @@ def test_the_encoder_refuses_states_that_do_not_fit(coral_repo) -> None:
 
 # --- the collaborator's protocol -------------------------------------------------------------------------
 # The variant is only a fair comparison if it trains the way the collaborator's RNA-FM run did, so the
-# settings we share with him are checked against the arguments his own run saved. The windowing
-# keys (window_length, window_stride) are deliberately absent here: full-length is the change.
+# shared settings are checked against the arguments that run saved (archived in conf/coral_runs/).
+# The windowing keys (window_length, window_stride) are deliberately absent here: full-length is
+# the change.
 
-MISAAC_ARGUMENTS = Path("results/coral_rna_fm/componentwise_splits_60_80/fold_256/arguments.txt")
+RNA_FM_ARGUMENTS = Path(__file__).resolve().parents[1] / "conf/coral_runs/arguments_rna_fm.txt"
 SHARED_SETTINGS = {
     "epochs": ("train", "epochs", int),
     "lr": ("train", "lr", float),
@@ -375,11 +376,9 @@ SHARED_SETTINGS = {
 
 
 def test_the_protocol_matches_the_collaborators_rna_fm_run() -> None:
-    """Every setting shared with the collaborator's run has his value in our config."""
-    if not MISAAC_ARGUMENTS.exists():
-        pytest.skip(f"{MISAAC_ARGUMENTS} is not here")
+    """Every setting shared with the collaborator's run has that run's value in our config."""
     saved = dict(
-        line.split("=", 1) for line in MISAAC_ARGUMENTS.read_text().splitlines() if "=" in line
+        line.split("=", 1) for line in RNA_FM_ARGUMENTS.read_text().splitlines() if "=" in line
     )
     cfg = load_config("coral_hydra_rna")
     differences = {
@@ -483,20 +482,15 @@ def tiny_fold(tmp_path: Path, lengths: tuple[int, ...] = (9, 12, 7, 15)):
                 "seed": 42,
                 "overwrite": False,
             },
-            "evaluate": {"checkpoint": None},
         }
     )
 
 
 def test_a_whole_training_run(coral_repo: None, tmp_path: Path) -> None:
-    """Two epochs write the metrics and one checkpoint per epoch, and can be evaluated."""
+    """Two epochs write the metrics and one checkpoint per epoch."""
     import csv as csv_module
 
-    from src.coral_pipeline.train_hydra_rna import (
-        RESUME_NAME,
-        evaluate_hydra_rna,
-        train_hydra_rna,
-    )
+    from src.coral_pipeline.train_hydra_rna import RESUME_NAME, train_hydra_rna
 
     cfg = tiny_fold(tmp_path)
     result_dir = train_hydra_rna(cfg)
@@ -519,7 +513,6 @@ def test_a_whole_training_run(coral_repo: None, tmp_path: Path) -> None:
     ]
     saved = torch.load(checkpoints / "epoch-2.pt", map_location="cpu", weights_only=False)
     assert set(saved) == {"trainable_state_dict", "arguments"}  # the collaborator's format
-    assert evaluate_hydra_rna(cfg).keys() == {"loss", "accuracy", "f1", "mcc"}
 
 
 def test_a_finished_run_is_resumed_and_never_overwritten(coral_repo: None, tmp_path: Path) -> None:

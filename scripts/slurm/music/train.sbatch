@@ -12,7 +12,8 @@
 #SBATCH --job-name=rrb-music-train
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-# A GPU type is required here: some schedulers refuse a bare gpu:1. This is the GPU the reported runs trained on (NVIDIA H100 NVL);
+# A GPU type is required here: some schedulers refuse a bare gpu:1. The centre runs trained on an
+# NVIDIA H100 NVL, the gpool runs on an RTX 4090;
 # override it with `sbatch --gres=gpu:<type>:1`.
 #SBATCH --gres=gpu:h100:1
 #SBATCH --cpus-per-task=16

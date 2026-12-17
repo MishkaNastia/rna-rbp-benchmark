@@ -53,18 +53,29 @@ PER_RBP = {k: k for k in ("auroc", "auprc", "balanced_accuracy", "f1_macro")}
 
 
 def parse_args():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", type=Path, default=None,
-                    help="default: $RNA_BENCHMARK_ROOT, else ~/rna_benchmark")
-    ap.add_argument("--model", action="append", choices=MODELS,
-                    help="repeatable; default: all three")
-    ap.add_argument("--reference", choices=("figures", "results"), default="figures",
-                    help="what to compare against (default: the CSVs in figures/)")
-    ap.add_argument("--tolerance", type=float, default=None,
-                    help="largest accepted absolute difference. Default: 1e-6 against figures/ "
-                         "(six-decimal rounding costs up to 5e-7), 1e-9 against results/ "
-                         "(scoring is deterministic)")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--root", type=Path, default=None, help="default: $RNA_BENCHMARK_ROOT, else ~/rna_benchmark"
+    )
+    ap.add_argument(
+        "--model", action="append", choices=MODELS, help="repeatable; default: all three"
+    )
+    ap.add_argument(
+        "--reference",
+        choices=("figures", "results"),
+        default="figures",
+        help="what to compare against (default: the CSVs in figures/)",
+    )
+    ap.add_argument(
+        "--tolerance",
+        type=float,
+        default=None,
+        help="largest accepted absolute difference. Default: 1e-6 against figures/ "
+        "(six-decimal rounding costs up to 5e-7), 1e-9 against results/ "
+        "(scoring is deterministic)",
+    )
     return ap.parse_args()
 
 
@@ -105,8 +116,9 @@ def differences(new: dict, old: dict) -> list[tuple[str, float, float]]:
     rows = []
     for variant in sorted(set(new) & set(old)):
         for key in HEADLINE:
-            rows.append((f"{variant}.{key}", new[variant]["headline"][key],
-                         old[variant]["headline"][key]))
+            rows.append(
+                (f"{variant}.{key}", new[variant]["headline"][key], old[variant]["headline"][key])
+            )
         shared = sorted(set(new[variant]["per_rbp"]) & set(old[variant]["per_rbp"]))
         if len(shared) != 63:
             raise SystemExit(f"expected 63 RBPs on both sides, matched {len(shared)}")
@@ -134,13 +146,17 @@ def compare_predictions(new: Path, old: Path, tol: float) -> list[str]:
         if x.shape != y.shape:
             report.append(f"  predictions[{key}]: shape {x.shape} vs reported {y.shape}  MISMATCH")
         elif x.dtype.kind in "fc" and y.dtype.kind in "fc":
-            worst = float(np.max(np.abs(x.astype("float64") - y.astype("float64")))) if x.size else 0.0
+            worst = (
+                float(np.max(np.abs(x.astype("float64") - y.astype("float64")))) if x.size else 0.0
+            )
             flag = "" if worst <= tol else "  MISMATCH"
             report.append(f"  predictions[{key}]: {x.size:,d} values, max |diff| {worst:.3g}{flag}")
         else:
             same = bool((x == y).all()) if x.size else True
-            report.append(f"  predictions[{key}]: {x.size:,d} values, identical={same}"
-                          + ("" if same else "  MISMATCH"))
+            report.append(
+                f"  predictions[{key}]: {x.size:,d} values, identical={same}"
+                + ("" if same else "  MISMATCH")
+            )
     for key in sorted(set(b.files) - set(a.files)):
         report.append(f"  predictions[{key}]: in the reported file only")
     return report
@@ -149,8 +165,10 @@ def compare_predictions(new: Path, old: Path, tol: float) -> list[str]:
 def main() -> None:
     args = parse_args()
     root = args.root or Path(os.environ.get("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark"))
-    tol = args.tolerance if args.tolerance is not None else (
-        1e-6 if args.reference == "figures" else 1e-9
+    tol = (
+        args.tolerance
+        if args.tolerance is not None
+        else (1e-6 if args.reference == "figures" else 1e-9)
     )
     print(f"reference: {args.reference}, tolerance {tol:g}")
     failures, compared = 0, 0
@@ -162,8 +180,11 @@ def main() -> None:
             print(f"  no rescoring at {new_json}, skipped")
             continue
         compared += 1
-        old = (csv_reference(model) if args.reference == "figures"
-               else json_reference(root / "results" / "music" / model / REPORTED[model]))
+        old = (
+            csv_reference(model)
+            if args.reference == "figures"
+            else json_reference(root / "results" / "music" / model / REPORTED[model])
+        )
         rows = differences(json_reference(new_json), old)
         bad = [r for r in rows if abs(r[1] - r[2]) > tol]
         for label, a, b in rows:
@@ -172,12 +193,15 @@ def main() -> None:
                 flag = "" if abs(diff) <= tol else "  MISMATCH"
                 print(f"  {label:44} {a:.10f}  reported {b:.10f}  diff {diff:+.2e}{flag}")
         worst = max(rows, key=lambda r: abs(r[1] - r[2]))
-        print(f"  largest of {len(rows)} compared values: {worst[0]} "
-              f"{worst[1]:.10f} vs {worst[2]:.10f} ({worst[1] - worst[2]:+.2e})")
+        print(
+            f"  largest of {len(rows)} compared values: {worst[0]} "
+            f"{worst[1]:.10f} vs {worst[2]:.10f} ({worst[1] - worst[2]:+.2e})"
+        )
         if args.reference == "results":
             for line in compare_predictions(
                 new_dir / "heldout_predictions.npz",
-                root / "predictions" / "music" / model / "heldout_predictions.npz", tol
+                root / "predictions" / "music" / model / "heldout_predictions.npz",
+                tol,
             ):
                 print(line)
                 if "MISMATCH" in line:

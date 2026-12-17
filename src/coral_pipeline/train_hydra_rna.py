@@ -19,7 +19,6 @@ from src.coral_pipeline.loading import add_coral_repo
 from src.coral_pipeline.train_rna_fm import (
     METRIC_COLUMNS,
     load_fold_protein_states,
-    load_trainable_state,
     run_epoch,
 )
 
@@ -218,31 +217,3 @@ def train_hydra_rna(cfg: DictConfig) -> Path:
     best = max((row for row in rows if row["phase"] == "validation"), key=lambda r: r["mcc"])
     log.info("best validation epoch %d: %s", best["epoch"], best)
     return result_dir
-
-
-def evaluate_hydra_rna(cfg: DictConfig) -> dict[str, float]:
-    """Score the fold's validation pairs with ``cfg.evaluate.checkpoint``.
-
-    Parameters
-    ----------
-    cfg
-        Config of the ``coral_hydra_rna`` task. With ``evaluate.checkpoint`` unset, the last
-        ``epoch-<N>.pt`` of our own run is used.
-
-    Returns
-    -------
-    dict
-        ``loss``, ``accuracy``, ``f1`` and ``mcc``, as in a validation row of ``metrics.csv``.
-    """
-    model, loaders, device = _setup(cfg, ("val",))
-    checkpoint = cfg.evaluate.checkpoint
-    if not checkpoint:
-        folder = _fold_dir(cfg.paths.coral_hydra_rna_checkpoint_dir, cfg)
-        found = sorted(folder.glob("epoch-*.pt"), key=lambda p: int(p.stem.split("-")[1]))
-        if not found:
-            raise ValueError(f"{folder} holds no epoch-<N>.pt; set evaluate.checkpoint")
-        checkpoint = found[-1]
-    load_trainable_state(model, checkpoint)
-    row = run_epoch(model, loaders["val"], device, loss_fn=pair_loss)
-    log.info("%s on %s/val.csv: %s", checkpoint, cfg.fold.dir, row)
-    return row

@@ -48,10 +48,10 @@ Example
 -------
 ::
 
-    python parquet_to_music_fasta.py \
+    python scripts/music/to_fasta.py \
         --sequences-dir "$RNA_BENCHMARK_ROOT/sequences/L201" \
         --out-dir       "$RNA_BENCHMARK_SCRATCH/music_data/within_species" \
-        --rbp-list      rbps_train50.txt \
+        --rbp-list      conf/music/rbps.txt \
         --n-per-class   5000 \
         --seed          0
 """

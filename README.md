@@ -19,6 +19,44 @@ of the target nucleotide from four RNA language models, against a positional one
 model shared across 63 RBPs, with two readouts and a protein-permutation control. A CPU-only
 analysis layer turns the saved per-RBP results into the summary tables, statistics and figures.
 
+## Quick start
+
+Regenerating every summary table, statistic and figure from the saved results needs only this
+repository, Python 3.11 or later and a CPU (about 10 s, offline after installation):
+
+```bash
+git clone https://github.com/MishkaNastia/rna-rbp-benchmark.git
+cd rna-rbp-benchmark
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements-figures.txt
+python analysis/reproduce.py      # checks the saved inputs, recomputes statistics, redraws figures/
+```
+
+The script fails if a saved input CSV is missing or altered. It rewrites the derived CSVs and
+figures in `figures/` in place. In the pixi environment (`pixi run python analysis/reproduce.py`)
+they come out byte-identical to the committed files; with the pip pins above, the numbers agree to
+floating-point precision (see [Analysis and reproducibility](#analysis-and-reproducibility)) and
+only the figure files differ byte-wise.
+
+Everything upstream of the saved results (inference, training, dataset construction) needs GPUs
+and, for the eCLIP sites, lab-internal data; see [Reproducibility limitations](#reproducibility-limitations).
+
+## Experiments
+
+| Experiment | Configuration | Entry points | Weights (`download_weights.py --experiment`) | Result CSVs in `figures/` |
+|---|---|---|---|---|
+| Released CORAL, fold-2161 check | overlay job | `jobs/validate_released.sbatch` | `coral` | `01_validation_{predictions,released}` |
+| Released CORAL on eCLIP, 101–1,001-nt windows | overlay jobs | `jobs/predict_released.sbatch`, `jobs/coral_eclip_length_classification_metrics.sbatch`, `analysis/rescore.py` | `eclip` | `03_transfer_{units,supplement}` |
+| CORAL heads on frozen DNABERT-2, RNA-FM, RiNALMo-mega, HydraRNA | [`conf/coral_runs/`](conf/coral_runs), [`conf/coral_hydra_rna.yaml`](conf/coral_hydra_rna.yaml) | `jobs/train_frozen.sbatch`, `scripts/slurm/train_coral_hydra_rna.sbatch`; eCLIP: `jobs/predict_frozen.sbatch`, `jobs/score_frozen.sbatch` | `coral` | `01_validation_history`, `03_transfer_*` |
+| Context, RNA-FM | [`conf/coral_rna_fm_context.yaml`](conf/coral_rna_fm_context.yaml) | `scripts/slurm/{predict,compare}_coral_rna_fm_context.sbatch` | `context` | `04_context_*` |
+| Context, HydraRNA | [`conf/coral_hydra_rna_context.yaml`](conf/coral_hydra_rna_context.yaml) | `scripts/prepare_coral_hydra_rna_context.py`, `scripts/slurm/hydra_rna_context.sbatch`, `scripts/compare_coral_hydra_rna_context.py` | `context` | `04_context_*` |
+| Target-nucleotide linear probes and one-hot baseline | [`conf/probing/`](conf/probing) | `scripts/probing/*.py`, `scripts/slurm/probing/*.sbatch` | `probing` (none to fit) | `02_probing_per_rbp` |
+| MuSIC, joint 63-RBP model | [`scripts/slurm/music/`](scripts/slurm/music) (`env.sh`, `train.sbatch` variants) | `scripts/music/*.py`, `scripts/slurm/music/*.sbatch` | `music` | `05_music_*` |
+| Statistics and figures | [`conf/figures.sha256`](conf/figures.sha256) | `analysis/reproduce.py` | none | all derived CSVs, `06_statistics_*`, every figure |
+
+`jobs/` is the CORAL overlay ([`external/coral_overlay/rna_fm_overlay/jobs/`](external/coral_overlay/rna_fm_overlay/jobs)),
+installed into a CORAL clone as described under [CORAL](#coral).
+
 ## Repository structure
 
 ```text
@@ -123,8 +161,9 @@ supplied by the Luisier Lab (University of Bern) and are lab-internal.
 `github.com/AI-for-RNA-Biology/rbpkit`). It maps crosslinks onto strand-oriented gene sequences,
 draws matched controls and splits by gene:
 
-- **Positives:** nucleotides with at least one replicate-1 crosslink, capped at 150,000 per RBP
-  and cell line.
+- **Positives:** nucleotides with at least one replicate-1 crosslink. `max_pos: 150000` caps
+  positives and controls together, so at most 75,000 positives per RBP and cell line were
+  targeted; 21,450–65,212 were kept after control matching.
 - **Controls:** nucleotides at least 512 nt from any crosslink of the same RBP and cell line in
   either replicate, drawn within (gene, region, relative region position, centre nucleotide)
   groups, giving 1:1 classes by construction. They are assay-derived, not verified non-binding
@@ -225,9 +264,14 @@ sbatch --wait jobs/setup_coral_ubelix.sbatch && sbatch --wait jobs/setup_rna_fm_
 
 The released checkpoint `coral-epoch-9` and the component-wise 60/80 folds come from the
 authors' Zenodo records (upstream code pinned at `2ad656c8`). Before using the model on eCLIP
-data, it is scored on the public fold-2161 validation pairs twice: once with the original protein
-tower, and once with cached protein token states. This confirms that the cached-protein inference
-used downstream reproduces the original predictions.
+data, it is scored on the 4,196 public fold-2161 validation pairs with the original protein tower
+(`01_validation_predictions.csv`). These pairs overlap CORAL's training data, so this is an
+implementation check, not a generalisation result. A second pass with cached protein token
+states, the path used on eCLIP, agreed to a maximum probability difference of 1.0e-6 with no
+changed prediction; that comparison was run with scripts not included here, and only its record
+(lab-internal `parity.json`) remains. The job writes `results/validation_2161/direct.csv`;
+`scripts/export_coral_results.py` reads the reported copy from
+`CORAL/results/public_componentwise_fold2161_final_checkpoint_parity/direct.csv`.
 
 ```bash
 cd "$CORAL_REPO" && sbatch --wait jobs/validate_released.sbatch
@@ -249,24 +293,34 @@ sbatch --wait jobs/cache_all_rbp_finetuned_esm2.sbatch             # protein sta
 for length in 101 201 401 801 1001; do
   WINDOW_LENGTH="$length" sbatch --wait jobs/predict_released.sbatch
 done
+sbatch --wait --array=0-4 jobs/coral_eclip_length_classification_metrics.sbatch  # full-population metrics
 cd "$BENCH"
 pixi run python analysis/rescore.py "$SEQUENCES_DIR" "$CORAL_STATE_ROOT/results" generated/rescored
 ```
 
-Predictions land in `$CORAL_STATE_ROOT/results/eclip_l<length>_test_attention_profiles/<RBP>/`,
-and `analysis/rescore.py` writes the matched-site metrics.
+Predictions land in `$CORAL_STATE_ROOT/results/eclip_l<length>_test_attention_profiles/<RBP>/`.
+`analysis/rescore.py` writes the matched-site metrics (`03_transfer_units.csv`); the metrics job
+writes each run's full-population metrics with gene-bootstrap intervals (1,000 resamples, seed
+42) to `eclip_l<length>_test_classification_metrics/`, which `scripts/export_coral_results.py`
+collects into `03_transfer_supplement.csv`. Windows of more than 512 DNABERT-2 tokens are skipped,
+as in the original runs (14 sites at 1,001 nt).
 
 ### Retraining CORAL with alternative RNA encoders
 
 The RNA encoder is replaced by a frozen pretrained model — DNABERT-2, RNA-FM, RiNALMo-mega or
 HydraRNA — while the protein states stay frozen too, taken from the released CORAL's LoRA ESM-2.
 Only the interaction head is trained (about 40 M parameters): an RNA projection to 768
-dimensions, two bidirectional cross-attention layers, the pooler and the classifier. Long RNAs
-are tiled into 1,001-nt windows with stride 500; a pair's margin is the log-mean-exp of its
-window margins, with binary cross-entropy on that pair margin. Training uses CORAL fold 256
-(24,100 training and 3,744 validation pairs), AdamW at learning rate 1e-5 with linear decay and
-5% warm-up, 10 epochs, seed 42, and the checkpoint with the highest validation MCC is selected.
-The exact arguments of all four runs are archived in [`conf/coral_runs/`](conf/coral_runs).
+dimensions, two bidirectional cross-attention layers, the pooler and the classifier. For
+DNABERT-2, RNA-FM and RiNALMo-mega, long RNAs are tiled into 1,001-nt windows with stride 500
+and a pair's margin is the log-mean-exp of its window margins; HydraRNA encodes every RNA whole
+(at most 10,240 nt; the longest in the fold is 5,999 nt). The loss is binary cross-entropy on the
+pair margin. Training uses CORAL fold 256 (24,100 training and 3,744 validation pairs), one pair
+per step, AdamW (PyTorch default weight decay 0.01) at learning rate 1e-5 with linear decay and
+5% warm-up, bf16 autocast, 10 epochs, and the checkpoint with the highest validation MCC is
+selected (epochs 3, 4, 4 and 3). The configured seed is 42; importing `multimolecule` reseeds
+PyTorch to 1016, so the effective seed of the RNA-FM and RiNALMo-mega runs is 1016 (the runs are
+still deterministic). The exact arguments of all four runs are archived in
+[`conf/coral_runs/`](conf/coral_runs).
 
 The four selected heads are published in release `weights-v1` and are placed by
 `download_weights.py --experiment coral`, so eCLIP inference can be run without retraining:
@@ -274,7 +328,10 @@ The four selected heads are published in release `weights-v1` and are placed by
 ```bash
 export CHECKPOINT_ROOT="$RNA_BENCHMARK_ROOT/checkpoints"
 cd "$CORAL_REPO"
-for model in dnabert2 rna_fm rinalmo_mega; do sbatch --wait jobs/predict_frozen.sbatch "$model"; done
+for model in dnabert2 rna_fm rinalmo_mega; do
+  sbatch --wait jobs/predict_frozen.sbatch "$model"   # eCLIP scores, 1,001-nt windows
+  sbatch --wait jobs/score_frozen.sbatch "$model"     # full-population metrics
+done
 ```
 
 To retrain them from scratch:
@@ -404,9 +461,13 @@ pixi run python scripts/music/compare_rescored.py        # 514 values per model 
 # Full pipeline from the rbpkit site tables
 sbatch scripts/slurm/embed_prott5.sbatch                              # ProtT5 protein embeddings
 pixi run python scripts/music/to_fasta.py \
-  --sequences-dir "$SEQUENCES_DIR" --out-dir "$MUSIC_DATA/within_species" \
+  --sequences-dir "$SEQUENCES_DIR" --out-dir "$MUSIC_DATA" \
   --rbp-list conf/music/rbps.txt --n-per-class 5000 --val-per-class 1250 \
   --splits train val test
+pixi run python scripts/music/to_fasta.py \
+  --sequences-dir "$SEQUENCES_DIR" --out-dir "$MUSIC_DATA_20K" \
+  --rbp-list conf/music/rbps.txt --n-per-class 20000 --val-per-class 1250 \
+  --splits train val test                                            # centre_20k data set
 g++ -O2 -o external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2 \
        external/music/data_gerenate/fold_str_annotion/parse_secondary_structure_v2.cpp
 sbatch --array=0-62 scripts/slurm/music/fold_rna.sbatch               # RNAfold dot-brackets
@@ -418,7 +479,11 @@ done
 ```
 
 `gpool_5k` is the second phase of a two-phase schedule and reads phase 1's checkpoint, so
-`gpool_5k_pretrain` must finish first; the two centre runs are independent. Scoring writes
+`gpool_5k_pretrain` must finish first; the two centre runs are independent. The training
+subsample is drawn once (seed 0), not per epoch; at the 20k cap EIF3D, GRWD1 and UCHL5 have
+fewer than 20,000 windows per class. The training loop skips batches with non-finite gradients:
+this happened only in `centre_20k` (about 12% of steps), and the `gpool_5k` and `centre_5k` runs
+used a version of the loop without the skip. Scoring writes
 `heldout_scores[_control].json` and `heldout_predictions.npz` without touching the reported
 outputs, and fails on its own if the pooled AUROC has moved from the published value.
 Retrained checkpoints will not reproduce the published numbers digit for digit, because the
@@ -463,11 +528,7 @@ encoder are publicly downloadable, but inference also needs the prepared eCLIP s
 are lab-internal, and a GPU. The commands are in the pipeline sections above.
 
 **3. The complete pipeline** — dataset construction (`rbpkit`, lab-internal; the build commit was
-not recorded), embedding extraction, training and scoring. Budget, from the job logs: 2.2–18.6
-GPU-hours per CORAL head, 10.5 and 12.0 GPU-hours for the RNA-FM and HydraRNA context runs, 12.4
-GPU-hours of embedding plus 7.4 CPU-hours of fitting for the probes, and 2.6–11.7 GPU-hours per
-MuSIC model. The CORAL prediction trees alone are about 160 GB and the MuSIC RNA caches up to
-1.29 TB.
+not recorded), embedding extraction, training and scoring. See the limitations below.
 
 Each input CSV is written by one export command from its experiment's saved outputs:
 
@@ -488,7 +549,44 @@ code, and is the quickest check that an environment is sound:
 ```bash
 pixi run python -m pytest -q
 OPENBLAS_NUM_THREADS=1 python -m pytest tests/music -q    # in the MuSIC environment
+python -m pytest -m coral -q                             # in the coral environment, real weights
 ```
+
+## Computational requirements
+
+| Step | Hardware | Cost (from the job logs) |
+|---|---|---|
+| Statistics and figures | any CPU | about 10 s |
+| Test suite | CPU | about 2 min |
+| CORAL heads, training | 1 GPU (RTX 4090 or H100 requested) | 2.2–18.6 GPU-hours per head |
+| Context experiments | 1 GPU | 10.5 (RNA-FM) and 12.0 (HydraRNA) GPU-hours |
+| Linear probes | 1 GPU for embedding, then CPU | 12.4 GPU-hours, 7.4 CPU-hours |
+| MuSIC, training | 1 GPU (RTX 4090 for `gpool`, H100 NVL for `centre`) | 2.6–11.7 GPU-hours per model |
+| MuSIC, scoring | 1 GPU | about 9 min per model |
+
+Storage: the CORAL prediction trees are about 160 GB, the probe embeddings about 119 GB and the
+MuSIC RNA caches 627 GB (5k) and 1.29 TB (20k).
+
+## Reproducibility limitations
+
+- **Data.** The processed eCLIP crosslink files, the `rbpkit` builder and the prepared site
+  tables are lab-internal (available on request from the Luisier Lab). The `rbpkit` commit that
+  built them was not recorded, so request the prepared `clip_processed/` rather than rebuilding
+  it. Everything from inference onwards therefore needs that data.
+- **Training code.** The HydraRNA head was trained from a version of
+  `src/coral_pipeline/train_hydra_rna.py` that was not committed at the time, and the RNA-FM
+  head from an earlier revision of the overlay trainer. Their saved arguments match the tracked
+  code and configurations, but the exact files that ran cannot be shown.
+- **Seeds and determinism.** The CORAL heads ran with effective PyTorch seed 42 (DNABERT-2,
+  HydraRNA) or 1016 (RNA-FM, RiNALMo-mega; see above). The MuSIC runs were preempted and resumed,
+  so retraining will not reproduce their numbers digit for digit, and the tracked training loop
+  skips non-finite-gradient batches, which the `gpool_5k` and `centre_5k` runs did not.
+  Scoring from the published checkpoints is deterministic.
+- **Not recorded.** The GPU model of the CORAL head runs (only the request is recorded), the
+  ProtT5 revision used and a checksum of the RiNALMo-giga weights at embedding time.
+- **Not saved.** The linear probes and their scalers (refit them, see [Linear probing](#linear-probing)).
+- **Not tracked.** The fold-2161 cached-protein comparison (see
+  [Original CORAL](#original-coral-and-benchmark-evaluation)).
 
 ## References and acknowledgements
 

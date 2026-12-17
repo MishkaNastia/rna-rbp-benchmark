@@ -84,9 +84,22 @@ def threshold_metrics(labels: np.ndarray, scores: np.ndarray, threshold: float =
     tpr, tnr = tp / (tp + fn), tn / (tn + fp)
     f1_pos, f1_neg = 2 * tp / (2 * tp + fp + fn), 2 * tn / (2 * tn + fn + fp)
     mcc = (tp * tn - fp * fn) / np.sqrt(float(tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
-    return dict(threshold=threshold, positives=int(y.sum()), accuracy=(tp + tn) / len(y),
-                balanced_accuracy=(tpr + tnr) / 2, macro_f1=(f1_pos + f1_neg) / 2, f1_pos=f1_pos,
-                f1_neg=f1_neg, mcc=mcc, tpr=tpr, tnr=tnr, tp=tp, tn=tn, fp=fp, fn=fn)
+    return {
+        "threshold": threshold,
+        "positives": int(y.sum()),
+        "accuracy": (tp + tn) / len(y),
+        "balanced_accuracy": (tpr + tnr) / 2,
+        "macro_f1": (f1_pos + f1_neg) / 2,
+        "f1_pos": f1_pos,
+        "f1_neg": f1_neg,
+        "mcc": mcc,
+        "tpr": tpr,
+        "tnr": tnr,
+        "tp": tp,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+    }
 
 
 def evaluate(root):
@@ -142,8 +155,12 @@ def evaluate(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="linear_probing directory")
-    parser.add_argument("--out", type=Path, help="CSV to write (default <root>/per_rbp.csv); "
-                        "the tracked copy is figures/02_probing_per_rbp.csv")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help="CSV to write (default <root>/per_rbp.csv); "
+        "the tracked copy is figures/02_probing_per_rbp.csv",
+    )
     args = parser.parse_args()
     root = args.root or Path(os.environ["RNA_BENCHMARK_ROOT"]) / "linear_probing"
     evaluate(root).to_csv(args.out or root / "per_rbp.csv", index=False)

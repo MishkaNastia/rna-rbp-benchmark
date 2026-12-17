@@ -32,7 +32,7 @@ data:
   cell_line: HepG2
   replicate: 1
   length: 201
-  splits: [train, val, test]   # order of the site table; a later split drops windows of earlier ones
+  splits: [train, val, test]   # order of the site table; windows repeating an earlier split are counted, not dropped
 
 selection:
   n_rbps: 15
@@ -42,7 +42,7 @@ filters:
   alphabet: ACGT   # a window with any other letter is dropped from every split
 
 # The removals must not unbalance the classes or the matching of negatives (gene x region x
-# target nucleotide). A split outside these limits is flagged and stops the pipeline for review.
+# target nucleotide). A split outside these limits is flagged with a warning for review and kept.
 balance:
   share_range: [0.49, 0.51]       # positive share after the removals
   max_unbalanced_increase: 0.01   # growth of the share of sites in unbalanced matching cells

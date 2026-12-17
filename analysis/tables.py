@@ -230,10 +230,21 @@ def music_regions():
             contrast = {}
             if region != "intron":
                 both = wide[[region, "intron"]].dropna()
-                contrast = {f"vs_intron_{k}": v for k, v in paired(both[region] - both.intron).items()}
-            block.append({"model": model, "region": region, "n_rbps": int(wide[region].notna().sum()),
-                          "auroc": mean, "ci_low": mean - half, "ci_high": mean + half,
-                          "median_auroc": wide[region].median()} | contrast)
+                contrast = {
+                    f"vs_intron_{k}": v for k, v in paired(both[region] - both.intron).items()
+                }
+            block.append(
+                {
+                    "model": model,
+                    "region": region,
+                    "n_rbps": int(wide[region].notna().sum()),
+                    "auroc": mean,
+                    "ci_low": mean - half,
+                    "ci_high": mean + half,
+                    "median_auroc": wide[region].median(),
+                }
+                | contrast
+            )
         table = pd.DataFrame(block)
         tested = table.vs_intron_wilcoxon_p.notna()
         table.loc[tested, "vs_intron_holm_p"] = holm(table.loc[tested, "vs_intron_wilcoxon_p"])

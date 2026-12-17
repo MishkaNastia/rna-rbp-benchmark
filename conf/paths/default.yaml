@@ -75,8 +75,6 @@ checkpoint_dir: ${paths.root}/checkpoints
 # into theirs: every RBP has complete.json and would be skipped.
 coral_results_dir: ${paths.coral_dir}/results
 coral_attention_dir: ${paths.coral_results_dir}/eclip_l${data.length}_${data.split}_attention_profiles
-# Runs of src.coral_pipeline.predict.predict_windows, same layout as coral_attention_dir.
-coral_runs_dir: ${paths.prediction_dir}/coral/eclip_l${data.length}_${data.split}_attention_profiles
 
 # Frozen RNA-FM CORAL variant (conf/coral_rna_fm.yaml). Inputs, read only: the protein states
 # of CORAL's folds and the collaborator's finished training run (epoch-<N>.pt, metrics.csv).
@@ -91,7 +89,7 @@ coral_rna_fm_results_dir: ${paths.results_dir}/coral_rna_fm
 coral_rna_fm_context_dir: ${paths.prediction_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
 coral_rna_fm_context_results_dir: ${paths.results_dir}/coral_rna_fm/eclip_context_l${data.length}_${data.split}
 # Earlier runs on the same eCLIP test sites, which that comparison reads (one <RBP>/ folder
-# each): the collaborator's CORAL (DNABERT-2) runs on the 201- and 1001-nt windows and his RNA-FM CORAL
+# each): the collaborator's CORAL (DNABERT-2) runs on the 201- and 1001-nt windows and their RNA-FM CORAL
 # run on the 1001-nt windows.
 coral_attention_l201_dir: ${paths.coral_results_dir}/eclip_l201_${data.split}_attention_profiles
 coral_attention_l1001_dir: ${paths.coral_results_dir}/eclip_l1001_${data.split}_attention_profiles

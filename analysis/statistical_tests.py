@@ -27,6 +27,8 @@ Writes, next to the tables they are derived from:
 * figures/02_probing_delta_per_rbp.csv    per-RBP probe AUROC and gains over one-hot
 """
 
+import itertools
+
 import numpy as np
 import pandas as pd
 from scipy.stats import binomtest, spearmanr, t, wilcoxon
@@ -82,43 +84,97 @@ def family(rows, name, finding):
 
 
 def row(comparison, population, a, b, delta, rng, unit="RBP"):
-    return {"comparison": comparison, "population": population, "unit": unit,
-            "mean_a": np.mean(a), "mean_b": np.mean(b)} | paired(delta, rng)
+    return {
+        "comparison": comparison,
+        "population": population,
+        "unit": unit,
+        "mean_a": np.mean(a),
+        "mean_b": np.mean(b),
+    } | paired(delta, rng)
 
 
 def transfer_tests(rng):
     per = pd.read_csv(INPUT / "03_transfer_matched_per_rbp.csv").pivot(
-        index="rbp", columns="run", values="auroc")
+        index="rbp", columns="run", values="auroc"
+    )
     pop = "1,170,006 common test sites, 98 RBPs (HepG2 + K562)"
     out = []
     # 1. Is CORAL different from random discrimination? One-sample, AUROC - 0.5.
-    out.append(family([row(f"{RUN_LABELS[r]} vs. 0.5", pop, per[r], np.full(98, 0.5),
-                           per[r] - 0.5, rng) for r in RUN_LABELS],
-                      "CORAL vs. chance (8 runs)", "1 chance"))
+    out.append(
+        family(
+            [
+                row(f"{RUN_LABELS[r]} vs. 0.5", pop, per[r], np.full(98, 0.5), per[r] - 0.5, rng)
+                for r in RUN_LABELS
+            ],
+            "CORAL vs. chance (8 runs)",
+            "1 chance",
+        )
+    )
     # 2. Does replacing DNABERT-2 by an RNA language model improve CORAL? (frozen heads)
-    pairs = [("frozen_rna_fm_l1001", "frozen_dnabert2_l1001"),
-             ("frozen_rinalmo_l1001", "frozen_dnabert2_l1001"),
-             ("frozen_rna_fm_l1001", "frozen_rinalmo_l1001")]
-    out.append(family([row(f"{FROZEN[a]} - {FROZEN[b]} (frozen heads)", pop, per[a], per[b],
-                           per[a] - per[b], rng) for a, b in pairs],
-                      "Encoder substitution in CORAL (3 pairs)", "2 encoder"))
+    pairs = [
+        ("frozen_rna_fm_l1001", "frozen_dnabert2_l1001"),
+        ("frozen_rinalmo_l1001", "frozen_dnabert2_l1001"),
+        ("frozen_rna_fm_l1001", "frozen_rinalmo_l1001"),
+    ]
+    out.append(
+        family(
+            [
+                row(
+                    f"{FROZEN[a]} - {FROZEN[b]} (frozen heads)",
+                    pop,
+                    per[a],
+                    per[b],
+                    per[a] - per[b],
+                    rng,
+                )
+                for a, b in pairs
+            ],
+            "Encoder substitution in CORAL (3 pairs)",
+            "2 encoder",
+        )
+    )
     # 3. Does a longer scored window improve the released model?
     first, last = "pretrained_dnabert2_l101", "pretrained_dnabert2_l1001"
-    out.append(family([row("1,001 nt - 101 nt", pop, per[last], per[first],
-                           per[last] - per[first], rng)],
-                      "Window length, primary contrast", "3 window"))
-    steps = [(f"pretrained_dnabert2_l{b}", f"pretrained_dnabert2_l{a}", f"{b:,} nt - {a:,} nt")
-             for a, b in zip(LENGTHS[:-1], LENGTHS[1:])]
-    out.append(family([row(name, pop, per[b], per[a], per[b] - per[a], rng)
-                       for b, a, name in steps], "Window length, adjacent steps (4)", "3 window"))
+    out.append(
+        family(
+            [row("1,001 nt - 101 nt", pop, per[last], per[first], per[last] - per[first], rng)],
+            "Window length, primary contrast",
+            "3 window",
+        )
+    )
+    steps = [
+        (f"pretrained_dnabert2_l{b}", f"pretrained_dnabert2_l{a}", f"{b:,} nt - {a:,} nt")
+        for a, b in itertools.pairwise(LENGTHS)
+    ]
+    out.append(
+        family(
+            [row(name, pop, per[b], per[a], per[b] - per[a], rng) for b, a, name in steps],
+            "Window length, adjacent steps (4)",
+            "3 window",
+        )
+    )
     # Per-RBP least-squares slope of AUROC on log2(window length), tested across RBPs.
     x = np.log2(LENGTHS)
     ys = per[[f"pretrained_dnabert2_l{n}" for n in LENGTHS]].to_numpy()
     slope = ((x - x.mean()) * (ys - ys.mean(axis=1, keepdims=True))).sum(axis=1) / (
-        (x - x.mean()) ** 2).sum()
-    out.append(family([row("AUROC change per doubling of window length (per-RBP slope)", pop,
-                           slope, np.zeros(98), slope, rng)],
-                      "Window length, trend", "3 window"))
+        (x - x.mean()) ** 2
+    ).sum()
+    out.append(
+        family(
+            [
+                row(
+                    "AUROC change per doubling of window length (per-RBP slope)",
+                    pop,
+                    slope,
+                    np.zeros(98),
+                    slope,
+                    rng,
+                )
+            ],
+            "Window length, trend",
+            "3 window",
+        )
+    )
     return pd.concat(out, ignore_index=True)
 
 
@@ -128,13 +184,23 @@ def context_tests(rng):
     sizes = units.groupby(["experiment", "source"]).sites.sum()
     out = []
     for experiment, group in contrasts.groupby("experiment", sort=False):
-        auc = units[units.experiment == experiment].groupby(["rbp", "source"]).auroc.mean().unstack()
+        auc = (
+            units[units.experiment == experiment].groupby(["rbp", "source"]).auroc.mean().unstack()
+        )
         rows = []
         for name in group.name:
             a, b = name.split(" - ")
             sites = sizes[experiment, a]
-            rows.append(row(name.replace("_", " "), f"{experiment}: {sites:,} sites, 98 RBPs",
-                            auc[a], auc[b], auc[a] - auc[b], rng))
+            rows.append(
+                row(
+                    name.replace("_", " "),
+                    f"{experiment}: {sites:,} sites, 98 RBPs",
+                    auc[a],
+                    auc[b],
+                    auc[a] - auc[b],
+                    rng,
+                )
+            )
         finding = "4 embed-before-window" if experiment == "RNA-FM" else "5 HydraRNA context"
         out.append(family(rows, f"Context, {experiment}", finding))
     return pd.concat(out, ignore_index=True)
@@ -153,14 +219,35 @@ def probe_tables():
 
 def probe_tests(wide, rng):
     pop = "515,370 HepG2 test sites, 63 RBPs"
-    out = [family([row(f"{label} - one-hot", pop, wide[k], wide.onehot, wide[k] - wide.onehot, rng)
-                   for k, label in PROBE_LMS.items()],
-                  "Probe: language model vs. one-hot (4)", "6 probe vs one-hot")]
+    out = [
+        family(
+            [
+                row(f"{label} - one-hot", pop, wide[k], wide.onehot, wide[k] - wide.onehot, rng)
+                for k, label in PROBE_LMS.items()
+            ],
+            "Probe: language model vs. one-hot (4)",
+            "6 probe vs one-hot",
+        )
+    ]
     keys = list(PROBE_LMS)
-    pairs = [(a, b) for i, a in enumerate(keys) for b in keys[i + 1:]]
-    out.append(family([row(f"{PROBE_LMS[a]} - {PROBE_LMS[b]}", pop, wide[a], wide[b],
-                           wide[a] - wide[b], rng) for a, b in pairs],
-                      "Probe: between language models (6)", "6 probe vs one-hot"))
+    pairs = [(a, b) for i, a in enumerate(keys) for b in keys[i + 1 :]]
+    out.append(
+        family(
+            [
+                row(
+                    f"{PROBE_LMS[a]} - {PROBE_LMS[b]}",
+                    pop,
+                    wide[a],
+                    wide[b],
+                    wide[a] - wide[b],
+                    rng,
+                )
+                for a, b in pairs
+            ],
+            "Probe: between language models (6)",
+            "6 probe vs one-hot",
+        )
+    )
     return pd.concat(out, ignore_index=True)
 
 
@@ -168,27 +255,55 @@ def music_tests(wide, rng):
     per = pd.read_csv(INPUT / "05_music_per_rbp.csv").query("variant == 'real'")
     music = per.pivot(index="rbp", columns="model", values="auroc").loc[wide.index]
     pop = "same 63 HepG2 RBPs; MuSIC 515,398 vs. probe 515,370 test windows"
-    probes = {"rna_fm_target": "RNA-FM probe", "rinalmo_mega_target": "RiNALMo-mega probe",
-              "onehot": "one-hot probe"}
-    rows = [row(f"MuSIC {m} - {label}", pop, music[m], wide[k], music[m] - wide[k], rng)
-            for m in MUSIC for k, label in probes.items()]
+    probes = {
+        "rna_fm_target": "RNA-FM probe",
+        "rinalmo_mega_target": "RiNALMo-mega probe",
+        "onehot": "one-hot probe",
+    }
+    rows = [
+        row(f"MuSIC {m} - {label}", pop, music[m], wide[k], music[m] - wide[k], rng)
+        for m in MUSIC
+        for k, label in probes.items()
+    ]
     out = [family(rows, "MuSIC vs. linear probes (9)", "8 MuSIC vs probes")]
     pop = "515,398 HepG2 held-out windows, 63 RBPs"
     inner = [("centre 5k", "gpool 5k"), ("centre 20k", "centre 5k")]
-    out.append(family([row(f"MuSIC {a} - {b}", pop, music[a], music[b], music[a] - music[b], rng)
-                       for a, b in inner], "MuSIC configurations (2)", "8 MuSIC vs probes"))
+    out.append(
+        family(
+            [
+                row(f"MuSIC {a} - {b}", pop, music[a], music[b], music[a] - music[b], rng)
+                for a, b in inner
+            ],
+            "MuSIC configurations (2)",
+            "8 MuSIC vs probes",
+        )
+    )
     both = pd.read_csv(INPUT / "05_music_per_rbp.csv").pivot_table(
-        index=["model", "rbp"], columns="variant", values="auroc")
-    out.append(family([row(f"MuSIC {m}: correct - permuted protein", pop, both.loc[m].real,
-                           both.loc[m].permuted, both.loc[m].real - both.loc[m].permuted, rng)
-                       for m in MUSIC], "MuSIC protein permutation (3)", "8 MuSIC vs probes"))
+        index=["model", "rbp"], columns="variant", values="auroc"
+    )
+    out.append(
+        family(
+            [
+                row(
+                    f"MuSIC {m}: correct - permuted protein",
+                    pop,
+                    both.loc[m].real,
+                    both.loc[m].permuted,
+                    both.loc[m].real - both.loc[m].permuted,
+                    rng,
+                )
+                for m in MUSIC
+            ],
+            "MuSIC protein permutation (3)",
+            "8 MuSIC vs probes",
+        )
+    )
     return pd.concat(out, ignore_index=True), music
 
 
 def spearman(name, x, y, population):
     rho, p = spearmanr(x, y)
-    return {"association": name, "population": population, "n": len(x), "spearman_rho": rho,
-            "p": p}
+    return {"association": name, "population": population, "n": len(x), "spearman_rho": rho, "p": p}
 
 
 def associations(wide, music):
@@ -196,17 +311,36 @@ def associations(wide, music):
     rows = []
     for k, label in PROBE_LMS.items():
         delta = wide[k] - wide.onehot
-        rows.append(spearman(f"{label} gain over one-hot vs. one-hot AUROC", delta, wide.onehot, pop))
+        rows.append(
+            spearman(f"{label} gain over one-hot vs. one-hot AUROC", delta, wide.onehot, pop)
+        )
     cols = ["onehot", *PROBE_LMS]
     rho = wide[cols].corr(method="spearman").to_numpy()[np.triu_indices(len(cols), 1)]
-    rows.append({"association": "Per-RBP AUROC between the five probe representations (min)",
-                 "population": pop, "n": 63, "spearman_rho": rho.min(), "p": np.nan})
-    rows.append({"association": "Per-RBP AUROC between the five probe representations (max)",
-                 "population": pop, "n": 63, "spearman_rho": rho.max(), "p": np.nan})
+    rows.append(
+        {
+            "association": "Per-RBP AUROC between the five probe representations (min)",
+            "population": pop,
+            "n": 63,
+            "spearman_rho": rho.min(),
+            "p": np.nan,
+        }
+    )
+    rows.append(
+        {
+            "association": "Per-RBP AUROC between the five probe representations (max)",
+            "population": pop,
+            "n": 63,
+            "spearman_rho": rho.max(),
+            "p": np.nan,
+        }
+    )
     for m in MUSIC:
-        rows.append(spearman(f"MuSIC {m} AUROC vs. RNA-FM probe AUROC", music[m],
-                             wide.rna_fm_target, pop))
-        rows.append(spearman(f"MuSIC {m} AUROC vs. one-hot probe AUROC", music[m], wide.onehot, pop))
+        rows.append(
+            spearman(f"MuSIC {m} AUROC vs. RNA-FM probe AUROC", music[m], wide.rna_fm_target, pop)
+        )
+        rows.append(
+            spearman(f"MuSIC {m} AUROC vs. one-hot probe AUROC", music[m], wide.onehot, pop)
+        )
     table = pd.DataFrame(rows)
     table["holm_p"] = np.nan
     tested = table.p.notna()
@@ -222,29 +356,49 @@ def heterogeneity(per, wide):
         se = (sub.ci_high - sub.ci_low) / (2 * 1.959964)
         var = sub.auroc.var(ddof=1)
         within = float((se**2).mean())
-        rows.append({"quantity": f"{PROBE_LMS.get(k, 'One-hot')} probe AUROC", "n": len(sub),
-                     "mean": sub.auroc.mean(), "sd_between_rbps": np.sqrt(var),
-                     "min": sub.auroc.min(), "max": sub.auroc.max(),
-                     "mean_within_rbp_se": np.sqrt(within),
-                     "share_of_variance_between_rbps": max(0.0, (var - within) / var)})
+        rows.append(
+            {
+                "quantity": f"{PROBE_LMS.get(k, 'One-hot')} probe AUROC",
+                "n": len(sub),
+                "mean": sub.auroc.mean(),
+                "sd_between_rbps": np.sqrt(var),
+                "min": sub.auroc.min(),
+                "max": sub.auroc.max(),
+                "mean_within_rbp_se": np.sqrt(within),
+                "share_of_variance_between_rbps": max(0.0, (var - within) / var),
+            }
+        )
     # Two-way decomposition (RBP x representation, one value per cell) of the probe AUROCs.
     values = wide[["onehot", *PROBE_LMS]].to_numpy()
     grand = values.mean()
     ss_rbp = values.shape[1] * ((values.mean(axis=1) - grand) ** 2).sum()
     ss_rep = values.shape[0] * ((values.mean(axis=0) - grand) ** 2).sum()
     ss_tot = ((values - grand) ** 2).sum()
-    for name, ss in (("RBP", ss_rbp), ("representation", ss_rep),
-                     ("residual", ss_tot - ss_rbp - ss_rep)):
-        rows.append({"quantity": f"Share of probe AUROC variance: {name}", "n": values.size,
-                     "share_of_variance_between_rbps": ss / ss_tot})
+    for name, ss in (
+        ("RBP", ss_rbp),
+        ("representation", ss_rep),
+        ("residual", ss_tot - ss_rbp - ss_rep),
+    ):
+        rows.append(
+            {
+                "quantity": f"Share of probe AUROC variance: {name}",
+                "n": values.size,
+                "share_of_variance_between_rbps": ss / ss_tot,
+            }
+        )
     # Is the gain over one-hot concentrated in a few RBPs?
     for k, label in PROBE_LMS.items():
         d = (wide[k] - wide.onehot).sort_values(ascending=False)
         top = max(1, round(0.1 * len(d)))
-        rows.append({"quantity": f"{label} gain: mean without the {top} largest gains",
-                     "n": len(d) - top, "mean": d.iloc[top:].mean(),
-                     "share_of_variance_between_rbps": np.nan,
-                     "top_share_of_total_gain": d.iloc[:top].sum() / d.sum() if d.sum() > 0 else np.nan})
+        rows.append(
+            {
+                "quantity": f"{label} gain: mean without the {top} largest gains",
+                "n": len(d) - top,
+                "mean": d.iloc[top:].mean(),
+                "share_of_variance_between_rbps": np.nan,
+                "top_share_of_total_gain": d.iloc[:top].sum() / d.sum() if d.sum() > 0 else np.nan,
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -252,8 +406,10 @@ def main():
     rng = np.random.default_rng(SEED)
     per, wide = probe_tables()
     music_table, music = music_tests(wide, rng)
-    tests = pd.concat([transfer_tests(rng), context_tests(rng), probe_tests(wide, rng), music_table],
-                      ignore_index=True)
+    tests = pd.concat(
+        [transfer_tests(rng), context_tests(rng), probe_tests(wide, rng), music_table],
+        ignore_index=True,
+    )
     tests.to_csv(OUT / "06_statistics_paired.csv", index=False)
     associations(wide, music).to_csv(OUT / "06_statistics_associations.csv", index=False)
     heterogeneity(per, wide).to_csv(OUT / "06_statistics_heterogeneity.csv", index=False)
@@ -263,5 +419,21 @@ def main():
 if __name__ == "__main__":
     tests = main()
     with pd.option_context("display.width", 250, "display.max_rows", 100):
-        print(tests[["comparison", "n", "mean", "median", "ci_low", "ci_high", "d_z",
-                     "n_positive", "holm_wilcoxon_p", "holm_sign_p"]].round(5).to_string())
+        print(
+            tests[
+                [
+                    "comparison",
+                    "n",
+                    "mean",
+                    "median",
+                    "ci_low",
+                    "ci_high",
+                    "d_z",
+                    "n_positive",
+                    "holm_wilcoxon_p",
+                    "holm_sign_p",
+                ]
+            ]
+            .round(5)
+            .to_string()
+        )

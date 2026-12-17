@@ -27,11 +27,25 @@ COHORTS = {
     "HydraRNA (to 10 kb)": "results/coral_hydra_rna/eclip_context_test/increasing_context_100k",
 }
 CONTROLS = {"window", "window_201"}  # the directly encoded 201-nt input of each cohort
-UNIT_COLUMNS = ["cell_line", "rbp", "source", "sites", "positives", "auroc", "auprc",
-                "within_gene_auroc"]
+UNIT_COLUMNS = [
+    "cell_line",
+    "rbp",
+    "source",
+    "sites",
+    "positives",
+    "auroc",
+    "auprc",
+    "within_gene_auroc",
+]
 SUMMARY_COLUMNS = ["units", "rbps", "mean", "median", "ci_low", "ci_high"]
-CONTRAST_COLUMNS = ["fixed_rbps_ci_low", "fixed_rbps_ci_high", "rbps_above_0", "rbps_ci_above_0",
-                    "rbps_ci_below_0", "wilcoxon_p"]
+CONTRAST_COLUMNS = [
+    "fixed_rbps_ci_low",
+    "fixed_rbps_ci_high",
+    "rbps_above_0",
+    "rbps_ci_above_0",
+    "rbps_ci_below_0",
+    "wilcoxon_p",
+]
 
 
 def arm(name):
@@ -56,16 +70,16 @@ def export(root):
         summary = summary[(summary.cell_line == pooled) & (summary.subset == "all")]
         source = summary[summary.kind == "source"]
         absolute.append(
-            source[["name", "metric", *SUMMARY_COLUMNS]]
-            .assign(experiment=cohort, arm=source.name.map(arm))
-            [["experiment", "name", "arm", "metric", *SUMMARY_COLUMNS]]
+            source[["name", "metric", *SUMMARY_COLUMNS]].assign(
+                experiment=cohort, arm=source.name.map(arm)
+            )[["experiment", "name", "arm", "metric", *SUMMARY_COLUMNS]]
         )
         diff = summary[summary.kind == "difference"]
         diff = diff[diff.name.str.split(" - ").str[1].isin(CONTROLS)]
         contrasts.append(
-            diff[["name", "metric", *SUMMARY_COLUMNS, *CONTRAST_COLUMNS]]
-            .assign(experiment=cohort)[["experiment", "name", "metric", *SUMMARY_COLUMNS,
-                                        *CONTRAST_COLUMNS]]
+            diff[["name", "metric", *SUMMARY_COLUMNS, *CONTRAST_COLUMNS]].assign(experiment=cohort)[
+                ["experiment", "name", "metric", *SUMMARY_COLUMNS, *CONTRAST_COLUMNS]
+            ]
         )
     return {
         "04_context_units": pd.concat(units, ignore_index=True),
@@ -75,9 +89,14 @@ def export(root):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--root", type=Path,
-                        default=Path(os.environ.get("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark")))
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path(os.environ.get("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark")),
+    )
     parser.add_argument("--out", type=Path, default=REPO / "figures")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

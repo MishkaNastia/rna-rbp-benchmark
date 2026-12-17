@@ -73,8 +73,10 @@ def verify():
             f"delta={row.mean:+.5f} [{row.ci_low:+.5f}, {row.ci_high:+.5f}]"
         )
     for row in music_regions().itertuples():
-        print(f"MuSIC {row.model:12} {row.region:16} {row.n_rbps:2d} RBPs  AUROC {row.auroc:.4f} "
-              f"[{row.ci_low:.4f}, {row.ci_high:.4f}]")
+        print(
+            f"MuSIC {row.model:12} {row.region:16} {row.n_rbps:2d} RBPs  AUROC {row.auroc:.4f} "
+            f"[{row.ci_low:.4f}, {row.ci_high:.4f}]"
+        )
     for row in music_panel().itertuples():
         print(
             f"MuSIC {row.model:12} {row.variant:8} accuracy {row.accuracy_mean:.4f}  "

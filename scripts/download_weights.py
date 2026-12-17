@@ -27,8 +27,11 @@ MANIFEST = Path(__file__).resolve().parents[1] / "conf" / "checkpoints.json"
 
 def load():
     manifest = json.loads(MANIFEST.read_text())
-    return {e["name"]: e | {"trained": kind == "trained"}
-            for kind in ("trained", "pretrained") for e in manifest[kind]}
+    return {
+        e["name"]: e | {"trained": kind == "trained"}
+        for kind in ("trained", "pretrained")
+        for e in manifest[kind]
+    }
 
 
 def verified(path, digest):
@@ -41,8 +44,10 @@ def verified(path, digest):
 
 
 def curl(url, path):
-    subprocess.run(["curl", "-fsSL", "--retry", "3", "--connect-timeout", "30", "-o", str(path), url],
-                   check=True)
+    subprocess.run(
+        ["curl", "-fsSL", "--retry", "3", "--connect-timeout", "30", "-o", str(path), url],
+        check=True,
+    )
 
 
 def fetch_file(entry, dest):
@@ -65,7 +70,9 @@ def fetch_file(entry, dest):
                 )
             from huggingface_hub import hf_hub_download
 
-            shutil.copy(hf_hub_download(source["repo"], source["path"], revision=source["revision"]), part)
+            shutil.copy(
+                hf_hub_download(source["repo"], source["path"], revision=source["revision"]), part
+            )
         if not verified(part, entry["sha256"]):
             raise FileNotFoundError(f"Download of {entry['name']} produced no file")
         part.replace(dest)
@@ -76,7 +83,9 @@ def clone(source, dest):
         dest.parent.mkdir(parents=True, exist_ok=True)
         url = f"https://github.com/{source['repo']}.git"
         subprocess.run(["git", "clone", "--no-checkout", url, str(dest)], check=True)
-        subprocess.run(["git", "-C", str(dest), "checkout", "--detach", source["revision"]], check=True)
+        subprocess.run(
+            ["git", "-C", str(dest), "checkout", "--detach", source["revision"]], check=True
+        )
     head = subprocess.check_output(["git", "-C", str(dest), "rev-parse", "HEAD"], text=True).strip()
     if head != source["revision"]:
         raise ValueError(f"{dest} is at {head}, expected {source['revision']}. Use a fresh --root.")
@@ -95,7 +104,9 @@ def unpack(entry, root, archives):
         archive = archives / source["file"] if archives else Path(tmp) / source["file"]
         if not archive.exists():
             try:
-                curl(f"https://zenodo.org/records/{source['record']}/files/{source['file']}", archive)
+                curl(
+                    f"https://zenodo.org/records/{source['record']}/files/{source['file']}", archive
+                )
             except subprocess.CalledProcessError as error:
                 raise FileNotFoundError(
                     f"Zenodo refused {source['file']} (it sometimes answers HTTP 403 to scripts). "
@@ -126,8 +137,12 @@ def install(entry, root, archives):
     elif kind == "hf_snapshot":
         from huggingface_hub import snapshot_download
 
-        snapshot_download(source["repo"], revision=source["revision"], cache_dir=dest,
-                          allow_patterns=source.get("allow"))
+        snapshot_download(
+            source["repo"],
+            revision=source["revision"],
+            cache_dir=dest,
+            allow_patterns=source.get("allow"),
+        )
     elif not verified(dest, entry["sha256"]):
         print("Fetching", entry["name"], "->", dest, flush=True)
         fetch_file(entry, dest)
@@ -136,25 +151,35 @@ def install(entry, root, archives):
 def main():
     entries = load()
     experiments = sorted({x for e in entries.values() for x in e["experiments"]})
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--root", type=Path,
-                        default=os.getenv("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark"))
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--root", type=Path, default=os.getenv("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark")
+    )
     parser.add_argument("--experiment", action="append", choices=experiments)
     parser.add_argument("--model", action="append", choices=sorted(entries))
     parser.add_argument("--trained-only", action="store_true", help="only our trained checkpoints")
-    parser.add_argument("--archives", type=Path, help="folder with manually downloaded Zenodo archives")
+    parser.add_argument(
+        "--archives", type=Path, help="folder with manually downloaded Zenodo archives"
+    )
     parser.add_argument("--list", action="store_true", help="print the manifest and exit")
     args = parser.parse_args()
 
     if args.list:
         for name, e in entries.items():
-            print(f"{name:20} {'trained' if e['trained'] else 'upstream':8} "
-                  f"{','.join(e['experiments']):26} {e['source']['type']}")
+            print(
+                f"{name:20} {'trained' if e['trained'] else 'upstream':8} "
+                f"{','.join(e['experiments']):26} {e['source']['type']}"
+            )
         return
-    chosen = [e for name, e in entries.items()
-              if (not args.model or name in args.model)
-              and (not args.experiment or set(args.experiment) & set(e["experiments"]))
-              and (not args.trained_only or e["trained"])]
+    chosen = [
+        e
+        for name, e in entries.items()
+        if (not args.model or name in args.model)
+        and (not args.experiment or set(args.experiment) & set(e["experiments"]))
+        and (not args.trained_only or e["trained"])
+    ]
     if args.model and args.experiment:
         parser.error("use --model or --experiment, not both")
     root = args.root.expanduser().resolve()

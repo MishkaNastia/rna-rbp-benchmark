@@ -11,8 +11,8 @@ attention query over the protein's residues, so without it the padded positions 
 compete for attention and a short protein's score would depend on how long the longest
 protein in the set happens to be.
 
-Memory is small enough to keep the whole stack resident: 63 RBPs x 1009 residues x 1024
-floats x 4 bytes is about 260 MB.
+Memory is small enough to keep the whole stack resident: 63 RBPs x 977 residues x 1024
+floats x 4 bytes is about 250 MB.
 """
 
 from __future__ import annotations
@@ -121,9 +121,10 @@ class RbpEmbeddings:
     def shuffled(self, seed: int) -> RbpEmbeddings:
         """A copy whose embeddings are permuted across RBPs, for the identity control.
 
-        Every RBP keeps its index but receives another RBP's protein, so the RNA side and
-        the labels are untouched while the protein carries no information about which RBP
-        produced the sites. If a model scores as well with this as with the real
+        Every RBP keeps its index but receives the protein at a permuted position, so the RNA
+        side and the labels are untouched while the protein carries (almost) no information
+        about which RBP produced the sites. A random permutation can leave an RBP in place:
+        with seed 0, BUD13 and SFPQ keep their own protein. If a model scores as well with this as with the real
         embeddings, it is not using RBP identity at all.
         """
         perm = torch.randperm(len(self), generator=torch.Generator().manual_seed(seed))

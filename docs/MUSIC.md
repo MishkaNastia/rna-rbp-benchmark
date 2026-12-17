@@ -142,7 +142,8 @@ only needed where an `*_annotation.tsv` is missing, which is nowhere in the pres
 ## Cluster settings
 
 The jobs carry the resources the reported runs used, including the GPU type (`rtx4090` for
-scoring and embedding, `h100` for training). Some schedulers refuse a GPU request that names no
+scoring and embedding, `h100` for training). The `gpool` runs actually trained on an RTX 4090
+and the `centre` runs on an H100 NVL, as the first line of each `train.log` records. Some schedulers refuse a GPU request that names no
 type, so override with `sbatch --gres=gpu:<type>:1` rather than removing it. `sbatch --test-only`
 accepts every job except `train.sbatch`, which asks for 16 CPUs for 23.5 h and so exceeds a
 free-tier `MaxCpuRunMinsPerUser` allowance; that is an account limit, not a defect in the script.

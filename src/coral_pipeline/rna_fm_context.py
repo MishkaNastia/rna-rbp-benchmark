@@ -16,7 +16,6 @@ import pyarrow.parquet as pq
 import torch
 from transformers import AutoTokenizer
 
-from src.coral_pipeline.predict import OUTPUT_COLUMNS
 from src.coral_pipeline.proteins import load_protein_states
 from src.coral_pipeline.rna_fm import build_rna_fm_coral, load_rna_fm
 from src.coral_pipeline.rna_fm_context_compare import RESULT_SETTINGS
@@ -34,6 +33,27 @@ if TYPE_CHECKING:
     from src.coral_pipeline.rna_fm import FrozenRNAFMEncoder, RNAFMCoral
 
 log = logging.getLogger(__name__)
+
+# Site columns copied from the window tables into the predictions.
+OUTPUT_COLUMNS = (
+    "seq_id",
+    "site_id",
+    "gene_id",
+    "chrom_col",
+    "start_col",
+    "end_col",
+    "strand_col",
+    "region_col",
+    "RBP",
+    "label",
+    "seq",
+    "clip_index",
+    "window",
+    "length",
+    "cell_line",
+    "replicate",
+    "split",
+)
 
 ARMS = ("context", "window")
 AUTOCAST_DTYPES = {None: None, "bfloat16": torch.bfloat16, "float16": torch.float16}

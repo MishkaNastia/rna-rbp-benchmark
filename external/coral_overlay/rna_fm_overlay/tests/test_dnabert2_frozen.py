@@ -1,6 +1,5 @@
 """Unit tests for the frozen DNABERT-2 baseline adapter."""
 
-import sys
 import importlib.util
 from pathlib import Path
 

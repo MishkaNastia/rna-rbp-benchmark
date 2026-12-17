@@ -14,10 +14,10 @@ def tokenizers():
     transformers = pytest.importorskip("transformers")
     from src.coral_pipeline.loading import add_coral_repo
 
-    model_cfg = load_config("coral").model
-    add_coral_repo(model_cfg.repo)
-    rna = transformers.AutoTokenizer.from_pretrained(model_cfg.rna_encoder, trust_remote_code=True)
-    protein = transformers.AutoTokenizer.from_pretrained(model_cfg.protein_encoder)
+    coral = load_config("coral_rna_fm").paths.models.coral
+    add_coral_repo(coral.repo)
+    rna = transformers.AutoTokenizer.from_pretrained(coral.rna_encoder, trust_remote_code=True)
+    protein = transformers.AutoTokenizer.from_pretrained("facebook/esm2_t30_150M_UR50D")
     return rna, protein
 
 

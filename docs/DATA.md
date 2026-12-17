@@ -84,8 +84,10 @@ regenerate the splits.
 
 ## Site construction (what rbpkit does)
 
-- **Positive:** a nucleotide with at least one replicate-1 crosslink, capped at 150,000 per RBP
-  and cell line (random selection).
+- **Positive:** a nucleotide with at least one replicate-1 crosslink. `max_pos: 150000` caps
+  positives and controls together, so the builds targeted at most 75,000 positives per RBP and
+  cell line (`n_negatives_target` in each `rep1_report.json`); 21,450–65,212 were kept after
+  control matching.
 - **Control:** a nucleotide at least 512 nt from any crosslink of the same RBP and cell line
   (either replicate). Controls are drawn by capacity within (gene, region, relative region
   position, centre nucleotide) groups. A positive with no available control is dropped, so the

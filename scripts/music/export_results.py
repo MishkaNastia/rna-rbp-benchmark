@@ -134,14 +134,25 @@ def export_regions(predictions: Path, out: Path) -> None:
     for name, folder, _ in MODELS:
         z = np.load(predictions / folder / "heldout_predictions.npz")
         rbps = [str(r) for r in z["rbps"]]
-        if not (np.array_equal(z["y"], win["label"]) and
-                np.array_equal(np.array(rbps)[z["rbp_ids"]], win["rbp"])):
+        if not (
+            np.array_equal(z["y"], win["label"])
+            and np.array_equal(np.array(rbps)[z["rbp_ids"]], win["rbp"])
+        ):
             raise SystemExit(f"{folder}: predictions and heldout_windows.parquet disagree")
         for region in REGIONS:
             m = (win["region"] == region).to_numpy()
             for rbp, v in per_rbp_metrics(z["y"][m], z["real"][m], z["rbp_ids"][m], rbps).items():
-                rows.append({"model": name, "region": region, "rbp": rbp, "auroc": v["auroc"],
-                             "auprc": v["auprc"], "n_windows": v["n"], "n_positives": v["positives"]})
+                rows.append(
+                    {
+                        "model": name,
+                        "region": region,
+                        "rbp": rbp,
+                        "auroc": v["auroc"],
+                        "auprc": v["auprc"],
+                        "n_windows": v["n"],
+                        "n_positives": v["positives"],
+                    }
+                )
     pd.DataFrame(rows).to_csv(out / "05_music_regions.csv", index=False, float_format="%.6f")
     print(f"05_music_regions.csv: {len(rows)} rows")
 

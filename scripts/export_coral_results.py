@@ -53,7 +53,9 @@ def validation(root):
         [pd.read_csv(root / folder / FOLD).assign(encoder=key) for key, folder in HEADS.items()],
         ignore_index=True,
     )
-    scores = pd.read_csv(root / PARITY, usecols=["prediction", "interaction_probability", "true_label"])
+    scores = pd.read_csv(
+        root / PARITY, usecols=["prediction", "interaction_probability", "true_label"]
+    )
     y, p = scores.true_label.to_numpy(), scores.interaction_probability.to_numpy()
     w = np.ones(len(y))
     rates = metrics.class_rates(**metrics.confusion_counts(y, scores.prediction.to_numpy(), w))
@@ -75,8 +77,9 @@ def validation(root):
 def transfer(root):
     return pd.concat(
         [
-            pd.read_csv(root / "CORAL/results" / f"{folder}_test_classification_metrics/metrics.csv")
-            .assign(run=run)
+            pd.read_csv(
+                root / "CORAL/results" / f"{folder}_test_classification_metrics/metrics.csv"
+            ).assign(run=run)
             for run, folder in TRANSFER.items()
         ],
         ignore_index=True,
@@ -84,9 +87,14 @@ def transfer(root):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--root", type=Path,
-                        default=Path(os.environ.get("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark")))
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path(os.environ.get("RNA_BENCHMARK_ROOT", Path.home() / "rna_benchmark")),
+    )
     parser.add_argument("--out", type=Path, default=REPO / "figures")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

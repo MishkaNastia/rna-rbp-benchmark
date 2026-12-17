@@ -363,8 +363,9 @@ class ScoringOrder(BlockShuffleDataset):
         rows = [0] * len(ds.paths)
         for fi, start, count in ds.blocks:
             rows[fi] = max(rows[fi], start + count)
-        order = cls(ds.paths, ds.labels_per_file, ds.rbp_per_file, rows, ds.block,
-                    ds.buffer_blocks, ds.seed)
+        order = cls(
+            ds.paths, ds.labels_per_file, ds.rbp_per_file, rows, ds.block, ds.buffer_blocks, ds.seed
+        )
         order.set_epoch(ds.epoch)
         return order
 

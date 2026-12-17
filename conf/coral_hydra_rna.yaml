@@ -31,8 +31,8 @@ rna:
   # One folder per fold, built once by scripts/hydrarna/cache_hydra_rna_states.py.
   states: ${paths.coral_hydra_rna_states_dir}/${fold.split}_fold_${fold.number}
 
-# the collaborator's protocol, value for value (results/coral_rna_fm/.../arguments.txt). The shared
-# values are checked against his file in tests/test_coral_hydra_rna.py, so they cannot drift.
+# the collaborator's protocol, value for value (conf/coral_runs/arguments_rna_fm.txt). The shared
+# values are checked against that file in tests/test_coral_hydra_rna.py, so they cannot drift.
 # No window_length or window_stride: an RNA is never cut.
 train:
   epochs: 10
@@ -42,10 +42,6 @@ train:
   num_workers: 0
   seed: 42
   overwrite: false      # refuse to replace a finished run's metrics.csv unless this is true
-
-# python scripts/evaluate_coral_hydra_rna.py: validation pairs scored with one checkpoint.
-evaluate:
-  checkpoint: ${oc.env:BENCHMARK_WEIGHTS,${paths.checkpoint_dir}}/coral_hydra_rna/${fold.split}/fold_${fold.number}/epoch-3.pt
 
 hydra:
   run:
