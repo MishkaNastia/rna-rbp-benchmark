@@ -24,6 +24,8 @@ chunks:
   window_length: 1001   # nt
   stride: 500           # nt between window starts
 
+# Settings of the published run, kept as its record; the training itself runs in the overlay
+# (external/coral_overlay/rna_fm_overlay/scripts/train_rna_fm.py), so no task here reads them.
 train:
   epochs: 10
   parent_batch_size: 1  # RNA-protein pairs per optimizer step, before cutting into windows

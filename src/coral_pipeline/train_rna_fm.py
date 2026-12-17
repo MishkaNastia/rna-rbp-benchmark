@@ -1,34 +1,24 @@
 from __future__ import annotations
 
-import csv
 import logging
-import random
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import pandas as pd
 import torch
-from omegaconf import OmegaConf
 from sklearn.metrics import accuracy_score, f1_score, matthews_corrcoef
 from torch.nn import functional
 from torch.utils.data import DataLoader
-from transformers import get_scheduler
 
-from src.coral_pipeline.loading import add_coral_repo
 from src.coral_pipeline.rna_fm import (
-    ChunkCollator,
     RNAFMCoral,
     _sha256,
-    build_rna_fm_coral,
-    load_rna_fm,
     normalized_logsumexp_pool,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from omegaconf import DictConfig
 
 log = logging.getLogger(__name__)
 
@@ -152,128 +142,6 @@ def run_epoch(
         labels.extend(pair_labels.cpu().tolist())
         margins.extend(pair_margins.detach().cpu().tolist())
     return {"loss": float(np.mean(losses)), **classification_metrics(labels, margins)}
-
-
-def _setup(
-    cfg: DictConfig, splits: tuple[str, ...]
-) -> tuple[RNAFMCoral, dict[str, DataLoader], torch.device]:
-    """Seed, then build the model and one loader per split (the first one shuffled if train)."""
-    torch.manual_seed(cfg.train.seed)
-    np.random.seed(cfg.train.seed)
-    random.seed(cfg.train.seed)
-    torch.cuda.manual_seed_all(cfg.train.seed)
-    device = torch.device(cfg.model.device)
-
-    pairs = {
-        split: pd.read_csv(Path(cfg.fold.dir) / f"{split}.csv").to_dict("records")
-        for split in splits
-    }
-    empty = [split for split, rows in pairs.items() if not rows]
-    if empty:
-        raise ValueError(f"{cfg.fold.dir}: no pairs in {empty}")
-    add_coral_repo(cfg.model.repo)
-    rna_encoder = load_rna_fm(cfg.model.rna_fm, cfg.model.hidden_size, cfg.model.rna_fm_revision)
-    if cfg.chunks.window_length > rna_encoder.max_rna_length:
-        raise ValueError(
-            f"window length {cfg.chunks.window_length} exceeds RNA-FM limit "
-            f"{rna_encoder.max_rna_length}"
-        )
-    states = load_fold_protein_states(
-        cfg.fold.protein_states,
-        [pair for rows in pairs.values() for pair in rows],
-        cfg.model.protein_encoder,
-        cfg.model.protein_hidden_size,
-    )
-    collator = ChunkCollator(rna_encoder, states, cfg.chunks.window_length, cfg.chunks.stride)
-    loaders = {
-        split: DataLoader(
-            rows,
-            batch_size=cfg.train.parent_batch_size,
-            shuffle=split == "train",
-            collate_fn=collator,
-            num_workers=cfg.train.num_workers,
-        )
-        for split, rows in pairs.items()
-    }
-    model = build_rna_fm_coral(
-        rna_encoder,
-        cfg.model.protein_hidden_size,
-        cfg.model.hidden_size,
-        cfg.model.num_cross_layers,
-    ).to(device)
-    return model, loaders, device
-
-
-def _fold_dir(root: str | Path, cfg: DictConfig) -> Path:
-    return Path(root) / cfg.fold.split / f"fold_{cfg.fold.number}"
-
-
-def train_rna_fm(cfg: DictConfig) -> Path:
-    """Train on the fold's ``train.csv``, validating on ``val.csv`` after every epoch.
-
-    Writes ``epoch-<N>.pt`` to ``<paths.coral_rna_fm_checkpoint_dir>/<split>/fold_<n>/`` and
-    ``metrics.csv`` (one row per epoch and phase) and ``arguments.txt`` to
-    ``<paths.coral_rna_fm_results_dir>/<split>/fold_<n>/``.
-
-    Parameters
-    ----------
-    cfg
-        Config of the ``coral_rna_fm`` task (``conf/coral_rna_fm.yaml``).
-
-    Returns
-    -------
-    Path
-        The results folder.
-    """
-    if cfg.train.parent_batch_size < 1 or cfg.train.epochs < 1 or cfg.train.num_workers < 0:
-        raise ValueError("batch size and epochs must be positive; num_workers must be non-negative")
-    model, loaders, device = _setup(cfg, ("train", "val"))
-    trainable = [parameter for parameter in model.parameters() if parameter.requires_grad]
-    log.info("trainable parameters: %d", sum(parameter.numel() for parameter in trainable))
-    steps = cfg.train.epochs * len(loaders["train"])
-    optimizer = torch.optim.AdamW(trainable, lr=cfg.train.lr)
-    scheduler = get_scheduler(
-        "linear",
-        optimizer=optimizer,
-        num_warmup_steps=int(cfg.train.warmup_pct * steps),
-        num_training_steps=steps,
-    )
-
-    arguments = {
-        key: OmegaConf.to_container(cfg[key], resolve=True)
-        for key in ("model", "fold", "chunks", "train")
-    }
-    result_dir = _fold_dir(cfg.paths.coral_rna_fm_results_dir, cfg)
-    checkpoint_dir = _fold_dir(cfg.paths.coral_rna_fm_checkpoint_dir, cfg)
-    for folder in (result_dir, checkpoint_dir):
-        folder.mkdir(parents=True, exist_ok=True)
-    (result_dir / "arguments.txt").write_text(OmegaConf.to_yaml(arguments), encoding="utf-8")
-    with (result_dir / "metrics.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=METRIC_COLUMNS)
-        writer.writeheader()
-        for epoch in range(1, cfg.train.epochs + 1):
-            for phase, split in (("train", "train"), ("validation", "val")):
-                training = phase == "train"
-                row = run_epoch(
-                    model,
-                    loaders[split],
-                    device,
-                    optimizer if training else None,
-                    scheduler if training else None,
-                )
-                writer.writerow({"epoch": epoch, "phase": phase, **row})
-                handle.flush()
-                log.info("epoch %d %s: %s", epoch, phase, row)
-            state = {
-                name: parameter.detach().cpu()
-                for name, parameter in model.named_parameters()
-                if parameter.requires_grad
-            }
-            torch.save(
-                {"trainable_state_dict": state, "arguments": arguments},
-                checkpoint_dir / f"epoch-{epoch}.pt",
-            )
-    return result_dir
 
 
 def load_trainable_state(model: RNAFMCoral, checkpoint: str | Path) -> None:
